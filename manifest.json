@@ -1,0 +1,15 @@
+{
+  "version": "0.1.0",
+  "notes": "1t-code v0.1.0：TUI coding agent，含精准编辑、MCP、i18n、自动更新与自解压安装程序",
+  "url": "https://github.com/1Titan/1t-code/releases/latest/download/1t-setup.exe",
+  "sha256": "6c3b8256c457cd25f0c70998456201efa477c4f1827e8e01dad0e91f7c840b9b",
+  "files": {
+    "windows-x64": {
+      "platform": "windows-x64",
+      "file": "1t-setup.exe",
+      "size": 15661072,
+      "sha256": "6c3b8256c457cd25f0c70998456201efa477c4f1827e8e01dad0e91f7c840b9b",
+      "url": "https://github.com/1Titan/1t-code/releases/latest/download/1t-setup.exe"
+    }
+  }
+}
