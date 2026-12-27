@@ -1,0 +1,7 @@
+build/
+.dart_tool/
+.packages
+.1t/settings.local.json
+*.log
+
+dist/
