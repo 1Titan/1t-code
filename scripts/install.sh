@@ -2,14 +2,14 @@
 # 1t-code 安装脚本（macOS / Linux）
 # 用法：
 #   curl -fsSL <release-url>/install.sh | sh
-#   或：ONE_T_VERSION=v0.2.0 sh scripts/install.sh
+#   或：ONE_T_VERSION=v0.3.0 sh scripts/install.sh
 # 环境变量：
 #   ONE_T_RELEASE_BASE  发布包下载基址（默认 https://github.com/1Titan/1t-code/releases/download）
-#   ONE_T_VERSION       版本 tag（默认 latest 对应的 v0.2.0；如需固定请显式设置）
+#   ONE_T_VERSION       版本 tag（默认 latest 对应的 v0.3.0；如需固定请显式设置）
 #   ONE_T_INSTALL_DIR   安装目录（默认 ~/.local/bin）
 set -eu
 
-VERSION="${ONE_T_VERSION:-v0.2.0}"
+VERSION="${ONE_T_VERSION:-v0.3.0}"
 BASE="${ONE_T_RELEASE_BASE:-https://github.com/1Titan/1t-code/releases/download}"
 INSTALL_DIR="${ONE_T_INSTALL_DIR:-$HOME/.local/bin}"
 

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../i18n/i18n.dart';
+import '../providers/model_listing.dart';
 import '../sessions/store.dart';
 import 'screen.dart';
 import 'width.dart';
@@ -194,6 +195,61 @@ void drawSessionPicker(
   }
   screen.put(rows - 2, 0,
       theme.subtle(truncateToWidth(tr('picker.help'), cols, preserveAnsi: false)));
+}
+
+/// 模型选择器整页界面：标题 + 从 provider API 获取的模型列表 + 底部操作提示。
+void drawModelPicker(
+  Screen screen, {
+  required int cols,
+  required int rows,
+  required List<ModelInfo> models,
+  required String current,
+  required int selected,
+  required int top,
+  required Theme theme,
+}) {
+  final total = models.length;
+  const listTop = 2;
+  const footerRows = 2;
+  final visibleCount = max(1, rows - 1 - listTop - footerRows);
+  final winTop = pickerWindowTop(selected: selected, top: top, visibleCount: visibleCount, total: total);
+
+  screen.put(
+      1,
+      0,
+      truncateToWidth(
+          '  ${theme.primary(theme.bold(tr('modelPicker.title')))}  ${theme.subtle(tr('modelPicker.subtitle', vars: {'n': '$total'}))}',
+          cols,
+          preserveAnsi: true));
+
+  for (var i = 0; i < visibleCount && winTop + i < total; i++) {
+    final idx = winTop + i;
+    final m = models[idx];
+    final isSelected = idx == selected;
+    final isCurrent = m.id == current;
+    final arrow = isSelected ? '▸' : ' ';
+    final curMark = isCurrent ? '  ${tr('modelPicker.current')}' : '';
+    final plain = '$arrow ${idx + 1}. ${m.label}$curMark';
+    final padded = padToWidth(truncateToWidth(plain, cols, preserveAnsi: false), cols, ellipsis: '');
+    if (isSelected) {
+      screen.put(listTop + i, 0, theme.color ? '\x1b[48;5;${theme.accent}m\x1b[30m$padded\x1b[0m' : '> $padded');
+    } else if (isCurrent) {
+      screen.put(listTop + i, 0, theme.primary(padded));
+    } else {
+      screen.put(listTop + i, 0, theme.subtle(padded));
+    }
+  }
+  if (total > visibleCount) {
+    screen.put(
+        listTop + visibleCount,
+        0,
+        theme.subtle(tr('picker.footer', vars: {
+          'a': '${winTop + 1}',
+          'b': '${min(total, winTop + visibleCount)}',
+          'n': '$total',
+        })));
+  }
+  screen.put(rows - 2, 0, theme.subtle(truncateToWidth(tr('modelPicker.help'), cols, preserveAnsi: false)));
 }
 
 /// 可滚动的信息弹窗状态：用于 /stats、/context、/help 等展示类命令。

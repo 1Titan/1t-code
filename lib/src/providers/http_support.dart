@@ -48,8 +48,24 @@ Future<({HttpClient client, HttpClientResponse response})> postJsonForStream({
     throw ProviderError('连接超时', retryable: true);
   } on HandshakeException catch (e) {
     client.close(force: true);
-    throw ProviderError('TLS 握手失败：${e.message}', retryable: false);
+    // TLS 握手中断通常是代理/网络瞬时抖动，标记为可重试由引擎退避重试
+    throw ProviderError('TLS 握手失败：${e.message}', retryable: true);
+  } on TlsException catch (e) {
+    client.close(force: true);
+    throw ProviderError('TLS 错误：${e.message}', retryable: true);
   }
+}
+
+/// 把流式读取阶段的异常映射为结构化错误；网络/TLS 瞬时故障标记可重试。
+HarnessError mapStreamError(Object e) {
+  if (e is HarnessError) return e;
+  if (e is HandshakeException) return ProviderError('TLS 握手失败：${e.message}', retryable: true);
+  if (e is TlsException) return ProviderError('TLS 错误：${e.message}', retryable: true);
+  if (e is SocketException) return ProviderError('网络错误：${e.message}', retryable: true);
+  if (e is HttpException) return ProviderError('HTTP 错误：${e.message}', retryable: true);
+  if (e is TimeoutException) return ProviderError('连接超时', retryable: true);
+  if (e is IOException) return ProviderError('网络 I/O 错误：$e', retryable: true);
+  return asHarnessError(e);
 }
 
 HarnessError _mapHttpError(int status, String bodyText, HttpHeaders headers, String label) {

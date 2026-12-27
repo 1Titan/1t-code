@@ -6,8 +6,9 @@ import '../core/errors.dart';
 import '../core/models.dart';
 import 'http_support.dart';
 import 'model_catalog.dart';
+import 'model_listing.dart';
 
-class OpenAiResponsesProvider implements ModelProvider {
+class OpenAiResponsesProvider implements ModelProvider, ModelLister {
   final String apiKey;
   final String baseUrl;
   final Map<String, ProviderCapabilities> modelCapabilities;
@@ -33,6 +34,17 @@ class OpenAiResponsesProvider implements ModelProvider {
   @override
   ProviderCapabilities capabilities(String model) =>
       modelCapabilities[model] ?? capabilitiesWithCatalog(defaultCapabilities, model);
+
+  @override
+  Future<List<ModelInfo>> listModels() async {
+    final base = baseUrl.replaceAll(RegExp(r'/$'), '');
+    final json = await getJson(
+      Uri.parse('$base/models'),
+      headers: {if (apiKey.isNotEmpty) 'authorization': 'Bearer $apiKey'},
+      providerLabel: 'OpenAI',
+    );
+    return parseOpenAiModelList(json);
+  }
 
   static List<Map<String, dynamic>> toInputItems(List<Message> messages) {
     final items = <Map<String, dynamic>>[];
@@ -217,7 +229,7 @@ class OpenAiResponsesProvider implements ModelProvider {
       if (request.cancel?.isCancelled ?? false) {
         yield const ModelErrorEvent(CancelledError());
       } else {
-        yield ModelErrorEvent(asHarnessError(e));
+        yield ModelErrorEvent(mapStreamError(e));
       }
     } finally {
       client.close(force: true);

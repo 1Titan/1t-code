@@ -312,12 +312,21 @@ class TranscriptModel {
             .where((b) => b['type'] == 'thinking')
             .map((b) => b['thinking']?.toString() ?? '')
             .join('\n');
-        final last = items.isEmpty ? null : items.last;
-        if (last is AssistantItem && !last.done) {
+        // 流式期间 tool_input_delta 可能已在当前 AssistantItem 之后插入 ToolItem，
+        // 因此从末尾向前找尚未定稿的 AssistantItem，避免重复渲染思考/正文。
+        AssistantItem? open;
+        for (final it in items.reversed) {
+          if (it is AssistantItem && !it.done) {
+            open = it;
+            break;
+          }
+          if (it is UserItem) break;
+        }
+        if (open != null) {
           // 流式增量已写入：保留增量文本（通常与最终文本一致），只补齐缺失
-          if (last.text.isEmpty && text.isNotEmpty) last.text = text;
-          if (last.thinking.isEmpty && thinking.isNotEmpty) last.thinking = thinking;
-          last.done = true;
+          if (open.text.isEmpty && text.isNotEmpty) open.text = text;
+          if (open.thinking.isEmpty && thinking.isNotEmpty) open.thinking = thinking;
+          open.done = true;
         } else {
           final a = AssistantItem()
             ..text = text

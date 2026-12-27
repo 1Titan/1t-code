@@ -17,12 +17,15 @@ import '../extensions/commands.dart';
 import '../extensions/plugins.dart';
 import '../extensions/skill_commands.dart';
 import '../i18n/i18n.dart';
+import '../orchestrator/orchestrator.dart';
+import '../providers/model_listing.dart';
 import '../sessions/store.dart';
 import 'image_protocol.dart';
 import 'input_editor.dart';
 import 'keybindings.dart';
 import 'keys.dart';
 import 'modal.dart';
+import 'orchestrator_panel.dart';
 import 'stats.dart';
 import 'screen.dart';
 import 'sidebar.dart';
@@ -74,6 +77,14 @@ class _SessionPicker {
   _SessionPicker(this.sessions, {this.selected = 0});
 }
 
+class _ModelPicker {
+  final List<ModelInfo> models;
+  final String current;
+  int selected;
+  int top = 0;
+  _ModelPicker(this.models, {required this.current, this.selected = 0});
+}
+
 /// 内置命令 → 当前语言的说明（随系统语言自动切换）。
 Map<String, String> get builtinCommands => {
       '/help': tr('cmd.help'),
@@ -85,6 +96,7 @@ Map<String, String> get builtinCommands => {
       '/cost': tr('cmd.cost'),
       '/clear': tr('cmd.clear'),
       '/resume': tr('cmd.resume'),
+      '/orchestrator': tr('cmd.orchestrator'),
       '/skills': tr('cmd.skills'),
       '/agents': tr('cmd.agents'),
       '/mcp': tr('cmd.mcp'),
@@ -106,6 +118,9 @@ class TuiApp {
 
   /// 可选的共享输入流（`/resume` 重建 TUI 时由入口传入同一份广播流，避免重复订阅 stdin）。
   final Stream<String>? inputStream;
+
+  /// 启动时直接进入 Orchestrator 模式（`1t --orchestrator`），等待输入愿望。
+  final bool startOrchestratorMode;
   final Terminal terminal = Terminal();
   Theme theme;
   final TranscriptModel transcript = TranscriptModel();
@@ -146,6 +161,17 @@ class TuiApp {
   List<({String label, String insert, String description})> _suggestions = const [];
   int _suggestionIndex = 0;
   _SessionPicker? _picker;
+  _ModelPicker? _modelPicker;
+  bool _modelPickerLoading = false;
+  OrchestratorManager? _orchestrator;
+  bool _orchActive = false;
+  String? _viewAgentId;
+  StreamSubscription<void>? _orchSub;
+  final Map<String, TranscriptModel> _agentTranscripts = {};
+  final Map<String, int> _agentEventCursor = {};
+  final List<({int start, int end, String id})> _agentTabHits = [];
+  final List<({int row, int rowEnd, int start, int end, String id})> _agentCardHits = [];
+  bool _mouseReporting = false;
   TuiSwitch? _pendingSwitch;
   DateTime? _modeToastUntil;
   String _toastText = '';
@@ -157,7 +183,7 @@ class TuiApp {
   DateTime _lastScrollAt = DateTime.fromMillisecondsSinceEpoch(0);
   int _scrollBurst = 0;
 
-  TuiApp(this.bundle, {Theme? theme, this.inputStream}) : theme = theme ?? Theme.dark {
+  TuiApp(this.bundle, {Theme? theme, this.inputStream, this.startOrchestratorMode = false}) : theme = theme ?? Theme.dark {
     _model = bundle.engine.state.model;
     _mode = bundle.engine.state.mode;
     // 恢复历史会话（--resume / fork / `/resume` 切换）时把已有消息回填到 transcript，避免界面空白
@@ -168,7 +194,8 @@ class TuiApp {
   }
 
   Engine get engine => bundle.engine;
-  bool get _running => transcript.running;
+  bool get _running =>
+      _viewAgentId != null && _orchActive ? (_agentTranscripts[_viewAgentId]?.running ?? false) : transcript.running;
 
   /// 运行 TUI。返回 null 表示正常退出；返回 [TuiSwitch] 表示用户通过 /resume 选择切换到另一个会话。
   Future<TuiSwitch?> run() async {
@@ -178,6 +205,9 @@ class TuiApp {
     // 启动时扫描 <cwd>/.agent/skills/*/SKILL.md，目录名为命令名
     _skillCommands = await discoverSkillCommands(engine.state.cwd);
     _imageProtocol = detectImageProtocol();
+    if (startOrchestratorMode && !_orchActive) {
+      _createOrchestrator('');
+    }
     _evSub = engine.events.listen(_onEvent);
     _inSub = (inputStream ?? terminal.input()).listen(_onInput);
     try {
@@ -204,6 +234,386 @@ class TuiApp {
   void _switchToSession(String sessionId, String cwd) {
     _pendingSwitch = TuiSwitch(sessionId: sessionId, cwd: cwd);
     _quit();
+  }
+
+  /// 向当前 provider 的 API 拉取可用模型并打开模型选择器。
+  Future<void> _openModelPicker() async {
+    if (_modelPickerLoading) return;
+    _modelPickerLoading = true;
+    _showToast(tr('modelPicker.loading'));
+    _renderNow();
+    try {
+      final models = await listModelsForProvider(engine.options.provider);
+      if (_finished.isCompleted) return;
+      if (models.isEmpty) {
+        transcript.addInfo(tr('modelPicker.empty'), error: true);
+        _dirty = true;
+        return;
+      }
+      final idx = models.indexWhere((m) => m.id == _model);
+      _modelPicker = _ModelPicker(models, current: _model, selected: idx < 0 ? 0 : idx);
+      _suggestions = const [];
+      _dirty = true;
+      _renderNow();
+    } on Object catch (e) {
+      if (_finished.isCompleted) return;
+      transcript.addInfo(tr('modelPicker.failed', vars: {'msg': asHarnessError(e).userMessage()}), error: true);
+      _dirty = true;
+    } finally {
+      _modelPickerLoading = false;
+    }
+  }
+
+  void _handleModelPickerKey(KeyEvent k) {
+    final p = _modelPicker;
+    if (p == null) return;
+    final n = p.models.length;
+    switch (k.type) {
+      case KeyType.up:
+      case KeyType.wheelUp:
+        p.selected = (p.selected - 1 + n) % n;
+      case KeyType.down:
+      case KeyType.wheelDown:
+        p.selected = (p.selected + 1) % n;
+      case KeyType.pageUp:
+        p.selected = (p.selected - 5).clamp(0, n - 1);
+      case KeyType.pageDown:
+        p.selected = (p.selected + 5).clamp(0, n - 1);
+      case KeyType.home:
+        p.selected = 0;
+      case KeyType.end:
+        p.selected = n - 1;
+      case KeyType.enter:
+        final model = p.models[p.selected].id;
+        _modelPicker = null;
+        _model = model;
+        unawaited(engine.setModel(model));
+        _showToast(tr('modelPicker.switched', vars: {'model': model}));
+      case KeyType.escape:
+        _modelPicker = null;
+      default:
+        break;
+    }
+    _dirty = true;
+  }
+
+  // ---------- Orchestrator 多 agent 模式 ----------
+
+  OrchestratorManager _createOrchestrator(String wish) {
+    final manager = OrchestratorManager(mainEngine: engine, wish: wish);
+    _orchestrator = manager;
+    _orchActive = true;
+    _viewAgentId = null;
+    _agentTranscripts.clear();
+    _agentEventCursor.clear();
+    _orchSub = manager.updates.listen((_) => _onOrchestratorUpdate());
+    engine.options.tools.register(manager.dispatchTool);
+    engine.setExtraSystemPrompt(manager.systemPrompt);
+    if (!engine.options.permissions.rules.any((r) => r.tool == 'DispatchTasks')) {
+      engine.options.permissions.addSessionAllow('DispatchTasks', '*');
+    }
+    _setMouseReporting(true);
+    _dirty = true;
+    return manager;
+  }
+
+  /// 模式已开启但尚未提交愿望时，把用户输入的第一条消息绑定为本次愿望。
+  void _bindOrchestratorWish(String text) {
+    final m = _orchestrator;
+    if (!_orchActive || m == null) return;
+    if (m.wish.trim().isNotEmpty) return;
+    m.setWish(text);
+    engine.setExtraSystemPrompt(m.systemPrompt);
+  }
+
+  /// 提交 Orchestrator 主代理任务；如果主代理一轮结束后仍未派发任何子代理，
+  /// 自动追加提醒让它立即调用 DispatchTasks（最多提醒 2 次）。
+  void _submitOrchestrator(String text, OrchestratorManager m,
+      {int nudges = 0, List<ImageAttachment> images = const []}) {
+    unawaited(() async {
+      try {
+        await engine.submit(text, images: images);
+      } on Object catch (e) {
+        transcript.addInfo('提交失败：${asHarnessError(e).userMessage()}', error: true);
+        _dirty = true;
+        return;
+      }
+      if (!_orchActive || _orchestrator != m || m.disposed) return;
+      if (m.agents.isNotEmpty || nudges >= 2) return;
+      final recent = engine.history.reversed.take(8).map((e) => e.type).toList();
+      if (recent.contains(EventTypes.cancelled)) return;
+      _showToast('主代理尚未派发子代理，正在要求其立即派发…');
+      _dirty = true;
+      _submitOrchestrator(
+        '你还没有调用 DispatchTasks 派发任何子代理。请遵守 Orchestrator 规则：不要自己实现，'
+        '立即拆解愿望并调用 DispatchTasks 派发至少 2 个自包含任务的子代理（给出任务目标、文件范围与验收标准）。',
+        m,
+        nudges: nudges + 1,
+      );
+    }());
+  }
+
+  Future<void> _handleOrchestrator(String args) async {
+    final a = args.trim();
+    final lower = a.toLowerCase();
+    if (a.isEmpty) {
+      if (!_orchActive || _orchestrator == null) {
+        _showInfo(
+          'Orchestrator',
+          [
+            '多 agent 许愿式编程模式：一句话愿望由主代理拆解并派发给多个子代理并行完成。',
+            '',
+            '用法：',
+            '  /orchestrator on         开启 Orchestrator 模式（下一条消息作为愿望）',
+            '  /orchestrator <愿望>     开启 Orchestrator 模式并立即执行愿望',
+            '  /orchestrator agents     查看子代理状态列表',
+            '  /orchestrator main       返回主会话',
+            '  /orchestrator <编号|名称> 进入某个子代理会话查看进度',
+            '  /orchestrator off        退出 Orchestrator 模式',
+            '',
+            '查看子代理：点击右侧的子代理卡片进入其会话，点击「主会话」卡片或按 Esc 返回；Ctrl+G 也可循环切换。',
+          ].join('\n'),
+        );
+      } else {
+        _showInfo('Orchestrator', _orchestratorSummary());
+      }
+      return;
+    }
+    if (lower == 'on') {
+      if (_orchActive) {
+        _showToast('Orchestrator 模式已开启');
+        return;
+      }
+      await _stopOrchestrator();
+      _createOrchestrator('');
+      _showToast('Orchestrator 模式已开启：输入愿望开始');
+      _renderNow();
+      return;
+    }
+    if (lower == 'off') {
+      if (!_orchActive && _orchestrator == null) {
+        transcript.addInfo('当前未开启 Orchestrator 模式');
+        _dirty = true;
+        return;
+      }
+      await _stopOrchestrator();
+      _showToast('已退出 Orchestrator 模式');
+      return;
+    }
+    if (lower == 'main') {
+      _switchAgentView(null);
+      return;
+    }
+    if (lower == 'agents' || lower == 'status') {
+      final m = _orchestrator;
+      if (m == null || m.agents.isEmpty) {
+        _showInfo('Orchestrator 子代理', '尚未派发子代理。\n用 /orchestrator <愿望> 开启模式。');
+      } else {
+        _showInfo('Orchestrator 子代理', _orchestratorSummary());
+      }
+      return;
+    }
+    if (_orchActive && _orchestrator != null) {
+      final found = _orchestrator!.findAgent(a);
+      if (found != null) {
+        _switchAgentView(found.id);
+        return;
+      }
+    }
+    if (engine.isRunning) {
+      transcript.addInfo('当前有任务运行中，请等待完成或取消后再开启新的 Orchestrator 愿望', error: true);
+      _dirty = true;
+      return;
+    }
+    // 已通过 `/orchestrator on` 开启且尚未绑定愿望时，直接复用当前 Orchestrator 模式
+    final existing = _orchestrator;
+    if (_orchActive && existing != null && existing.wish.trim().isEmpty && existing.agents.isEmpty) {
+      existing.setWish(a);
+      engine.setExtraSystemPrompt(existing.systemPrompt);
+      _showToast('Orchestrator 模式已开启');
+      _dirty = true;
+      _submitOrchestrator(a, existing);
+      return;
+    }
+    await _stopOrchestrator();
+    final created = _createOrchestrator(a);
+    _showToast('Orchestrator 模式已开启');
+    _renderNow();
+    _submitOrchestrator(a, created);
+  }
+
+  Future<void> _stopOrchestrator() async {
+    await _orchSub?.cancel();
+    _orchSub = null;
+    final m = _orchestrator;
+    _orchestrator = null;
+    _orchActive = false;
+    _viewAgentId = null;
+    engine.options.tools.unregister('DispatchTasks');
+    engine.setExtraSystemPrompt(null);
+    _setMouseReporting(false);
+    _agentTabHits.clear();
+    _agentTranscripts.clear();
+    _agentEventCursor.clear();
+    _dirty = true;
+    if (m != null) await m.dispose();
+  }
+
+  void _onOrchestratorUpdate() {
+    final m = _orchestrator;
+    if (m == null || m.disposed) {
+      _dirty = true;
+      return;
+    }
+    if (_viewAgentId != null) _syncAgentTranscript(_viewAgentId!);
+    _dirty = true;
+  }
+
+  void _syncAgentTranscript(String id) {
+    final m = _orchestrator;
+    if (m == null) return;
+    var model = _agentTranscripts[id];
+    var cursor = _agentEventCursor[id] ?? 0;
+    if (model == null) {
+      model = TranscriptModel();
+      final a = m.agentById(id);
+      if (a != null) {
+        model.addInfo('子代理 ${a.name}（${a.role}）· ${a.statusLabel}');
+        final preview = a.taskPrompt.replaceAll('\n', ' ');
+        model.addInfo('任务：${preview.length > 220 ? '${preview.substring(0, 220)}…' : preview}');
+      }
+      _agentTranscripts[id] = model;
+      cursor = 0;
+    }
+    final events = m.eventsOf(id);
+    var skippedTaskMessage = cursor > 0;
+    for (var i = cursor; i < events.length; i++) {
+      final e = events[i];
+      if (e.type == EventTypes.userMessage && !skippedTaskMessage) {
+        // 第一条 user_message 是派发给子代理的任务提示词，界面用上面的摘要代替
+        skippedTaskMessage = true;
+        continue;
+      }
+      model.apply(e);
+    }
+    _agentEventCursor[id] = events.length;
+    final agent = m.agentById(id);
+    if (agent != null && agent.status != OrchestratorAgentStatus.running && model.running) {
+      model.running = false;
+    }
+  }
+
+  void _switchAgentView(String? id) {
+    if (id != null) _syncAgentTranscript(id);
+    _viewAgentId = id;
+    _scroll = 0;
+    _suggestions = const [];
+    _suggestionIndex = 0;
+    _transcriptCacheKey = null;
+    _dirty = true;
+    _renderNow();
+  }
+
+  void _cycleAgentView() {
+    final m = _orchestrator;
+    if (m == null || !_orchActive) return;
+    final ids = <String?>[null, ...m.agents.map((a) => a.id)];
+    final idx = ids.indexOf(_viewAgentId);
+    _switchAgentView(ids[(idx + 1) % ids.length]);
+  }
+
+  void _handleAgentClick(KeyEvent k) {
+    final col = k.col;
+    final row = k.row;
+    if (col == null || row == null) return;
+    final x = col - 1;
+    final y = row - 1;
+    // 右侧子代理组件面板（宽终端）
+    for (final hit in _agentCardHits) {
+      if (y >= hit.row && y <= hit.rowEnd && x >= hit.start && x <= hit.end) {
+        _switchAgentView(hit.id == 'main' ? null : hit.id);
+        return;
+      }
+    }
+    // 窄终端退回顶部标签栏（屏幕第 2 行，1 起始）
+    if (row != 2) return;
+    for (final hit in _agentTabHits) {
+      if (x >= hit.start && x < hit.end) {
+        _switchAgentView(hit.id == 'main' ? null : hit.id);
+        return;
+      }
+    }
+  }
+
+  void _setMouseReporting(bool on) {
+    if (_mouseReporting == on) return;
+    _mouseReporting = on;
+    if (!terminal.isTty) return;
+    stdout.write(on ? '\x1b[?1000h\x1b[?1006h' : '\x1b[?1000l\x1b[?1006l');
+  }
+
+  String _orchestratorSummary() {
+    final m = _orchestrator!;
+    final sb = StringBuffer()
+      ..writeln('愿望：${m.wish}')
+      ..writeln('状态：${_orchActive ? '已开启' : '已关闭'} · 子代理 ${m.agents.length} 个')
+      ..writeln('');
+    for (final a in m.agents) {
+      final dur = a.durationMs != null ? ' · ${a.durationMs}ms' : '';
+      sb.writeln('  ${a.index}. ${a.name}（${a.role}） ${a.statusIcon} ${a.statusLabel}$dur');
+      if (a.files.isNotEmpty) sb.writeln('     负责：${a.files.join(', ')}');
+      if (a.error != null && a.error!.trim().isNotEmpty) {
+        sb.writeln('     原因：${a.error!.split('\n').first}');
+      }
+    }
+    if (m.agents.isNotEmpty) {
+      sb
+        ..writeln('')
+        ..writeln('点击右侧子代理卡片进入会话，点击「主会话」卡片或按 Esc 返回；Ctrl+G 循环切换，/orchestrator <编号|名称> 直接进入。');
+    }
+    return sb.toString().trimRight();
+  }
+
+  void _drawAgentTabs(Screen screen, int cols) {
+    _agentTabHits.clear();
+    final m = _orchestrator;
+    if (m == null || !_orchActive) return;
+    final sb = StringBuffer();
+    var x = 0;
+    void segment(String id, String plain, String styled) {
+      final w = displayWidth(plain);
+      if (x + w > cols) return;
+      _agentTabHits.add((start: x, end: x + w, id: id));
+      sb.write(styled);
+      x += w;
+    }
+
+    final mainSel = _viewAgentId == null;
+    const mainPlain = ' 主会话 ';
+    segment(
+      'main',
+      mainPlain,
+      mainSel
+          ? (theme.color ? '\x1b[48;5;${theme.accent}m\x1b[30m$mainPlain\x1b[0m' : '[$mainPlain]')
+          : theme.subtle(mainPlain),
+    );
+    for (final a in m.agents) {
+      final sel = _viewAgentId == a.id;
+      final plain = ' ${a.index} ${a.name} ${a.statusIcon} ';
+      final color = switch (a.status) {
+        OrchestratorAgentStatus.done => theme.success,
+        OrchestratorAgentStatus.error => theme.danger,
+        OrchestratorAgentStatus.running => theme.warning,
+        _ => theme.muted,
+      };
+      segment(
+        a.id,
+        plain,
+        sel ? (theme.color ? '\x1b[48;5;${theme.accent}m\x1b[30m$plain\x1b[0m' : '[$plain]') : theme.fg(color, plain),
+      );
+    }
+    if (x < cols) sb.write(theme.bgc(theme.surface, ' ' * (cols - x)));
+    screen.put(1, 0, truncateToWidth(sb.toString(), cols, preserveAnsi: true));
   }
 
   Future<void> _openSessionPicker([String? directId]) async {
@@ -269,6 +679,15 @@ class TuiApp {
     await _evSub?.cancel();
     await _inSub?.cancel();
     await _resizeSub?.cancel();
+    await _orchSub?.cancel();
+    _orchSub = null;
+    final orch = _orchestrator;
+    _orchestrator = null;
+    _orchActive = false;
+    engine.options.tools.unregister('DispatchTasks');
+    engine.setExtraSystemPrompt(null);
+    _setMouseReporting(false);
+    await orch?.dispose();
     terminal.leave();
     await bundle.dispose();
   }
@@ -377,6 +796,10 @@ class TuiApp {
       _handlePickerKey(k);
       return;
     }
+    if (_modelPicker != null) {
+      _handleModelPickerKey(k);
+      return;
+    }
     if (_permModal != null) {
       _handlePermissionKey(k);
       return;
@@ -403,6 +826,34 @@ class TuiApp {
     }
     if (_infoModal != null) {
       _handleInfoModalKey(k);
+      return;
+    }
+    if (_orchActive && k.type == KeyType.mouse && k.text == 'click') {
+      _handleAgentClick(k);
+      return;
+    }
+    if (_orchActive && k.type == KeyType.ctrlG) {
+      _cycleAgentView();
+      return;
+    }
+    if (_viewAgentId != null) {
+      switch (k.type) {
+        case KeyType.escape:
+          _switchAgentView(null);
+        case KeyType.wheelUp:
+          _scrollBy(3);
+        case KeyType.wheelDown:
+          _scrollBy(-3);
+        case KeyType.pageUp:
+          _scroll = min(_scroll + max(1, terminal.rows ~/ 2), 100000);
+        case KeyType.pageDown:
+          _scroll = max(0, _scroll - max(1, terminal.rows ~/ 2));
+        case KeyType.ctrlC:
+          _handleCtrlC();
+        default:
+          break;
+      }
+      _dirty = true;
       return;
     }
     // 鼠标滚轮：只滚动 transcript（不切换输入历史）
@@ -754,10 +1205,25 @@ class TuiApp {
   }
 
   void _cycleMode() {
+    if (_orchActive) {
+      unawaited(_leaveOrchestratorToMode(PermissionMode.defaultMode));
+      return;
+    }
+    if (_mode == PermissionMode.bypassPermissions) {
+      unawaited(_handleOrchestrator('on'));
+      return;
+    }
     _applyMode(_mode.next);
   }
 
   String _modeDesc(PermissionMode m) => tr('mode.${m.label}.desc');
+  String get _orchDesc => tr('mode.orchestrator.desc');
+
+  String _orchestratorChip() {
+    const label = ' orchestrator ';
+    final c = theme.hunk;
+    return theme.color ? '\x1b[48;5;${c}m\x1b[30m$label\x1b[0m' : '[$label]';
+  }
 
   /// 思考强度覆盖组件：左右/上下、滚轮与数字键都通过磁吸挡位切换；Enter 确认，Esc 取消。
   void _handleThinkingKey(KeyEvent k) {
@@ -807,9 +1273,21 @@ class TuiApp {
   }
 
   void _applyMode(PermissionMode next) {
+    if (_orchActive) {
+      unawaited(_leaveOrchestratorToMode(next));
+      return;
+    }
     _mode = next;
     unawaited(engine.setMode(next));
     _showToast(tr('status.modeSwitched', vars: {'name': _mode.displayName}));
+  }
+
+  Future<void> _leaveOrchestratorToMode(PermissionMode next) async {
+    await _stopOrchestrator();
+    _mode = next;
+    await engine.setMode(next);
+    _showToast(tr('status.modeSwitched', vars: {'name': next.displayName}));
+    _dirty = true;
   }
 
   /// 根据当前输入计算 / 命令或 @ 文件补全候选。
@@ -908,22 +1386,32 @@ class TuiApp {
       final skillCmd = _skillCommands[cmd.substring(1)];
       if (skillCmd != null) {
         final message = skillCmd.composeMessage(args);
-        unawaited(engine.submit(message).catchError((Object e) {
-          transcript.addInfo('提交失败：$e', error: true);
-          _dirty = true;
-        }));
+        _bindOrchestratorWish(message);
+        if (_orchActive && _orchestrator != null) {
+          _submitOrchestrator(message, _orchestrator!);
+        } else {
+          unawaited(engine.submit(message).catchError((Object e) {
+            transcript.addInfo('提交失败：$e', error: true);
+            _dirty = true;
+          }));
+        }
         return;
       }
       transcript.addInfo('未知命令 $cmd，输入 /help 查看可用命令', error: true);
       return;
     }
+    _bindOrchestratorWish(text);
     final images = List<ImageAttachment>.of(_pendingImages);
     _pendingImages.clear();
     if (images.isNotEmpty) _renderImages.addAll(images);
-    unawaited(engine.submit(text, images: images).catchError((Object e) {
-      transcript.addInfo('提交失败：$e', error: true);
-      _dirty = true;
-    }));
+    if (_orchActive && _orchestrator != null) {
+      _submitOrchestrator(text, _orchestrator!, images: images);
+    } else {
+      unawaited(engine.submit(text, images: images).catchError((Object e) {
+        transcript.addInfo('提交失败：$e', error: true);
+        _dirty = true;
+      }));
+    }
   }
 
   void _handleBuiltin(String cmd, String args) {
@@ -941,16 +1429,17 @@ class TuiApp {
           '',
           tr('help.modes'),
           for (final m in PermissionMode.values) '  ${m.label.padRight(18)} ${_modeDesc(m)}',
+          '  ${'orchestrator'.padRight(18)} $_orchDesc',
           '',
           tr('help.shortcuts'),
         ].join('\n'));
       case '/model':
         if (args.isEmpty) {
-          _showInfo('模型', '当前模型：$_model（provider: ${bundle.settings.provider}）\n用 /model <name> 切换');
+          unawaited(_openModelPicker());
         } else {
           _model = args;
           unawaited(engine.setModel(args));
-          _showToast('✓ 模型：$args');
+          _showToast(tr('modelPicker.switched', vars: {'model': args}));
         }
       case '/thinking':
         final a = args.trim();
@@ -976,21 +1465,29 @@ class TuiApp {
       case '/mode':
         if (args.isEmpty) {
           _showInfo(tr('cmd.mode'), [
-            '${I18n.isChinese ? '当前权限模式' : 'Current permission mode'}: ${_mode.label} (${_modeDesc(_mode)})',
+            '${I18n.isChinese ? '当前模式' : 'Current mode'}: ${_orchActive ? 'orchestrator' : _mode.label}'
+                '${_orchActive ? '（权限 ${_mode.label}）' : ' (${_modeDesc(_mode)})'}',
             I18n.isChinese ? '可用模式（Shift+Tab 或 Ctrl+T 循环切换）：' : 'Available modes (Shift+Tab or Ctrl+T cycles):',
-            for (final m in PermissionMode.values) '  ${m == _mode ? '▸' : ' '} ${m.label.padRight(18)} ${_modeDesc(m)}',
+            for (final m in PermissionMode.values)
+              if (!_orchActive || m == _mode) '  ${!_orchActive && m == _mode ? '▸' : ' '} ${m.label.padRight(18)} ${_modeDesc(m)}',
+            if (_orchActive) '  ▸ ${'orchestrator'.padRight(18)} $_orchDesc\n    ${' '.padRight(18)} 权限仍为 ${_mode.label}（/mode <权限模式> 会退出 Orchestrator）',
             '',
             I18n.isChinese
-                ? '用法：/mode <名称>，例如 /mode auto 让非高危操作自动通过'
-                : 'Usage: /mode <name>, e.g. /mode auto auto-approves low-risk actions',
+                ? '用法：/mode <名称>，例如 /mode auto 让非高危操作自动通过；/mode orchestrator 进入多 agent 许愿式编程模式'
+                : 'Usage: /mode <name>, e.g. /mode auto auto-approves low-risk actions; /mode orchestrator enters multi-agent wish mode',
           ].join('\n'));
         } else {
+          if (args.trim().toLowerCase() == 'orchestrator') {
+            unawaited(_handleOrchestrator('on'));
+            return;
+          }
           PermissionMode? target;
           for (final m in PermissionMode.values) {
             if (m.label.toLowerCase() == args.toLowerCase()) target = m;
           }
           if (target == null) {
-            transcript.addInfo('未知模式：$args（可选：${PermissionMode.values.map((m) => m.label).join(' / ')}）', error: true);
+            transcript.addInfo(
+                '未知模式：$args（可选：${PermissionMode.values.map((m) => m.label).join(' / ')} / orchestrator）', error: true);
           } else {
             _applyMode(target);
           }
@@ -1015,6 +1512,8 @@ class TuiApp {
         _scroll = 0;
       case '/resume':
         unawaited(_openSessionPicker(args.trim().isEmpty ? null : args.trim()));
+      case '/orchestrator':
+        unawaited(_handleOrchestrator(args));
       case '/skills':
         if (bundle.skills.all.isEmpty) {
           _showInfo('Skills', '未发现 skills（可放在 ~/.1t-code/skills、.1t-code/skills、.agent/skills、.claude/skills）');
@@ -1325,13 +1824,21 @@ ${entries.take(30).map((e) => '- $e').join('\n')}
     final statusRow = rows - 1;
     final inputTopRow = statusRow - inputBoxHeight;
     final popupTop = inputTopRow - popupRows;
-    final sidebarW = todoSidebarWidth(cols, _todos.length);
+    final orchActive = _orchActive && _orchestrator != null;
+    final orchPanelW = orchActive ? orchestratorSidebarWidth(cols) : 0;
+    final sidebarW = orchPanelW > 0 ? orchPanelW : todoSidebarWidth(cols, _todos.length);
     final bodyCols = cols - sidebarW;
+    final viewingAgent =
+        orchActive && _viewAgentId != null ? _orchestrator!.agentById(_viewAgentId!) : null;
+    final viewingKey = viewingAgent != null ? 'agent:${viewingAgent.id}' : 'main';
 
-    final chip = _modeChip(_mode);
+    final chip = orchActive ? _orchestratorChip() : _modeChip(_mode);
     final chipW = displayWidth(chip);
     final titleBudget = max(10, cols - chipW - 4);
-    final titleText = padToWidth(' 1t-code  ·  ${_shorten(engine.state.cwd, max(10, titleBudget - 26))}  ·  $_model', titleBudget, ellipsis: '…');
+    final where = viewingAgent != null
+        ? '子代理 ${viewingAgent.name}（${viewingAgent.role}）'
+        : _shorten(engine.state.cwd, max(10, titleBudget - 26));
+    final titleText = padToWidth(' 1t-code  ·  $where  ·  $_model', titleBudget, ellipsis: '…');
     final headerUsed = displayWidth(titleText) + 1 + chipW;
     final headerFill = max(0, cols - headerUsed);
     screen.put(0, 0,
@@ -1343,11 +1850,35 @@ ${entries.take(30).map((e) => '- $e').join('\n')}
       stdout.write('$frame${Ansi.cursorHide}');
       return;
     }
+    if (_modelPicker != null) {
+      _drawModelPicker(screen, cols, rows);
+      final frame = _renderer.render(screen, forceFull: full);
+      stdout.write('$frame${Ansi.cursorHide}');
+      return;
+    }
+    if (orchActive) {
+      if (orchPanelW > 0) {
+        _agentTabHits.clear();
+      } else {
+        _drawAgentTabs(screen, cols);
+      }
+    } else {
+      _agentTabHits.clear();
+      _agentCardHits.clear();
+    }
 
     // 状态栏（最后一行，只保留运行状态与模式；统计信息用 /stats 查看）
     final spinnerFrames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
     final spinner = _running ? spinnerFrames[_tick % spinnerFrames.length] : '○';
-    final extras = '${_scroll > 0 ? '  ${tr('status.scrolledUp', vars: {'n': '$_scroll'})}' : ''}${_ctrlCHint ? '  ${tr('status.ctrlCHint')}' : ''}${_mcpStatus != null ? '  $_mcpStatus' : ''}';
+    final orchHint = viewingAgent != null
+        ? '  子代理 ${viewingAgent.name} · ${viewingAgent.statusLabel} · Esc 返回主会话 · 点击右侧卡片切换'
+        : (orchActive
+            ? (_orchestrator!.agents.isEmpty && _orchestrator!.wish.trim().isEmpty
+                ? '  Orchestrator 模式已开启（权限 ${_mode.label}）· 输入愿望开始 · 右侧显示子代理进展 · Shift+Tab 退出'
+                : '  Orchestrator · 权限 ${_mode.label} · ${_orchestrator!.agents.length} 个子代理 · 点击右侧卡片查看 · Ctrl+G 切换')
+            : '');
+    final extras =
+        '$orchHint${_scroll > 0 ? '  ${tr('status.scrolledUp', vars: {'n': '$_scroll'})}' : ''}${_ctrlCHint ? '  ${tr('status.ctrlCHint')}' : ''}${_mcpStatus != null ? '  $_mcpStatus' : ''}';
     final statusRendered = StringBuffer(' ');
     statusRendered.write(_running
         ? theme.primary('$spinner ${tr('status.running')}')
@@ -1386,46 +1917,66 @@ ${entries.take(30).map((e) => '- $e').join('\n')}
       );
     } else {
       screen.put(inputTopRow, 0, theme.fg(theme.border, '─' * cols));
-
-      final placeholder = allInputLines.length == 1 && allInputLines.first.isEmpty;
-      for (var i = 0; i < visibleInput.length; i++) {
-        final line = visibleInput[i];
-        final row = inputTopRow + 1 + i;
-        if (i == 0) {
-          if (placeholder) {
-            screen.put(row, 0, '${theme.primary(theme.bold('❯'))} ${theme.subtle(tr('input.placeholder'))}');
-          } else {
-            screen.put(row, 0, '${theme.primary(theme.bold('❯'))} $line');
-          }
-        } else {
-          screen.put(row, 0, '  $line');
-        }
-      }
       final bottomLineRow = inputTopRow + 1 + visibleInput.length;
-      screen.put(bottomLineRow, 0, theme.fg(theme.border, '─' * cols));
-      final imgNote =
-          _pendingImages.isEmpty ? '' : tr('input.imagesPending', vars: {'n': '${_pendingImages.length}'});
-      screen.put(bottomLineRow + 1, 0,
-          theme.subtle(truncateToWidth('${tr('input.hint')}$imgNote', cols, preserveAnsi: false)));
+      if (viewingAgent != null) {
+        for (var i = 0; i < visibleInput.length; i++) {
+          screen.clearRow(inputTopRow + 1 + i);
+        }
+        screen.put(inputTopRow + 1, 0,
+            '${theme.primary(theme.bold('❯'))} ${theme.subtle('正在查看子代理 ${viewingAgent.name}（${viewingAgent.role}）· ${viewingAgent.statusLabel} · Esc 返回主会话')}');
+        screen.put(bottomLineRow, 0, theme.fg(theme.border, '─' * cols));
+        screen.put(bottomLineRow + 1, 0,
+            theme.subtle(truncateToWidth(' 子代理会话只读查看中 · 点击右侧子代理卡片 / Ctrl+G 切换 · Esc 返回主会话', cols, preserveAnsi: false)));
+      } else {
+        final placeholder = allInputLines.length == 1 && allInputLines.first.isEmpty;
+        for (var i = 0; i < visibleInput.length; i++) {
+          final line = visibleInput[i];
+          final row = inputTopRow + 1 + i;
+          if (i == 0) {
+            if (placeholder) {
+              screen.put(row, 0, '${theme.primary(theme.bold('❯'))} ${theme.subtle(tr('input.placeholder'))}');
+            } else {
+              screen.put(row, 0, '${theme.primary(theme.bold('❯'))} $line');
+            }
+          } else {
+            screen.put(row, 0, '  $line');
+          }
+        }
+        screen.put(bottomLineRow, 0, theme.fg(theme.border, '─' * cols));
+        final imgNote =
+            _pendingImages.isEmpty ? '' : tr('input.imagesPending', vars: {'n': '${_pendingImages.length}'});
+        screen.put(bottomLineRow + 1, 0,
+            theme.subtle(truncateToWidth('${tr('input.hint')}$imgNote', cols, preserveAnsi: false)));
+      }
     }
 
-    const areaTop = 1;
+    final areaTop = (orchActive && orchPanelW == 0) ? 2 : 1;
     final areaEnd = popupVisible ? popupTop : inputTopRow;
     final areaHeight = areaEnd - areaTop;
     if (areaHeight > 0) {
       final width = max(10, bodyCols - 2);
+      TranscriptModel activeTranscript = transcript;
+      if (viewingAgent != null) {
+        _syncAgentTranscript(viewingAgent.id);
+        activeTranscript = _agentTranscripts[viewingAgent.id] ?? TranscriptModel();
+      }
+      final activeRunning = activeTranscript.running ||
+          (viewingAgent != null && viewingAgent.status == OrchestratorAgentStatus.running);
       List<String> lines;
-      if (transcript.items.isEmpty) {
+      if (viewingAgent != null && activeTranscript.items.isEmpty) {
+        lines = [theme.subtle(' 子代理 ${viewingAgent.name} 尚未产生输出…')];
+      } else if (activeTranscript.items.isEmpty) {
         lines = _welcomeLines(width);
-      } else if (_running) {
+      } else if (activeRunning) {
         // 运行中内容持续变化：逐帧渲染（含思考动画与流式写入行）
-        lines = transcript.renderLines(width, theme, expandTools: _expandTools, frame: _tick).map((l) => ' $l').toList();
+        lines = activeTranscript.renderLines(width, theme, expandTools: _expandTools, frame: _tick).map((l) => ' $l').toList();
       } else {
         // 空闲时按「宽度/主题/展开/内容版本」缓存渲染结果，滚轮滚动零重排、每帧即时响应
-        final key = '$width|${theme.color}|${theme.accent}|$_expandTools|${transcript.revision}';
+        final key = '$viewingKey|$width|${theme.color}|${theme.accent}|$_expandTools|${activeTranscript.revision}';
         if (_transcriptCacheKey != key) {
           _transcriptCacheKey = key;
-          _transcriptCacheLines = transcript.renderLines(width, theme, expandTools: _expandTools).map((l) => ' $l').toList();
+          _transcriptCacheLines =
+              activeTranscript.renderLines(width, theme, expandTools: _expandTools).map((l) => ' $l').toList();
         }
         lines = _transcriptCacheLines;
       }
@@ -1437,18 +1988,48 @@ ${entries.take(30).map((e) => '- $e').join('\n')}
       }
     }
 
+    _agentCardHits.clear();
     if (sidebarW > 0) {
-      final sidebarLines = buildTodoSidebarLines(
-        todos: _todos,
-        width: sidebarW - 2,
-        maxRows: areaHeight,
-        theme: theme,
-      );
-      for (var i = 0; i < areaHeight; i++) {
-        final row = areaTop + i;
-        screen.put(row, bodyCols, theme.fg(theme.border, '│'));
-        if (i < sidebarLines.length) {
-          screen.put(row, bodyCols + 2, truncateToWidth(sidebarLines[i], sidebarW - 2, preserveAnsi: true));
+      if (orchPanelW > 0 && _orchestrator != null) {
+        final panel = buildOrchestratorPanel(
+          agents: _orchestrator!.agents,
+          wish: _orchestrator!.wish,
+          viewingId: _viewAgentId,
+          permissionLabel: _mode.label,
+          width: sidebarW - 2,
+          maxRows: areaHeight,
+          theme: theme,
+          tick: _tick,
+        );
+        for (final hit in panel.hits) {
+          _agentCardHits.add((
+            row: areaTop + hit.start,
+            rowEnd: areaTop + hit.end,
+            start: bodyCols,
+            end: cols - 1,
+            id: hit.id,
+          ));
+        }
+        for (var i = 0; i < areaHeight; i++) {
+          final row = areaTop + i;
+          screen.put(row, bodyCols, theme.fg(theme.border, '│'));
+          if (i < panel.lines.length) {
+            screen.put(row, bodyCols + 2, truncateToWidth(panel.lines[i], sidebarW - 2, preserveAnsi: true));
+          }
+        }
+      } else {
+        final sidebarLines = buildTodoSidebarLines(
+          todos: _todos,
+          width: sidebarW - 2,
+          maxRows: areaHeight,
+          theme: theme,
+        );
+        for (var i = 0; i < areaHeight; i++) {
+          final row = areaTop + i;
+          screen.put(row, bodyCols, theme.fg(theme.border, '│'));
+          if (i < sidebarLines.length) {
+            screen.put(row, bodyCols + 2, truncateToWidth(sidebarLines[i], sidebarW - 2, preserveAnsi: true));
+          }
         }
       }
     }
@@ -1458,7 +2039,8 @@ ${entries.take(30).map((e) => '- $e').join('\n')}
         overlay == null &&
         _infoModal == null &&
         _updatePrompt == null &&
-        _updateProgress == null;
+        _updateProgress == null &&
+        _viewAgentId == null;
     int? cursorRow;
     int? cursorCol;
     if (_updateProgress != null) {
@@ -1532,10 +2114,11 @@ ${entries.take(30).map((e) => '- $e').join('\n')}
       '',
       '  ${theme.subtle(tr('welcome.model'))} $_model ${theme.subtle('($provider)')}',
       '  ${theme.subtle(tr('welcome.cwd'))} ${engine.state.cwd}',
-      '  ${theme.subtle(tr('welcome.mode'))} ${_modeChip(mode)}  ${theme.subtle(_modeDesc(mode))}',
+      '  ${theme.subtle(tr('welcome.mode'))} ${_orchActive ? '${_orchestratorChip()}  ${theme.subtle(_orchDesc)}' : '${_modeChip(mode)}  ${theme.subtle(_modeDesc(mode))}'}',
       '',
       '  ${theme.subtle(tr('welcome.inputHint'))}',
       '  ${theme.subtle(tr('welcome.modeHint'))}',
+      '  ${theme.subtle(tr('welcome.orchestratorHint'))}',
     ];
     return lines.map((l) => truncateToWidth(l, width, preserveAnsi: true)).toList();
   }
@@ -1597,6 +2180,25 @@ ${entries.take(30).map((e) => '- $e').join('\n')}
       ),
       theme: theme,
     );
+  }
+
+  /// 模型选择器整页界面。
+  void _drawModelPicker(Screen screen, int cols, int rows) {
+    final p = _modelPicker!;
+    p.top = pickerWindowTop(
+      selected: p.selected,
+      top: p.top,
+      visibleCount: max(1, rows - 1 - 2 - 2),
+      total: p.models.length,
+    );
+    drawModelPicker(screen,
+        cols: cols,
+        rows: rows,
+        models: p.models,
+        current: p.current,
+        selected: p.selected,
+        top: p.top,
+        theme: theme);
   }
 
   /// 会话选择器整页界面：标题 + 会话列表（选中行整行高亮，窗口跟随选择滚动）+ 底部操作提示。

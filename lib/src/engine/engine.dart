@@ -113,6 +113,7 @@ class Engine {
   Future<void> _queue = Future.value();
   bool _started = false;
   String? _outputStyle;
+  String? _extraSystemPrompt;
   late final BackgroundManager background;
   List<MemoryFile> _projectInstructions = const [];
   final Set<String> _skillsUsedThisTurn = {};
@@ -140,6 +141,11 @@ class Engine {
 
   /// 当前生效的输出风格正文。
   String? get outputStyle => _outputStyle;
+
+  /// 追加到系统提示词末尾的额外指令（如 Orchestrator 模式的主代理提示词）；传 null 清除。
+  void setExtraSystemPrompt(String? prompt) {
+    _extraSystemPrompt = prompt;
+  }
 
   Stream<AgentEvent> get events => _controller.stream;
   SessionState get state => _state;
@@ -265,7 +271,9 @@ class Engine {
       memoryFiles: _memoryFilesForRequest(),
       skills: options.skills?.index ?? const [],
       outputStyle: _outputStyle,
-    )) + (extra == null ? '' : '\n\n$extra');
+    )) +
+        (extra == null ? '' : '\n\n$extra') +
+        (_extraSystemPrompt == null || _extraSystemPrompt!.trim().isEmpty ? '' : '\n\n$_extraSystemPrompt');
   }
 
   /// 提交用户消息并驱动若干轮模型-工具循环。串行排队，不并发运行两个 turn。
@@ -394,7 +402,8 @@ class Engine {
           await _emit(EventTypes.turnCompleted, {'usage': turnUsage.toJson(), 'cost': cost});
           await _runHook(HookEvents.stop, {'session_id': _state.sessionId, 'stop_hook_active': false});
           if (!token.isCancelled) {
-            await _maybeUpdateMemory(userText: userText, assistantText: result.text);
+            // 记忆维护完全在后台静默执行：不阻塞当前回合结束，不向对话流或界面输出任何思考/提示
+            unawaited(_maybeUpdateMemory(userText: userText, assistantText: result.text));
           }
           return;
         }

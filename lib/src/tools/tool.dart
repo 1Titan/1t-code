@@ -50,6 +50,7 @@ class ToolRegistry {
   final Map<String, Tool> _tools = {};
 
   void register(Tool tool) => _tools[tool.spec.name] = tool;
+  void unregister(String name) => _tools.remove(name);
   void registerAll(Iterable<Tool> tools) {
     for (final t in tools) {
       register(t);

@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:one_t_code/one_t_code.dart';
 
-/// 发布打包脚本：`dart run tool/package/release.dart --version 0.2.0 --out dist [--base-url URL] [--notes "..."] [--binary platform=path]...`
+/// 发布打包脚本：`dart run tool/package/release.dart --version 0.3.0 --out dist [--base-url URL] [--notes "..."] [--binary platform=path]...`
 /// 默认收集 build/1t.exe（windows-x64）以及 build/<platform>/1t（如果存在）。
 Future<void> main(List<String> argv) async {
   String version = appVersion;

@@ -27,8 +27,10 @@
 - **上下文与记忆**：项目指令 `CLAUDE.md` / `AGENTS.md` / `1t.md` 自动注入，用户级记忆保存在 `~/.1t-code/1t.md` 并在每轮任务后静默更新。
 - **扩展能力**：MCP 服务器（项目 `.1t-code/mcp.json` 标准配置 + settings `mcpServers`）、skills 与 `/skill` 命令、自定义命令、子代理、hooks、输出风格、插件。
 - **会话与恢复**：单文件会话持久化、`/resume` 选择器、fork / rewind / 全文搜索。
+- **Orchestrator 多 agent 模式**：面向许愿式编程，一句话愿望由主代理拆解并派发给多个子代理并行实现；每个子代理有独立会话、系统提示词与任务提示词；TUI 顶部标签可点击/切换查看任意子代理的实时进度并返回主会话（`/orchestrator <愿望>`）。
 - **多种运行方式**：全屏 TUI、`--plain` 线性 REPL、`exec` 无交互模式、ACP 服务端（供编辑器接入）。
-- **界面**：中英文自动跟随系统、亮/暗主题、弹窗式信息展示、可选主题与快捷键配置。
+- **界面**：启动动画（图标、版本号、进度条）、中英文自动跟随系统、亮/暗主题、弹窗式信息展示、可选主题与快捷键配置。
+- **模型列表**：`/model` 通过当前 provider 的 API Key 获取可用模型并交互选择，`/model <name>` 可直接切换。
 
 技术栈只有 Dart 3 标准库，**零第三方运行时依赖**；支持 Windows / macOS / Linux。
 
@@ -69,8 +71,9 @@ TUI 里常用命令：
 | `/help` | 查看全部命令与快捷键 |
 | `/thinking` | 打开思考强度磁吸挡位（off / low / medium / high / max） |
 | `/mode` | 查看或切换权限模式 |
-| `/model <name>` | 切换模型 |
+| `/model` | 从当前 API 获取模型列表并选择切换（`/model <name>` 直接指定） |
 | `/resume` | 选择并恢复历史会话 |
+| `/orchestrator <愿望>` | 开启多 agent 许愿式编程模式；点击顶部标签 / `Ctrl+G` 查看子代理，`Esc` 返回主会话 |
 | `/stats` `/context` `/cost` | 查看会话统计、上下文与用量（弹窗展示） |
 | `/mcp` | 查看 MCP 服务器与工具状态 |
 

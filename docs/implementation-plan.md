@@ -798,3 +798,44 @@
 - `/resume` 会话选择器与 `/resume <id>` 仅列出当前工作目录的会话：`SessionStore.listSessions` 新增可选 `cwd` 过滤（斜杠与尾部斜杠归一化，Windows 忽略大小写）。
 - 版本号统一升至 0.2.0（`pubspec.yaml`、`appVersion`、ACP/MCP clientInfo、安装脚本默认版本、打包脚本默认值）；重新编译 `build/1t.exe` 与安装程序基座，生成 `dist/1t-setup.exe` 并更新根目录 `manifest.json`，发布 GitHub Release v0.2.0。
 - 测试 248 个全部通过，`dart analyze` 0 issues。
+
+### 14.25 启动动画与 API 模型列表切换（2026-12-27）
+
+- **启动动画**：`lib/src/tui/splash.dart` 在交互式全屏 TUI 启动时于备用屏播放：居中图标（复用图标几何实时栅格化为 ANSI truecolor 半块字符，无彩色终端退化为明暗字符；按终端宽高自适应尺寸）→ 空两行 → 居中版本号 → 空两行 → 进度条（easeOutCubic 填充动画，约 1 秒，含淡入）。`--no-splash` 或 `ONE_T_NO_SPLASH=1` 可跳过；`--plain`、非 TTY 不播放。`buildStartupSplashFrame` 为纯函数，`test/splash_test.dart` 校验元素顺序、空行、居中和进度百分比。
+- **通过用户 API/Key 获取模型**：新增 `lib/src/providers/model_listing.dart`（`ModelInfo`、`ModelLister`、`listModelsForProvider`、通用 `getJson` 与 OpenAI 列表解析）。`AnthropicProvider` 分页请求 `/v1/models`（x-api-key + anthropic-version，解析 display_name）；`OpenAiChatProvider` 请求 `{baseUrl}/models`，404 且 baseUrl 未带 `/v1` 时回退 `/v1/models`；`OpenAiResponsesProvider` 请求 `/models`；`MockProvider`/`EchoMockProvider` 提供 mock-1..3；`OverriddenProvider` 透传。鉴权失败映射为 `AuthError`，限流映射为 `RateLimitedError`。
+- **`/model` 选择器**：TUI 中输入 `/model`（无参数）调用当前 provider 的 `listModels` 拉取模型，打开整页模型选择器（`drawModelPicker`：↑/↓/滚轮、PgUp/PgDn、Home/End、Enter 切换并 `engine.setModel`、Esc 取消，标记当前模型）；`/model <name>` 仍可直接切换；网络/鉴权失败在不丢当前会话的前提下提示错误。`test/model_listing_test.dart` 用本地 HTTP 服务覆盖三种 provider、分页、404 回退、鉴权失败、Mock 与选择器渲染。
+- 测试 255 个全部通过，`dart analyze` 0 issues。
+
+### 14.26 Orchestrator 多 agent 模式（许愿式编程）（2026-12-27）
+
+- 背景调研：「许愿式编程（Wish Coding）」指用户用一句话提出愿望即等同于交付一个完整产品：不向用户追问规格、缺口用有记录的默认值补齐、交付必须端到端可运行并有验收证据；本地 `.claude/skills/wish-coding/` 给出了完整方法论（`wish-product-orchestrator`、`wish-to-product-spec.md`）。
+- 新增 `lib/src/orchestrator/`：
+  - `prompts.dart` 提供主代理系统提示词（`orchestratorSystemPrompt`）、子代理系统提示词（`subAgentSystemPrompt`）与主代理发送给子代理的任务提示词（`subAgentTaskPrompt`，自动拼入原始愿望、任务目标、独占文件范围、批次目标/接口约定/规格提示与交付要求）。
+  - `orchestrator.dart` 的 `OrchestratorManager` 与 `DispatchTasks` 工具：主代理通过 `DispatchTasks` 传入 `tasks[{name, role, prompt, files}]` 批量派发；每个子代理是独立 `Engine` + `SessionStore`（存放在 `<stateHome>/orchestrator/<主会话ID>/<agentId>`，不出现在 `/resume`），继承主引擎模型/provider/工具/权限模式/skills，但不含 `DispatchTasks`、不提问用户、不更新记忆；最多 4 个子代理并行，完成后汇总最终汇报返回主代理；子代理权限询问串行转发到 TUI 提问弹窗；取消/退出时取消并清理子代理；子代理事件实时记录供 TUI 查看。
+  - `Engine.setExtraSystemPrompt` 支持在主引擎上注入/清除 Orchestrator 系统提示词；`ToolRegistry.unregister` 支持退出时移除 `DispatchTasks`。
+- TUI：`/orchestrator <愿望>` 开启模式（自动允许 `DispatchTasks` 派发，其余子代理操作仍按权限模式审批）；顶部 agent 标签栏显示 `主会话` 与各子代理编号/名称/状态图标；Orchestrator 模式期间启用鼠标点击上报（`1000h/1006h`）解析 SGR 左键点击坐标，可点击标签进入子代理只读会话查看实时进度，`Esc`/点击「主会话」/`Ctrl+G` 返回或循环切换；子代理会话跳过冗长任务提示词展示，只保留任务摘要；`/orchestrator agents|main|<编号|名称>|off` 管理查看与退出。
+- 新增 `test/orchestrator_test.dart`（6 个用例）覆盖提示词内容、主代理派发双子代理并行执行与工具汇总、子代理提示词注入、权限询问转发、点击坐标解析与 `Ctrl+G`。
+- 测试 261 个全部通过，`dart analyze` 0 issues。
+
+### 14.27 Orchestrator 侧边子代理组件面板与记忆静默后台更新（2026-12-27）
+
+- **记忆写入完全后台静默**：`Engine._runTurn` 在最终回复后先发出 `turnCompleted`，再以 `unawaited(_maybeUpdateMemory(...))` 触发记忆维护；记忆生成/校对只消费 provider 的文本增量（忽略 `ThinkingDelta`），不向对话流、transcript 或 TUI 发出任何思考/提示事件，也不阻塞回合结束与界面状态；失败仅写日志。
+- **子代理组件面板**：新增 `lib/src/tui/orchestrator_panel.dart`，在 Orchestrator 模式右侧显示每个子代理一张卡片（编号/名称、状态图标与用时、角色、当前正在做什么：最近工具调用/等待权限确认/思考或生成中/完成/出错、负责文件），顶部「主会话」卡片可点击返回；宽终端（≥84 列）显示面板并记录整卡鼠标命中区域，窄终端退回顶部标签栏；点击卡片进入子代理会话（只读查看），`Esc`/点击主会话卡片返回，`Ctrl+G` 循环切换；面板随 `updates` 流实时刷新。
+- 新增 `test/orchestrator_test.dart` 面板渲染/活动摘要/命中区域用例与 `test/subsystems_test.dart` 记忆后台静默用例。
+- 测试 263 个全部通过，`dart analyze` 0 issues。
+
+### 14.28 修复思考重复、子代理卡片重绘、积极派发与子代理默认 auto（2026-12-27）
+
+- **思考块重复显示修复**：流式 `tool_input_delta` 会在当前 `AssistantItem` 之后插入 `ToolItem`，`assistant_message` 原先只合并 `items.last` 导致新建重复的 AssistantItem；现从末尾向前查找未定稿的 AssistantItem 合并并定稿。
+- **子代理组件面板重绘**：`orchestrator_panel.dart` 去掉所有框线字符（`╭╮╰╯│─`），改为实心 surface 背景色块卡片；当前查看卡片标题反色高亮，卡片之间空行分隔，内容显示状态/用时、角色、当前活动与负责文件，整卡可点击。
+- **更积极派发子代理**：主代理系统提示词与 `DispatchTasks` 工具描述加入强制前置规则（最多 3 次只读调研后必须立即派发、默认首批至少 2 个子代理、不允许自己写实现）；TUI 在主代理结束回合但仍未派发任何子代理时自动追加最多 2 次提醒要求立即调用 `DispatchTasks`。
+- **子代理默认 auto 权限**：所有子代理固定使用 `auto` 模式（`_SubagentPermissionEngine`），工作区写入与普通命令自动通过；仅当 Bash/Shell 命令匹配 `rm / rmdir / unlink / shred / del / erase / rd / Remove-Item / git clean -f` 等删除类命令（或越界写/项目 deny 规则）时转交主 TUI 询问。
+- 子代理面板视觉二次优化：参照双列信息卡片设计，标题行 `ORCHESTRATOR` + 圆角数量徽章、主会话卡片显示「愿望 / 权限（胶囊徽章）· N 子代理」两列，子代理卡片标题行左侧编号名称 + 右侧状态点与耗时，`角色 / 状态 / 文件` 两列弱化标签 + 亮色内容，选中卡片左侧亮蓝竖条 + 卡片实心背景，思考/生成状态用灰色斜体 + spinner，完成/出错/等待权限分别用绿/红/琥珀色，文件使用 `📄` 图标；面板宽度 30–44 列。
+- 网络/TLS 瞬时错误重试修复：`HandshakeException` / `TlsException` 以及流式读取阶段的 Socket/Http/IO 错误统一映射为可重试 `ProviderError`，引擎按退避策略自动重试，避免偶发 TLS 握手中断直接让子代理失败。
+- 测试 265 个全部通过，`dart analyze` 0 issues。
+
+### 14.29 版本 0.3.0 发布（2026-12-27）
+
+- 版本号统一升至 0.3.0（`pubspec.yaml`、`appVersion`、安装脚本默认版本、打包脚本默认值）；重新编译 `build/1t.exe` 与安装程序基座，生成 `dist/1t-setup.exe`（15.1 MB）并更新根目录 `manifest.json`，提交并发布 GitHub Release v0.3.0。
+- 本版本包含：Orchestrator 多 agent 许愿式编程模式（提示词、`DispatchTasks`、右侧可点击子代理卡片、子代理默认 auto 权限、积极派发与自动提醒）、启动动画、通过用户 API Key 获取模型列表与 `/model` 选择器、`/resume` 仅列当前目录会话、记忆后台静默更新、流式思考重复修复、网络/TLS 瞬时错误可重试。
+- 测试 265 个全部通过，`dart analyze` 0 issues。

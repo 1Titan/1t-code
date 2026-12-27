@@ -1161,7 +1161,10 @@ final url = "http://example.com // not a comment";
         },
       );
       await h.engine.submit('请使用 demo skill 处理');
+      // 记忆维护在后台静默执行：回合完成后异步触发，需要等待其收尾
+      await Future<void>.delayed(const Duration(milliseconds: 30));
       expect(inputs.length, 1);
+      expect(h.events.where((e) => e.type == EventTypes.turnCompleted).length, 1);
       expect(inputs.single.userMessage, '请使用 demo skill 处理');
       expect(inputs.single.assistantReply, '已按 demo skill 完成');
       expect(inputs.single.usedSkills.map((s) => s.name).toList(), ['demo']);
@@ -1181,6 +1184,29 @@ final url = "http://example.com // not a comment";
       expect(h.engine.state.lastError, isNull);
       expect(h.events.where((e) => e.type == EventTypes.turnCompleted).length, 1);
       expect(h.events.where((e) => e.type == EventTypes.info).isEmpty, isTrue);
+      await h.dispose();
+    });
+
+    test('记忆维护在回合结束后后台静默运行：不阻塞回复、不产生对话/思考事件', () async {
+      final gate = Completer<void>();
+      var called = false;
+      final h = await EngineHarness.create(
+        [const MockTurn(text: '最终回答')],
+        onTurnComplete: (input) async {
+          called = true;
+          await gate.future;
+          return '后台记忆已更新';
+        },
+      );
+      await h.engine.submit('你好').timeout(const Duration(seconds: 3));
+      // 回合已完成，而记忆回调尚在后台等待，不阻塞界面
+      expect(h.events.where((e) => e.type == EventTypes.turnCompleted).length, 1);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(called, isTrue);
+      expect(h.events.where((e) => e.type == EventTypes.info).isEmpty, isTrue);
+      expect(h.events.where((e) => e.type == EventTypes.assistantDelta).isNotEmpty, isTrue);
+      gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
       await h.dispose();
     });
   });

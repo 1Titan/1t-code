@@ -16,6 +16,7 @@ import 'package:one_t_code/src/sandbox/sandbox.dart';
 import 'package:one_t_code/src/update/updater.dart';
 import 'package:one_t_code/src/sessions/store.dart';
 import 'package:one_t_code/src/tui/app.dart';
+import 'package:one_t_code/src/tui/splash.dart';
 import 'package:one_t_code/src/tui/terminal.dart';
 
 const version = appVersion;
@@ -47,6 +48,8 @@ const _usage = '''
   --mode <mode>            default | acceptEdits | plan | bypassPermissions
   --max-turns <n>          单轮最大模型调用次数
   --plain                  使用线性 REPL（无全屏 TUI）
+  --orchestrator           启动即进入 Orchestrator 多 agent 许愿式编程模式
+  --no-splash              跳过启动动画
   --no-mcp                 不连接 MCP 服务器
   --timeout <seconds>      exec 超时上限（超时取消并返回退出码 3）
   --force                  plugins install 时覆盖同名插件
@@ -57,6 +60,13 @@ exec 选项：
   --resume <id>            从会话继续
 
 环境变量：ANTHROPIC_API_KEY / OPENAI_API_KEY / ONE_T_API_KEY / ONE_T_PROVIDER / ONE_T_MODEL / ONE_T_BASE_URL / ONE_T_HOME / ONE_T_SEARCH_URL
+
+TUI 内常用命令：
+  /model                 从当前 API 获取全部模型并打开选择器切换（/model <name> 直接指定）
+  /mode                  查看/切换模式：default|acceptEdits|auto|plan|bypassPermissions|orchestrator
+  /orchestrator <愿望>   开启 Orchestrator 多 agent 许愿式编程模式（也可 /orchestrator on 或 --orchestrator）
+  /resume                打开会话选择器恢复历史会话
+  /help                  查看全部命令与快捷键
 ''';
 
 class _Args {
@@ -66,7 +76,7 @@ class _Args {
   static const valueFlags = {
     'cwd', 'provider', 'model', 'mode', 'max-turns', 'resume', 'output-format', 'session-id', 'timeout', 'update-url',
   };
-  static const switches = {'no-mcp', 'no-sandbox', 'print', 'help', 'version', 'plain', 'allow-private-fetch', 'force', 'apply'};
+  static const switches = {'no-mcp', 'no-sandbox', 'no-splash', 'orchestrator', 'print', 'help', 'version', 'plain', 'allow-private-fetch', 'force', 'apply'};
 
   static _Args parse(List<String> argv) {
     final a = _Args();
@@ -299,6 +309,15 @@ Future<int> _tui(_Args args, String cwd, PermissionMode? mode, int? maxTurns, {S
     );
   }
 
+  // 交互式全屏 TUI 启动动画（仅首次启动；非 TTY / --plain / --no-splash 跳过）
+  if (!args.has('plain') && (Platform.environment['ONE_T_NO_SPLASH'] ?? '') != '1' && !args.has('no-splash')) {
+    try {
+      await playStartupSplash();
+    } on Object {
+      // 动画失败不影响正常启动
+    }
+  }
+
   var currentCwd = cwd;
   String? resumeId = resumeSessionId ?? args['resume'];
   // stdin 只能被订阅一次：整个 TUI 生命周期共用一份广播输入流，/resume 重建 TUI 时复用
@@ -338,7 +357,7 @@ Future<int> _tui(_Args args, String cwd, PermissionMode? mode, int? maxTurns, {S
         }
       }
       if (!sharedInput.started) sharedInput.start(stdin);
-      app = TuiApp(bundle, inputStream: sharedInput.stream);
+      app = TuiApp(bundle, inputStream: sharedInput.stream, startOrchestratorMode: args.has('orchestrator'));
       TuiSwitch? next;
       try {
         next = await app.run();

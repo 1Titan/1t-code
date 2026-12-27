@@ -1,14 +1,14 @@
 {
-  "version": "0.2.0",
-  "notes": "1t-code v0.2.0：/resume 仅列出当前目录会话，其余同 v0.1.0",
+  "version": "0.3.0",
+  "notes": "1t-code v0.3.0：Orchestrator 多 agent 许愿式编程模式、启动动画、API 模型列表与 /model 选择器、记忆后台静默更新",
   "url": "https://github.com/1Titan/1t-code/releases/latest/download/1t-setup.exe",
-  "sha256": "d475b663587c3d524f47d1e2eea7189fb6ac2a9629b8d9bcf5c9137a944ff699",
+  "sha256": "5af8dbd29430a96635011fbe50e630d27269ae1f156b01b082c21b7617b03678",
   "files": {
     "windows-x64": {
       "platform": "windows-x64",
       "file": "1t-setup.exe",
-      "size": 15661584,
-      "sha256": "d475b663587c3d524f47d1e2eea7189fb6ac2a9629b8d9bcf5c9137a944ff699",
+      "size": 15858704,
+      "sha256": "5af8dbd29430a96635011fbe50e630d27269ae1f156b01b082c21b7617b03678",
       "url": "https://github.com/1Titan/1t-code/releases/latest/download/1t-setup.exe"
     }
   }

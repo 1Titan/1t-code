@@ -6,6 +6,7 @@ import '../core/errors.dart';
 import '../core/models.dart';
 import 'anthropic.dart';
 import 'mock.dart';
+import 'model_listing.dart';
 import 'openai_chat.dart';
 import 'openai_responses.dart';
 
@@ -48,10 +49,17 @@ void setEnvLookup(String? Function(String name)? lookup) => _envLookup = lookup;
 
 /// 用配置里的 `models` 覆盖底层 provider 的能力（上下文窗口、最大输出、价格）。
 /// 精确匹配模型名优先，其次 `"*"` 兜底；没有覆盖项时原样返回底层能力。
-class OverriddenProvider implements ModelProvider {
+class OverriddenProvider implements ModelProvider, ModelLister {
   final ModelProvider inner;
   final Map<String, ModelOverride> overrides;
   const OverriddenProvider(this.inner, this.overrides);
+
+  @override
+  Future<List<ModelInfo>> listModels() {
+    final i = inner;
+    if (i is ModelLister) return (i as ModelLister).listModels();
+    return Future.error(ProviderError('当前 provider（${inner.name}）不支持获取模型列表'));
+  }
 
   @override
   String get name => inner.name;

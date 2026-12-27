@@ -51,10 +51,17 @@ String tr(String key, {Map<String, String>? vars}) => I18n.t(key, vars: vars);
 
 const Map<String, Map<String, String>> _messages = {
   'cmd.help': {'zh': '显示帮助', 'en': 'Show help'},
-  'cmd.model': {'zh': '查看或切换模型：/model <name>', 'en': 'Show or switch model: /model <name>'},
+  'cmd.model': {
+    'zh': '切换模型：/model 打开模型选择器（从当前 API 获取可用模型），或 /model <name> 直接切换',
+    'en': 'Switch model: /model opens a picker fetched from the current API, or /model <name>'
+  },
   'cmd.mode': {
-    'zh': '查看或切换权限模式：/mode <default|acceptEdits|auto|plan|bypassPermissions>',
-    'en': 'Show or switch permission mode: /mode <default|acceptEdits|auto|plan|bypassPermissions>'
+    'zh': '查看或切换模式：/mode <default|acceptEdits|auto|plan|bypassPermissions|orchestrator>',
+    'en': 'Show or switch mode: /mode <default|acceptEdits|auto|plan|bypassPermissions|orchestrator>'
+  },
+  'mode.orchestrator.desc': {
+    'zh': '多 agent 许愿式编程模式：主代理拆解并派发子代理（/mode orchestrator 或 /orchestrator <愿望>）',
+    'en': 'Multi-agent wish-coding mode: main agent decomposes and dispatches sub-agents'
   },
   'cmd.thinking': {'zh': '调节思考强度挡位（打开覆盖输入栏的磁吸挡位组件）', 'en': 'Adjust thinking level (opens detent selector over the input bar)'},
   'cmd.compact': {'zh': '手动压缩上下文', 'en': 'Compact context manually'},
@@ -62,6 +69,10 @@ const Map<String, Map<String, String>> _messages = {
   'cmd.cost': {'zh': '查看 token 用量与费用', 'en': 'Show token usage and cost'},
   'cmd.clear': {'zh': '清空当前屏幕上的对话记录（不删除会话文件）', 'en': 'Clear transcript on screen (keeps session file)'},
   'cmd.resume': {'zh': '打开会话选择器，用上下键选择并回车进入历史会话', 'en': 'Open session picker and resume a past session'},
+  'cmd.orchestrator': {
+    'zh': '多 agent 许愿式编程模式：/orchestrator <愿望>（主代理拆解派发子代理，右侧卡片可点击查看子代理会话）',
+    'en': 'Multi-agent wish-coding mode: /orchestrator <wish> (main agent dispatches sub-agents; click sidebar cards to view them)'
+  },
   'cmd.skills': {'zh': '列出可用 skills', 'en': 'List available skills'},
   'cmd.agents': {'zh': '列出子代理定义', 'en': 'List subagent definitions'},
   'cmd.mcp': {'zh': '查看 MCP 服务器状态', 'en': 'Show MCP server status'},
@@ -109,6 +120,10 @@ const Map<String, Map<String, String>> _messages = {
     'zh': 'Shift+Tab 或 Ctrl+T 切换权限模式；/mode auto 让非高危操作自动通过',
     'en': 'Shift+Tab or Ctrl+T cycles permission mode; /mode auto auto-approves low-risk actions'
   },
+  'welcome.orchestratorHint': {
+    'zh': '多 agent：/orchestrator <愿望> 开启 Orchestrator 许愿式编程模式（或启动时加 --orchestrator）',
+    'en': 'Multi-agent: /orchestrator <wish> enables Orchestrator wish-coding mode (or start with --orchestrator)'
+  },
 
   'help.commands': {'zh': '命令：', 'en': 'Commands:'},
   'help.custom': {'zh': '（自定义）', 'en': ' (custom)'},
@@ -148,6 +163,18 @@ const Map<String, Map<String, String>> _messages = {
   },
   'picker.footer': {'zh': '  显示 {a}-{b} / {n}', 'en': '  showing {a}-{b} / {n}'},
   'picker.current': {'zh': ' 会话选择中 · 当前会话：{id}', 'en': ' Session picker · current session: {id}'},
+
+  'modelPicker.title': {'zh': '选择模型', 'en': 'Choose a model'},
+  'modelPicker.subtitle': {'zh': '共 {n} 个 · 来自当前 API', 'en': '{n} total · fetched from current API'},
+  'modelPicker.current': {'zh': '（当前）', 'en': '(current)'},
+  'modelPicker.help': {
+    'zh': '  ↑/↓ 或滚轮选择 · PgUp/PgDn 翻页 · Enter 切换模型 · Esc 取消',
+    'en': '  ↑/↓ or wheel select · PgUp/PgDn page · Enter switch model · Esc cancel'
+  },
+  'modelPicker.loading': {'zh': '正在获取模型列表…', 'en': 'Fetching models…'},
+  'modelPicker.empty': {'zh': '当前 API 未返回任何模型', 'en': 'The current API returned no models'},
+  'modelPicker.failed': {'zh': '获取模型列表失败：{msg}', 'en': 'Failed to fetch models: {msg}'},
+  'modelPicker.switched': {'zh': '✓ 模型：{model}', 'en': '✓ Model: {model}'},
 
   'info.help': {'zh': '←/↑/↓ 或滚轮 / PgUp/PgDn 滚动 · Esc/Enter 关闭', 'en': '↑/↓ or wheel / PgUp/PgDn scroll · Esc/Enter close'},
 

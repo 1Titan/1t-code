@@ -23,6 +23,7 @@ enum KeyType {
   ctrlO,
   ctrlZ,
   ctrlT,
+  ctrlG,
   ctrlP,
   ctrlN,
   wheelUp,
@@ -35,10 +36,15 @@ class KeyEvent {
   final KeyType type;
   final String text;
   final bool alt;
-  const KeyEvent(this.type, {this.text = '', this.alt = false});
+
+  /// 鼠标事件坐标（SGR 终端坐标，从 1 开始）；仅 KeyType.mouse 的左键点击携带。
+  final int? col;
+  final int? row;
+  const KeyEvent(this.type, {this.text = '', this.alt = false, this.col, this.row});
 
   @override
-  String toString() => 'KeyEvent($type${text.isEmpty ? '' : ' text=$text'}${alt ? ' alt' : ''})';
+  String toString() =>
+      'KeyEvent($type${text.isEmpty ? '' : ' text=$text'}${alt ? ' alt' : ''}${col != null && row != null ? ' @$col,$row' : ''})';
 }
 
 /// 解析终端输入（ANSI 转义序列、控制字符、bracketed paste）。
@@ -79,6 +85,10 @@ class KeyParser {
               } else if (dir == 1) {
                 events.add(const KeyEvent(KeyType.wheelDown));
               }
+            } else if (m.group(4) == 'M' && (b & 3) == 0) {
+              // 左键按下（SGR 坐标为 1 起）；忽略松开事件避免重复触发
+              events.add(KeyEvent(KeyType.mouse,
+                  text: 'click', col: int.parse(m.group(2)!), row: int.parse(m.group(3)!)));
             } else {
               events.add(const KeyEvent(KeyType.mouse));
             }
@@ -165,6 +175,7 @@ class KeyParser {
           0x0f => KeyType.ctrlO,
           0x1a => KeyType.ctrlZ,
           0x14 => KeyType.ctrlT,
+          0x07 => KeyType.ctrlG,
           0x10 => KeyType.ctrlP,
           0x0e => KeyType.ctrlN,
           _ => KeyType.unknown,

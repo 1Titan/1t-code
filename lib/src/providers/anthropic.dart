@@ -6,8 +6,9 @@ import '../core/errors.dart';
 import '../core/models.dart';
 import 'http_support.dart';
 import 'model_catalog.dart';
+import 'model_listing.dart';
 
-class AnthropicProvider implements ModelProvider {
+class AnthropicProvider implements ModelProvider, ModelLister {
   final String apiKey;
   final String baseUrl;
   final Map<String, ProviderCapabilities> modelCapabilities;
@@ -35,6 +36,40 @@ class AnthropicProvider implements ModelProvider {
   @override
   ProviderCapabilities capabilities(String model) =>
       modelCapabilities[model] ?? capabilitiesWithCatalog(defaultCapabilities, model);
+
+  @override
+  Future<List<ModelInfo>> listModels() async {
+    final base = baseUrl.replaceAll(RegExp(r'/$'), '');
+    final out = <ModelInfo>[];
+    String? afterId;
+    for (var page = 0; page < 5; page++) {
+      final query = <String, String>{'limit': '1000', if (afterId != null) 'after_id': afterId};
+      final uri = Uri.parse('$base/v1/models').replace(queryParameters: query);
+      final json = await getJson(
+        uri,
+        headers: {'x-api-key': apiKey, 'anthropic-version': '2023-06-01'},
+        providerLabel: 'Anthropic',
+      );
+      final raw = json['data'];
+      if (raw is List) {
+        for (final item in raw) {
+          if (item is! Map) continue;
+          final id = item['id']?.toString() ?? '';
+          if (id.isEmpty) continue;
+          out.add(ModelInfo(
+            id: id,
+            displayName: item['display_name']?.toString(),
+            createdAt: DateTime.tryParse(item['created_at']?.toString() ?? ''),
+          ));
+        }
+      }
+      if (json['has_more'] != true) break;
+      final last = json['last_id']?.toString();
+      if (last == null || last.isEmpty || last == afterId) break;
+      afterId = last;
+    }
+    return out;
+  }
 
   /// 把内部消息转换为 Anthropic messages：合并连续同角色消息，tool 结果放进 user 消息。
   static List<Map<String, dynamic>> toAnthropicMessages(List<Message> messages) {
@@ -261,7 +296,7 @@ class AnthropicProvider implements ModelProvider {
       if (request.cancel?.isCancelled ?? false) {
         yield const ModelErrorEvent(CancelledError());
       } else {
-        yield ModelErrorEvent(asHarnessError(e));
+        yield ModelErrorEvent(mapStreamError(e));
       }
     } finally {
       client.close(force: true);

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../core/errors.dart';
 import '../core/models.dart';
+import 'model_listing.dart';
 
 /// 可编排的模型响应（测试与 headless 演示用）。
 class MockTurn {
@@ -22,7 +23,7 @@ class MockTurn {
 }
 
 /// 按队列返回预设响应的 provider；记录每次收到的请求。
-class MockProvider implements ModelProvider {
+class MockProvider implements ModelProvider, ModelLister {
   final List<MockTurn> script;
   final List<ModelRequest> requests = [];
   int _cursor = 0;
@@ -37,6 +38,13 @@ class MockProvider implements ModelProvider {
         contextWindow: 100000,
         maxOutputTokens: 4096,
       );
+
+  @override
+  Future<List<ModelInfo>> listModels() async => const [
+        ModelInfo(id: 'mock-1', displayName: 'Mock 演示模型 1'),
+        ModelInfo(id: 'mock-2', displayName: 'Mock 演示模型 2'),
+        ModelInfo(id: 'mock-3', displayName: 'Mock 演示模型 3'),
+      ];
 
   ModelRequest get lastRequest => requests.last;
 
@@ -77,7 +85,7 @@ class MockProvider implements ModelProvider {
 }
 
 /// 演示模式 provider：无脚本，回显用户最后一条消息，便于首次启动时体验 TUI。
-class EchoMockProvider implements ModelProvider {
+class EchoMockProvider implements ModelProvider, ModelLister {
   @override
   String get name => 'mock';
   @override
@@ -85,6 +93,12 @@ class EchoMockProvider implements ModelProvider {
         contextWindow: 100000,
         maxOutputTokens: 4096,
       );
+  @override
+  Future<List<ModelInfo>> listModels() async => const [
+        ModelInfo(id: 'mock-1', displayName: 'Mock 演示模型 1'),
+        ModelInfo(id: 'mock-2', displayName: 'Mock 演示模型 2'),
+        ModelInfo(id: 'mock-3', displayName: 'Mock 演示模型 3'),
+      ];
   @override
   Stream<ModelEvent> stream(ModelRequest request) async* {
     final last = request.messages.lastWhere((m) => m.role == Role.user, orElse: () => Message.user(''));

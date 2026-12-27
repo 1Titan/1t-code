@@ -6,9 +6,10 @@ import '../core/errors.dart';
 import '../core/models.dart';
 import 'http_support.dart';
 import 'model_catalog.dart';
+import 'model_listing.dart';
 
 /// OpenAI Chat Completions 兼容端点（DeepSeek、Qwen、Ollama、LM Studio 等）。
-class OpenAiChatProvider implements ModelProvider {
+class OpenAiChatProvider implements ModelProvider, ModelLister {
   final String apiKey;
   final String baseUrl;
   final String providerName;
@@ -35,6 +36,23 @@ class OpenAiChatProvider implements ModelProvider {
   @override
   ProviderCapabilities capabilities(String model) =>
       modelCapabilities[model] ?? capabilitiesWithCatalog(defaultCapabilities, model);
+
+  @override
+  Future<List<ModelInfo>> listModels() async {
+    final base = baseUrl.replaceAll(RegExp(r'/$'), '');
+    final headers = {if (apiKey.isNotEmpty) 'authorization': 'Bearer $apiKey'};
+    Uri primary = Uri.parse('$base/models');
+    try {
+      final json = await getJson(primary, headers: headers, providerLabel: providerName);
+      return parseOpenAiModelList(json);
+    } on ProviderError catch (e) {
+      // 部分兼容端点把接口挂在 /v1 下，而 baseUrl 未带 /v1：404 时再试一次
+      if (e.status != 404 || base.endsWith('/v1')) rethrow;
+      primary = Uri.parse('$base/v1/models');
+      final json = await getJson(primary, headers: headers, providerLabel: providerName);
+      return parseOpenAiModelList(json);
+    }
+  }
 
   static List<Map<String, dynamic>> toChatMessages(String system, List<Message> messages) {
     final out = <Map<String, dynamic>>[];
@@ -210,7 +228,7 @@ class OpenAiChatProvider implements ModelProvider {
       if (request.cancel?.isCancelled ?? false) {
         yield const ModelErrorEvent(CancelledError());
       } else {
-        yield ModelErrorEvent(asHarnessError(e));
+        yield ModelErrorEvent(mapStreamError(e));
       }
     } finally {
       client.close(force: true);
