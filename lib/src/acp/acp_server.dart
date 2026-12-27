@@ -4,6 +4,7 @@ import 'dart:io';
 
 import '../app/bootstrap.dart';
 import '../core/events.dart';
+import '../core/version.dart';
 
 /// Agent Client Protocol (ACP) 服务端：JSON-RPC 2.0 over stdio（按行分隔）。
 /// 支持 initialize / session/new / session/prompt / session/cancel，并向客户端推送 session/update。
@@ -70,7 +71,7 @@ class AcpServer {
                 'loadSession': false,
                 'promptCapabilities': {'image': false, 'audio': false, 'embeddedContext': false},
               },
-              'agentInfo': {'name': '1t-code', 'version': '0.1.0'},
+              'agentInfo': {'name': '1t-code', 'version': appVersion},
               'authMethods': [],
             },
           });

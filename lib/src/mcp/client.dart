@@ -5,6 +5,7 @@ import 'dart:io';
 import '../config/settings.dart';
 import '../core/errors.dart';
 import '../core/models.dart';
+import '../core/version.dart';
 import '../providers/sse.dart';
 import '../tools/tool.dart';
 import 'oauth.dart';
@@ -132,7 +133,7 @@ class McpStdioClient implements McpConnection {
     final init = await request('initialize', {
       'protocolVersion': '2024-11-05',
       'capabilities': <String, dynamic>{},
-      'clientInfo': {'name': '1t-code', 'version': '0.1.0'},
+      'clientInfo': {'name': '1t-code', 'version': appVersion},
     }, timeout: timeout);
     protocolVersion = init['protocolVersion']?.toString() ?? '';
     _notify('notifications/initialized', {});
@@ -355,7 +356,7 @@ class McpHttpClient implements McpConnection {
     final init = await request('initialize', {
       'protocolVersion': '2024-11-05',
       'capabilities': <String, dynamic>{},
-      'clientInfo': {'name': '1t-code', 'version': '0.1.0'},
+      'clientInfo': {'name': '1t-code', 'version': appVersion},
     }, timeout: timeout);
     protocolVersion = init['protocolVersion']?.toString() ?? '';
     await _notify('notifications/initialized', {});

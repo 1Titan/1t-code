@@ -10,7 +10,7 @@ import 'package:one_t_code/one_t_code.dart';
 /// 用法：
 ///   dart run tool/package/build_installer.dart \
 ///     --binary build/1t.exe --installer build/1t-setup-base.exe \
-///     --out dist/1t-setup.exe --version 0.1.0 --notes "..." [--manifest manifest.json]
+///     --out dist/1t-setup.exe --version 0.2.0 --notes "..." [--manifest manifest.json]
 Future<void> main(List<String> argv) async {
   var binary = 'build/1t.exe';
   var installer = 'build/1t-setup-base.exe';

@@ -792,3 +792,9 @@
 ### 14.23 发布形态调整：仅发布自解压安装程序与源码、协议独立仓库（2026-12-27）
 
 完成项：`tool/installer/installer.dart` 支持读取自身末尾内嵌的 1t.exe 负载（`[1t.exe][1TSETUP1][uint64 长度]`）完成离线自解压安装，并新增 `--update <旧exe> <旧PID> [参数]` 自动更新模式（等待旧进程退出→替换→重启）；`tool/package/build_installer.dart` 负责把 `1t.exe` 嵌入安装程序并生成仓库根目录 `manifest.json`（指向 Releases 最新 `1t-setup.exe`）。更新器默认清单改为 `raw.githubusercontent.com/1Titan/1t-code/main/manifest.json`，下载并校验新安装程序后以 `--update` 启动它并退出旧进程。README 重写为简洁的项目介绍（含贡献者 @boxiaolanya2008）；1Titan 开源协议移至独立仓库 `1Titan/1titan-open-source-license` 并在主仓 LICENSE/README 链接；提交附带 `Signed-off-by: 1Titan` 与贡献者署名。
+
+### 14.24 版本 0.2.0（2026-12-27）
+
+- `/resume` 会话选择器与 `/resume <id>` 仅列出当前工作目录的会话：`SessionStore.listSessions` 新增可选 `cwd` 过滤（斜杠与尾部斜杠归一化，Windows 忽略大小写）。
+- 版本号统一升至 0.2.0（`pubspec.yaml`、`appVersion`、ACP/MCP clientInfo、安装脚本默认版本、打包脚本默认值）；重新编译 `build/1t.exe` 与安装程序基座，生成 `dist/1t-setup.exe` 并更新根目录 `manifest.json`，发布 GitHub Release v0.2.0。
+- 测试 248 个全部通过，`dart analyze` 0 issues。

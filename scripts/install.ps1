@@ -3,11 +3,11 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 # 也可以直接运行独立安装程序 dist\1t-setup.exe
 # 环境变量：
-#   $env:ONE_T_VERSION        版本 tag（默认 v0.1.0）
+#   $env:ONE_T_VERSION        版本 tag（默认 v0.2.0）
 #   $env:ONE_T_RELEASE_BASE   发布包下载基址（默认 GitHub Releases）
 #   $env:ONE_T_INSTALL_DIR    安装目录（默认 $env:USERPROFILE\.local\bin）
 param(
-  [string]$Version = $(if ($env:ONE_T_VERSION) { $env:ONE_T_VERSION } else { "v0.1.0" }),
+  [string]$Version = $(if ($env:ONE_T_VERSION) { $env:ONE_T_VERSION } else { "v0.2.0" }),
   [string]$Base = $(if ($env:ONE_T_RELEASE_BASE) { $env:ONE_T_RELEASE_BASE } else { "https://github.com/1Titan/1t-code/releases/download" }),
   [string]$InstallDir = $(if ($env:ONE_T_INSTALL_DIR) { $env:ONE_T_INSTALL_DIR } else { "$env:USERPROFILE\.local\bin" })
 )
