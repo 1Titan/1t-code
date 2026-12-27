@@ -430,10 +430,20 @@ class SessionStore {
     return newStore;
   }
 
-  /// 列出全部会话（按更新时间倒序）。
-  static Future<List<SessionMeta>> listSessions({String? home}) async {
+  /// 路径归一化用于比较会话归属目录：统一斜杠、去尾部斜杠，Windows 下忽略大小写。
+  static String _normCwd(String cwd) {
+    var p = cwd.trim().replaceAll('\\', '/');
+    while (p.length > 1 && p.endsWith('/')) {
+      p = p.substring(0, p.length - 1);
+    }
+    return Platform.isWindows ? p.toLowerCase() : p;
+  }
+
+  /// 列出会话（按更新时间倒序）。传入 [cwd] 时只返回该目录下创建的会话。
+  static Future<List<SessionMeta>> listSessions({String? home, String? cwd}) async {
     final root = Directory(sessionRoot(home));
     if (!await root.exists()) return [];
+    final wantCwd = cwd == null ? null : _normCwd(cwd);
     final out = <SessionMeta>[];
     await for (final proj in root.list()) {
       if (proj is! Directory) continue;
@@ -444,7 +454,11 @@ class SessionStore {
           try {
             final decoded = (jsonDecode(await f.readAsString()) as Map).cast<String, dynamic>();
             final metaRaw = decoded['meta'];
-            if (metaRaw is Map) out.add(SessionMeta.fromJson(metaRaw.cast<String, dynamic>()));
+            if (metaRaw is Map) {
+              final meta = SessionMeta.fromJson(metaRaw.cast<String, dynamic>());
+              if (wantCwd != null && _normCwd(meta.cwd) != wantCwd) continue;
+              out.add(meta);
+            }
           } on FormatException {
             continue;
           } on FileSystemException {

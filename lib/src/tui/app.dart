@@ -208,7 +208,7 @@ class TuiApp {
 
   Future<void> _openSessionPicker([String? directId]) async {
     try {
-      final sessions = await SessionStore.listSessions();
+      final sessions = await SessionStore.listSessions(cwd: engine.state.cwd);
       if (directId != null && directId.isNotEmpty) {
         final target = sessions.where((s) => s.sessionId == directId).firstOrNull;
         if (target == null) {

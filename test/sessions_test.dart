@@ -127,6 +127,20 @@ void main() {
     expect(await SessionStore.searchSessions('不存在的词', home: '${tmp.path}/home'), isEmpty);
   });
 
+  test('listSessions 按 cwd 过滤只返回当前目录的会话', () async {
+    final home = '${tmp.path}/home';
+    final a = await SessionStore.create(cwd: tmp.path, model: 'm', provider: 'mock', home: home);
+    final sub = Directory('${tmp.path}/sub')..createSync();
+    final b = await SessionStore.create(cwd: sub.path, model: 'm', provider: 'mock', home: home);
+    final all = await SessionStore.listSessions(home: home);
+    expect(all.map((m) => m.sessionId), containsAll([a.sessionId, b.sessionId]));
+    final onlyA = await SessionStore.listSessions(home: home, cwd: tmp.path);
+    expect(onlyA.map((m) => m.sessionId), [a.sessionId]);
+    final onlyB = await SessionStore.listSessions(home: home, cwd: '${sub.path}/');
+    expect(onlyB.map((m) => m.sessionId), [b.sessionId]);
+    expect(await SessionStore.listSessions(home: home, cwd: '${tmp.path}/other'), isEmpty);
+  });
+
   test('打开不存在的会话抛 SessionStorageError', () async {
     expect(() => SessionStore.open('nope', home: '${tmp.path}/home'), throwsA(isA<SessionStorageError>()));
   });
