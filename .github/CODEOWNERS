@@ -1,0 +1,39 @@
+# 用途：按路径声明评审负责人，核心目录与 CI 配置的变更必须经对应负责人批准。
+# 生成位置：.github/CODEOWNERS
+# 占位符：无（负责人使用仓库个人账号 @1Titan 与 @boxiaolanya2008；未引用未核实的团队）
+# 规范：.claude/skills/modern-2026/platforms/github.md、.claude/skills/modern-2026/quality/100k-quality-spec.md
+#       GitHub：https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+#
+# GitHub 语法：
+# - 查找顺序：.github/CODEOWNERS → 仓库根 CODEOWNERS → docs/CODEOWNERS，只用第一个找到的文件。
+# - 每行“模式 负责人...”；同一模式的多个负责人必须写在同一行，分写两行只有最后一行生效。
+# - 最后一个匹配的模式生效：默认规则 * 必须写在最前，越具体的规则越靠下。
+# - 不支持 ! 取反、[ ] 字符范围、\# 转义；路径区分大小写；语法错误的行会被整行忽略。
+# - 负责人必须对仓库有显式 write 权限；仅当分支保护/Ruleset 开启 “Require review from Code Owners” 后才强制生效。
+# 验证：设计后提交测试 PR，确认 Reviewers 自动请求了对应负责人。
+
+# 默认负责人（兜底）
+*                               @1Titan
+
+# 核心源码与入口
+/lib/                           @1Titan @boxiaolanya2008
+/bin/                           @1Titan @boxiaolanya2008
+/tool/                          @1Titan @boxiaolanya2008
+/gui/                           @1Titan @boxiaolanya2008
+/scripts/                       @1Titan @boxiaolanya2008
+
+# 架构决策、审计与质量登记
+/docs/adr/                      @1Titan
+/docs/audit/                    @1Titan
+/docs/audit-report.md           @1Titan
+/docs/tech-debt.md              @1Titan
+
+# CI 与仓库级配置
+/.github/workflows/             @1Titan
+/.github/CODEOWNERS             @boxiaolanya2008
+/analysis_options.yaml          @1Titan
+/Makefile                       @1Titan
+/lefthook.yml                   @1Titan
+/.editorconfig                  @1Titan
+/.gitignore                     @1Titan
+/.env.example                   @1Titan

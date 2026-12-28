@@ -1,0 +1,73 @@
+# 用途：Dependabot 版本更新配置（按生态分组、冷却期、Conventional Commits 提交前缀）。
+# 生成位置：.github/dependabot.yml（必须位于默认分支才生效）
+# 占位符：无
+# 规范：.claude/skills/modern-2026/platforms/github.md
+# 说明：
+#   - 版本更新由本文件生效；Dependabot alerts 与 security updates 需在仓库 Settings → Security and quality 中开启，本文件无法开启。
+#   - cooldown 与 open-pull-requests-limit 只作用于版本更新；security updates 的并发 PR 上限固定为 10 且不可配置。
+#   - groups 按“第一个匹配的组”归类：minor-and-patch 在前、major 在后，避免 major 更新被并入 minor/patch 组。
+#   - commit-message.prefix 写 "chore" 并配合 include: "scope" 才会生成 "chore(deps): bump ..."。
+#   - 根包（Dart CLI，零运行时依赖，dev 仅 test）与 gui/（Flutter 应用）各一个 pub 条目。
+# 生成后验证：
+#   1. YAML 语法：npx --yes prettier --check .github/dependabot.yml 退出码为 0（本机未运行，未验证）。
+#   2. 提交到默认分支后，在 Insights → Dependency graph → Dependabot 确认 “Last checked” 无配置错误。
+#   3. 确认仓库已开启 Dependabot alerts 与 Dependabot security updates。
+
+version: 2
+updates:
+  - package-ecosystem: "pub"
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    labels: ["dependencies"]
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      major:
+        patterns: ["*"]
+        update-types: ["major"]
+
+  - package-ecosystem: "pub"
+    directory: "/gui"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    labels: ["dependencies"]
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      major:
+        patterns: ["*"]
+        update-types: ["major"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    labels: ["dependencies"]
+    groups:
+      github-actions:
+        patterns: ["*"]
