@@ -64,6 +64,14 @@ String _translate(String key, {Map<String, String>? vars}) {
     'gui.chat.thinking.active': '思考中…',
     'gui.chat.tool.status.running': '执行工具…',
     'gui.chat.streaming': '正在生成…',
+    'gui.permissionMode.default': '标准（每次确认）',
+    'gui.permissionMode.acceptEdits': '自动接受编辑',
+    'gui.permissionMode.auto': '低风险自动通过',
+    'gui.permissionMode.plan': '只读规划',
+    'gui.permissionMode.bypassPermissions': '绕过权限',
+    'gui.thinking.shortLabel': '思考',
+    'gui.thinking.medium': '中',
+    'gui.app.bootError.title': '启动失败',
   };
   var text = overrides[key] ?? key.split('.').last;
   if (vars != null) {
@@ -175,14 +183,14 @@ void main() {
     expect(find.byKey(const Key('inspector-panel')), findsOneWidget);
     expect(find.byKey(const Key('sidebar-rail')), findsNothing);
     expect(find.byKey(const Key('compact-bottom-nav')), findsNothing);
-    // expanded 不再显示汉堡，顶栏高度 56。
+    // expanded 不再显示汉堡；v3 顶栏 52、侧栏 264、检查器 min(30%, 320)。
     expect(find.byKey(const Key('sidebar-toggle')), findsNothing);
     final sidebar = tester.getSize(find.byKey(const Key('sidebar-expanded')));
-    expect(sidebar.width, 272);
+    expect(sidebar.width, 264);
     final inspector = tester.getSize(find.byKey(const Key('inspector-panel')));
     expect(inspector.width, 320);
     final topBar = tester.getSize(find.byType(TopBar).first);
-    expect(topBar.height, 56);
+    expect(topBar.height, 52);
 
     tester.view.physicalSize = const Size(900, 800);
     await tester.pumpAndSettle();
@@ -211,8 +219,34 @@ void main() {
     expect(find.byKey(const Key('sidebar-session-search')), findsOneWidget);
     expect(find.text('最近会话'), findsOneWidget);
     expect(find.byKey(const Key('all-sessions-btn')), findsOneWidget);
-    // 会话项不显示勾选图标。
+    // v3：选中会话行左侧 2px 主色竖条 + 勾选图标（不只靠颜色）。
+    final selectedBar = find.descendant(
+      of: find.byKey(const Key('session-item-session-1')),
+      matching: find.byKey(const Key('session-selected-bar')),
+    );
+    expect(selectedBar, findsOneWidget);
+    expect(tester.getSize(selectedBar).width, 2);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('session-item-session-1')),
+        matching: find.byIcon(Icons.check),
+      ),
+      findsOneWidget,
+    );
+    // 未选中行没有竖条；旧版勾选圆图标已移除。
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('session-item-session-2')),
+        matching: find.byKey(const Key('session-selected-bar')),
+      ),
+      findsNothing,
+    );
     expect(find.byIcon(Icons.check_circle_outline), findsNothing);
+    // 搜索行为 32 高细线输入，无卡片底。
+    expect(
+      tester.getSize(find.byKey(const Key('sidebar-session-search'))).height,
+      lessThanOrEqualTo(36),
+    );
 
     // 用量：无用量不显示；产生用量后显示带单位 tokens，tooltip 含费用。
     expect(find.textContaining('tokens'), findsNothing);
@@ -275,6 +309,19 @@ void main() {
     expect(subtitle.data, contains('work'));
     // 侧栏品牌出现一次，顶栏不重复。
     expect(find.text('1t-code'), findsOneWidget);
+    expect(find.byKey(const Key('top-bar-title')), findsOneWidget);
+    // v3：顶栏为扁平按钮（高 32、无底无描边容器），权限模式显示本地化短标签。
+    expect(tester.getSize(find.byKey(const Key('badge-model'))).height, 32);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('badge-model')),
+        matching: find.byType(DecoratedBox),
+      ),
+      findsNothing,
+    );
+    expect(find.text('标准'), findsOneWidget);
+    expect(find.text('default'), findsNothing);
+    expect(find.text('思考：中'), findsOneWidget);
 
     final binding = gateway.lastBinding!;
     binding.modelsResult.add(const ModelOption(id: 'm-1', label: 'Model 1'));
@@ -483,7 +530,7 @@ void main() {
     await _dispose(tester, controller);
   });
 
-  testWidgets('命令面板：640 宽、新占位、分组、可滚动、底部提示与空结果', (tester) async {
+  testWidgets('命令面板：600 宽、新占位、分组、可滚动、底部提示与空结果', (tester) async {
     final gateway = FakeEngineGateway();
     final controller = await _pumpShell(
       tester,
@@ -496,19 +543,25 @@ void main() {
     await _pressCtrl(tester, LogicalKeyboardKey.keyK);
     expect(find.byKey(const Key('command-palette')), findsOneWidget);
     final panel = tester.getSize(find.byKey(const Key('command-palette')));
-    expect(panel.width, 640);
-    expect(panel.height, lessThanOrEqualTo(720 * 0.72));
+    expect(panel.width, 600);
+    expect(panel.height, lessThanOrEqualTo(720 * 0.60));
     // 占位为新 key，不再是「搜索模型」。
     final field = tester.widget<TextField>(
       find.byKey(const Key('command-palette-input')),
     );
     expect(field.decoration!.hintText, '搜索命令、会话或模型…');
-    // 分组标题与底部提示。
+    // 分组标题与合并后的底部提示（` · ` 分隔单行）。
     expect(find.text('内置命令'), findsOneWidget);
-    expect(find.text('↑↓ 选择'), findsOneWidget);
-    expect(find.text('Enter 执行'), findsOneWidget);
-    expect(find.text('Esc 关闭'), findsOneWidget);
+    expect(find.text('↑↓ 选择 · Enter 执行 · Esc 关闭'), findsOneWidget);
     expect(find.byKey(const Key('palette-result-count')), findsOneWidget);
+    // 内置命令不显示来源标签（修复「内置」裁切）。
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('command-palette')),
+        matching: find.text('内置'),
+      ),
+      findsNothing,
+    );
     // 行高 44。
     final firstRow = tester.getSize(find.byKey(const Key('palette-item-0')));
     expect(firstRow.height, greaterThanOrEqualTo(44));
@@ -692,6 +745,11 @@ void main() {
     binding.emit(EventFixtures.turnStarted(seq: 1));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('stop-btn')), findsOneWidget);
+    // v3：停止按钮为 32px 圆形。
+    expect(
+      tester.getSize(find.byKey(const Key('stop-btn'))),
+      const Size(32, 32),
+    );
     await tester.tap(find.byKey(const Key('stop-btn')));
     await tester.pumpAndSettle();
     expect(find.text('Stop the current task?'), findsOneWidget);

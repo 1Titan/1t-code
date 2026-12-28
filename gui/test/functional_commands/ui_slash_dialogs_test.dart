@@ -10,6 +10,7 @@ import 'package:one_t_code_gui/src/application/application.dart';
 import 'package:one_t_code_gui/src/domain/domain.dart';
 import 'package:one_t_code_gui/src/l10n.dart';
 import 'package:one_t_code_gui/src/ui/features/dialogs/info_dialog.dart';
+import 'package:one_t_code_gui/src/ui/features/shell/sidebar_common.dart';
 
 import '_harness.dart';
 
@@ -150,12 +151,16 @@ void main() {
       reason: 'mode auto',
     );
     expect(controller.binding!.snapshot.mode, PermissionModeOption.auto);
-    // 顶栏模式药丸显示短标签（`auto`），完整说明在语义与提示中。
+    // 顶栏模式药丸显示本地化短标签（去掉括号说明），完整名称在语义与提示中。
+    expect(
+      permissionModeShortLabel(PermissionModeOption.auto),
+      tr('gui.permissionMode.auto'),
+    );
     expect(
       find.descendant(
         of: find.byKey(const Key('badge-mode')),
         matching: find.text(
-          tr('mode.auto.name').split('·').first.trim(),
+          permissionModeShortLabel(PermissionModeOption.auto),
         ),
       ),
       findsOneWidget,
@@ -171,7 +176,9 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const Key('badge-thinking')),
-        matching: find.text(tr('gui.thinking.high')),
+        matching: find.text(
+          '${tr('gui.thinking.shortLabel')}：${tr('gui.thinking.high')}',
+        ),
       ),
       findsOneWidget,
     );

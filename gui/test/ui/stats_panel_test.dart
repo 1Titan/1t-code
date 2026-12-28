@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:one_t_code_gui/src/domain/domain.dart';
 import 'package:one_t_code_gui/src/l10n.dart';
 import 'package:one_t_code_gui/src/ui/features/orchestrator/orchestrator_panel.dart';
+import 'package:one_t_code_gui/src/ui/shared/shared.dart';
 import 'package:one_t_code_gui/src/ui/theme/theme.dart';
 
 const Map<String, String> _messages = {
@@ -15,7 +16,7 @@ const Map<String, String> _messages = {
   'gui.stats.model': '模型',
   'gui.stats.provider': '提供方',
   'gui.stats.permission_mode': '权限模式',
-  'gui.stats.thinking_level': '思考挡位',
+  'gui.stats.thinking_level': '思考强度',
   'gui.stats.tokens': 'Token 用量',
   'gui.stats.tokens.input': '输入',
   'gui.stats.tokens.output': '输出',
@@ -73,6 +74,38 @@ Future<void> _pump(
   await tester.pump();
 }
 
+int _cardCount(WidgetTester tester) {
+  var count = 0;
+  bool isCard(Decoration decoration) {
+    if (decoration is! BoxDecoration) return false;
+    if (decoration.boxShadow?.isNotEmpty ?? false) return true;
+    final radius = decoration.borderRadius;
+    if (radius is! BorderRadius) return false;
+    final r = radius.topLeft.x;
+    if (r < 8 || r >= 900) return false;
+    final opaque = decoration.color != null && decoration.color!.a > 0;
+    return opaque || decoration.border != null;
+  }
+
+  bool inButton(Element element) {
+    var found = false;
+    element.visitAncestorElements((ancestor) {
+      if (ancestor.widget is AppButton || ancestor.widget is AppIconButton) {
+        found = true;
+        return false;
+      }
+      return true;
+    });
+    return found;
+  }
+
+  for (final element in find.byType(DecoratedBox).evaluate()) {
+    if (inButton(element)) continue;
+    if (isCard((element.widget as DecoratedBox).decoration)) count++;
+  }
+  return count;
+}
+
 const _snapshot = EngineSessionSnapshot(
   sessionId: 'sess-abc-123',
   cwd: '/work/project',
@@ -98,7 +131,7 @@ List<String> _selectableTexts(WidgetTester tester) => [
 void main() {
   setUpAll(_bindTestTranslator);
 
-  testWidgets('渲染模型、权限、思考挡位、token、费用与压缩次数', (tester) async {
+  testWidgets('渲染模型、权限、思考强度、token、费用与压缩次数', (tester) async {
     await _pump(
       tester,
       const StatsPanel(
@@ -106,7 +139,6 @@ void main() {
         sessionPath: '/home/sess-abc-123.jsonl',
       ),
     );
-    expect(find.text('上下文与用量'), findsOneWidget);
     expect(find.text('claude-sonnet-5-5'), findsOneWidget);
     expect(find.text('anthropic'), findsOneWidget);
     expect(find.text('auto · 低风险自动通过'), findsOneWidget);
@@ -125,7 +157,7 @@ void main() {
     expect(texts, contains('/work/project'));
   });
 
-  testWidgets('新结构：4 个分组卡片、2 列 Token 网格、等宽数字与复制 key', (tester) async {
+  testWidgets('定义列表：分区标题 meta、两列键值、行间 hairline、卡片数 0', (tester) async {
     await _pump(
       tester,
       const StatsPanel(
@@ -136,26 +168,53 @@ void main() {
     );
     for (final title in const ['模型与权限', 'Token 用量', '估算费用', '会话信息']) {
       expect(find.text(title), findsOneWidget, reason: title);
+      final sectionTitle = tester.widget<Text>(find.text(title));
+      expect(sectionTitle.style?.fontSize, 12);
+      expect(sectionTitle.style?.color, AppTokens.light.textMuted);
+      expect(sectionTitle.style?.fontWeight, AppTokens.light.weightMedium);
     }
+    expect(find.text('上下文与用量'), findsNothing);
+
+    final modelLabel = tester.getTopLeft(find.text('模型'));
+    final modelValue = tester.getTopLeft(find.text('claude-sonnet-5-5'));
+    expect(modelLabel.dx, lessThan(modelValue.dx));
+    final modelValueWidget = tester.widget<Text>(
+      find.text('claude-sonnet-5-5'),
+    );
+    expect(modelValueWidget.textAlign, TextAlign.right);
+
     final input = tester.getTopLeft(find.text('输入'));
     final output = tester.getTopLeft(find.text('输出'));
-    expect(input.dy, output.dy);
-    expect(input.dx, lessThan(output.dx));
+    expect(input.dy, lessThan(output.dy));
+    expect(input.dx, output.dx);
     final read = tester.getTopLeft(find.text('缓存读'));
     final write = tester.getTopLeft(find.text('缓存写'));
-    expect(read.dy, write.dy);
-    expect(read.dx, lessThan(write.dx));
-    expect(read.dy, greaterThan(input.dy));
-    expect(tester.getTopLeft(find.text('合计')).dy, greaterThan(read.dy));
+    expect(read.dy, lessThan(write.dy));
+    expect(read.dx, input.dx);
+    expect(find.text('合计'), findsOneWidget);
+
     final metric = tester.widget<Text>(find.text('1,234'));
     expect(metric.style?.fontFamily, AppTokens.fontMono.first);
     expect(
       metric.style?.fontFeatures,
       contains(const FontFeature.tabularFigures()),
     );
+    final metricWidget = tester.widget<Text>(find.text('1,234'));
+    expect(metricWidget.textAlign, TextAlign.right);
+    final total = tester.widget<Text>(find.text('10.7k'));
+    expect(total.style?.fontSize, 14);
+    expect(total.style?.fontWeight, AppTokens.light.weightSemibold);
+    final totalLabel = tester.widget<Text>(find.text('合计'));
+    expect(totalLabel.style?.fontWeight, AppTokens.light.weightSemibold);
+    expect(totalLabel.style?.color, AppTokens.light.text);
     final cost = tester.widget<Text>(find.text('\$0.0123'));
     expect(cost.style?.fontFamily, AppTokens.fontMono.first);
-    expect(cost.style?.fontSize, AppTokens.light.textTitle);
+    expect(cost.style?.fontSize, 20);
+    expect(cost.style?.fontWeight, AppTokens.light.weightSemibold);
+    expect(
+      cost.style?.fontFeatures,
+      contains(const FontFeature.tabularFigures()),
+    );
     expect(find.byKey(const Key('stats-copy-session_id')), findsOneWidget);
     expect(find.byKey(const Key('stats-copy-cwd')), findsOneWidget);
     expect(find.byKey(const Key('stats-copy-session_path')), findsOneWidget);
@@ -168,9 +227,17 @@ void main() {
       ),
       isTrue,
     );
+    final dividers = tester.widgetList<Divider>(find.byType(Divider));
+    expect(dividers, isNotEmpty);
+    expect(
+      dividers.every((d) => d.color == AppTokens.light.borderSubtle),
+      isTrue,
+    );
+    expect(_cardCount(tester), 0);
+    expect(find.byType(SurfaceCard), findsNothing);
   });
 
-  testWidgets('高费用保留两位小数，空字段显示占位', (tester) async {
+  testWidgets('高费用保留两位小数，空字段显示占位，无卡片', (tester) async {
     await _pump(
       tester,
       const StatsPanel(
@@ -186,16 +253,18 @@ void main() {
     expect(find.text('\$2.50'), findsOneWidget);
     expect(find.text('—'), findsNWidgets(4));
     expect(find.text('会话路径'), findsNothing);
+    expect(_cardCount(tester), 0);
   });
 
-  testWidgets('空态显示暂无用量数据', (tester) async {
+  testWidgets('空态显示暂无用量数据，无卡片', (tester) async {
     await _pump(tester, const StatsPanel());
-    expect(find.text('上下文与用量'), findsOneWidget);
     expect(find.text('暂无用量数据'), findsOneWidget);
     expect(find.byType(SelectableText), findsNothing);
+    expect(find.text('模型与权限'), findsNothing);
+    expect(_cardCount(tester), 0);
   });
 
-  testWidgets('错误态显示标题、消息与重试', (tester) async {
+  testWidgets('错误态显示标题、消息与重试，无卡片', (tester) async {
     var retried = 0;
     await _pump(
       tester,
@@ -207,6 +276,7 @@ void main() {
     );
     expect(find.text('无法加载用量数据'), findsOneWidget);
     expect(find.text('发生未知错误，请重试'), findsOneWidget);
+    expect(_cardCount(tester), 0);
     await tester.tap(find.text('重试'));
     expect(retried, 1);
   });

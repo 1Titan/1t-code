@@ -6,9 +6,10 @@ import '../../shared/shared.dart';
 import '../../theme/theme.dart';
 
 const double _maxBodyHeight = 320;
-const double _radiusTool = 12;
+const double _rowMinHeight = 32;
+const double _barWidth = 2;
 
-/// 思考过程面板：r12 卡片，可折叠，流式时弱化斜体 + 进度指示，完成后显示耗时。
+/// 思考过程：单行 meta「已思考 4.2s」可展开；展开为 2px 竖线 + muted 文本，无卡片。
 class ThinkingPanel extends StatefulWidget {
   /// 创建思考面板。
   const ThinkingPanel({super.key, required this.item, this.initiallyExpanded});
@@ -65,6 +66,14 @@ class _ThinkingPanelState extends State<ThinkingPanel> {
     return status.isEmpty ? title : '$title, $status';
   }
 
+  TextStyle _metaStyle(AppTokens t, {bool emphasize = false}) => TextStyle(
+    color: emphasize ? t.text : t.textMuted,
+    fontSize: t.textMeta,
+    fontWeight: emphasize ? t.weightMedium : t.weightRegular,
+    height: t.leadingTight,
+    fontFeatures: AppTokens.tabularFeatures,
+  );
+
   Widget _spinner(AppTokens t, bool reduceMotion) {
     if (reduceMotion) {
       return Icon(Icons.hourglass_top, size: 12, color: t.primary);
@@ -85,27 +94,14 @@ class _ThinkingPanelState extends State<ThinkingPanel> {
           SizedBox(width: t.space1),
           Text(
             tr('gui.chat.thinking.active'),
-            style: TextStyle(
-              color: t.primary,
-              fontSize: t.textMeta,
-              fontWeight: t.weightMedium,
-              height: t.leadingTight,
-            ),
+            style: _metaStyle(t).copyWith(color: t.primary),
           ),
         ],
       );
     }
     final status = _statusText();
     if (status.isEmpty) return const SizedBox.shrink();
-    return Text(
-      status,
-      style: TextStyle(
-        color: t.textMuted,
-        fontSize: t.textMeta,
-        fontWeight: t.weightMedium,
-        height: t.leadingTight,
-      ),
-    );
+    return Text(status, style: _metaStyle(t));
   }
 
   Widget _header(AppTokens t, bool reduceMotion) {
@@ -114,45 +110,35 @@ class _ThinkingPanelState extends State<ThinkingPanel> {
       onTap: _toggle,
       semanticLabel: _semanticLabel(),
       expanded: _expanded,
-      child: ExcludeSemantics(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 40),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: t.space3,
-              vertical: t.space2,
-            ),
-            child: Row(
-              children: [
-                Icon(chevron, size: t.iconSm, color: t.textMuted),
-                SizedBox(width: t.space1),
-                Icon(
-                  Icons.psychology_outlined,
-                  size: t.iconSm,
-                  color: t.textMuted,
+      borderRadius: BorderRadius.circular(t.radiusSm),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: _rowMinHeight),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: t.space1),
+          child: Row(
+            children: [
+              Icon(
+                Icons.psychology_outlined,
+                size: t.iconSm,
+                color: t.textMuted,
+              ),
+              SizedBox(width: t.space2),
+              Expanded(
+                child: Wrap(
+                  spacing: t.space2,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      tr('gui.chat.thinking.title'),
+                      style: _metaStyle(t, emphasize: true),
+                    ),
+                    _statusWidget(t, reduceMotion),
+                  ],
                 ),
-                SizedBox(width: t.space2),
-                Expanded(
-                  child: Wrap(
-                    spacing: t.space2,
-                    runSpacing: 2,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        tr('gui.chat.thinking.title'),
-                        style: TextStyle(
-                          color: t.text,
-                          fontSize: t.textBody,
-                          fontWeight: t.weightSemibold,
-                          height: t.leadingTight,
-                        ),
-                      ),
-                      _statusWidget(t, reduceMotion),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              ),
+              Icon(chevron, size: t.iconSm, color: t.textMuted),
+            ],
           ),
         ),
       ),
@@ -161,18 +147,29 @@ class _ThinkingPanelState extends State<ThinkingPanel> {
 
   Widget _body(AppTokens t) {
     final item = widget.item;
+    final barColor = item.isStreaming ? t.primary : t.borderHairline;
     return Padding(
-      padding: EdgeInsets.fromLTRB(t.space3, t.space2, t.space3, t.space3),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: _maxBodyHeight),
-        child: SingleChildScrollView(
-          child: SelectableText(
-            item.text,
-            style: TextStyle(
-              color: item.isStreaming ? t.textMuted : t.text,
-              fontSize: t.textCode,
-              fontStyle: item.isStreaming ? FontStyle.italic : FontStyle.normal,
-              height: t.leadingCode,
+      padding: EdgeInsets.only(left: t.space1, top: t.space1, bottom: t.space2),
+      child: Container(
+        padding: EdgeInsets.only(left: t.space3),
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(color: barColor, width: _barWidth),
+          ),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: _maxBodyHeight),
+          child: SingleChildScrollView(
+            child: SelectableText(
+              item.text,
+              style: TextStyle(
+                color: t.textMuted,
+                fontSize: t.textCode,
+                fontStyle: item.isStreaming
+                    ? FontStyle.italic
+                    : FontStyle.normal,
+                height: t.leadingCode,
+              ),
             ),
           ),
         ),
@@ -185,25 +182,10 @@ class _ThinkingPanelState extends State<ThinkingPanel> {
     _syncExpanded();
     final t = context.tokens;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final highContrast = MediaQuery.highContrastOf(context);
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: t.surfaceRaised,
-        borderRadius: BorderRadius.circular(_radiusTool),
-        border: Border.all(color: t.borderSubtle),
-        boxShadow: highContrast ? null : [t.shadowSm],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _header(t, reduceMotion),
-          if (_expanded) ...[
-            Container(height: 1, color: t.borderSubtle),
-            _body(t),
-          ],
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [_header(t, reduceMotion), if (_expanded) _body(t)],
     );
   }
 }

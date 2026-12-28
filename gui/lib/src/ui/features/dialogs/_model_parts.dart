@@ -1,5 +1,44 @@
 part of 'model_picker_dialog.dart';
 
+const double _modelRowHeight = 48;
+
+Widget _currentMicroLabel(AppTokens t) {
+  return Text(
+    tr('gui.shared.current'),
+    style: TextStyle(
+      color: t.primary,
+      fontSize: t.textMicro,
+      fontWeight: t.weightMedium,
+      height: t.leadingCompact,
+    ),
+  );
+}
+
+extension _ModelPickerFields on _ModelPickerDialogState {
+  Widget _currentLine(AppTokens t) {
+    final current = widget.currentModel?.trim() ?? '';
+    if (current.isEmpty) return const SizedBox.shrink();
+    return Wrap(
+      spacing: t.space2,
+      runSpacing: t.space1,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          current,
+          style: TextStyle(
+            color: t.text,
+            fontSize: t.textCode,
+            fontFamily: AppTokens.fontMono.first,
+            fontFamilyFallback: AppTokens.fontMono.skip(1).toList(),
+            height: t.leadingTight,
+          ),
+        ),
+        _currentMicroLabel(t),
+      ],
+    );
+  }
+}
+
 class _ModelRow extends StatelessWidget {
   const _ModelRow({
     super.key,
@@ -23,6 +62,7 @@ class _ModelRow extends StatelessWidget {
     final t = context.tokens;
     final currentLabel = tr('gui.shared.current');
     final label = current ? '${option.label} · $currentLabel' : option.label;
+    final radius = BorderRadius.circular(kDialogRowRadius);
     return Semantics(
       container: true,
       selected: highlighted,
@@ -32,6 +72,7 @@ class _ModelRow extends StatelessWidget {
       excludeSemantics: true,
       onTap: enabled ? onTap : null,
       child: FocusRing(
+        borderRadius: radius,
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
@@ -40,29 +81,20 @@ class _ModelRow extends StatelessWidget {
               if (hasFocus) onFocus();
             },
             excludeFromSemantics: true,
-            borderRadius: BorderRadius.circular(10),
-            hoverColor: t.overlayHover,
+            borderRadius: radius,
+            hoverColor: t.rowHover,
             splashFactory: NoSplash.splashFactory,
-            focusColor: t.surface.withValues(alpha: 0),
-            child: _decorated(t, context, currentLabel),
+            focusColor: t.transparent,
+            child: _surface(t, radius),
           ),
         ),
       ),
     );
   }
 
-  Widget _row(AppTokens t, String currentLabel) {
+  Widget _rowContent(AppTokens t, bool active) {
     return Row(
       children: [
-        Container(
-          width: 3,
-          height: 20,
-          decoration: BoxDecoration(
-            color: highlighted ? t.primary : t.primary.withValues(alpha: 0),
-            borderRadius: BorderRadius.circular(t.radiusFull),
-          ),
-        ),
-        SizedBox(width: t.space2),
         Expanded(
           child: Text(
             option.label,
@@ -71,40 +103,47 @@ class _ModelRow extends StatelessWidget {
             style: TextStyle(
               color: t.text,
               fontSize: t.textMd,
-              fontWeight: highlighted ? t.weightSemibold : t.weightMedium,
+              fontWeight: active ? t.weightSemibold : t.weightMedium,
               height: t.leadingNormal,
             ),
           ),
         ),
-        if (current) ...[
-          SizedBox(width: t.space2),
-          StatusBadge(
-            label: currentLabel,
-            tone: BadgeTone.info,
-            icon: Icons.check,
-          ),
-        ],
+        if (current) ...[SizedBox(width: t.space2), _currentMicroLabel(t)],
       ],
     );
   }
 
-  Widget _decorated(AppTokens t, BuildContext context, String currentLabel) {
-    final bg = highlighted || current
-        ? t.primarySubtle
-        : t.surface.withValues(alpha: 0);
-    return AnimatedContainer(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : t.durationFast,
-      curve: t.easeStandard,
-      constraints: const BoxConstraints(minHeight: 44),
-      margin: const EdgeInsets.symmetric(horizontal: 2),
-      padding: EdgeInsets.only(left: t.space2, right: t.space3),
+  Widget _surface(AppTokens t, BorderRadius radius) {
+    final active = highlighted || current;
+    return Ink(
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(10),
+        color: active ? t.rowSelected : t.transparent,
+        borderRadius: radius,
       ),
-      child: _row(t, currentLabel),
+      child: Stack(
+        children: [
+          if (active)
+            Positioned(
+              left: 0,
+              top: 8,
+              bottom: 8,
+              width: 2,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: t.primary,
+                  borderRadius: BorderRadius.circular(1),
+                ),
+              ),
+            ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _modelRowHeight),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: t.space3),
+              child: _rowContent(t, active),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

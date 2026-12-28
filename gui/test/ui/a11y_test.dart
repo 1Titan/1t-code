@@ -121,6 +121,17 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // 保存栏仅在脏状态下渲染：进入模型分组并修改输入触发 dirty。
+      await tester.tap(find.byKey(const Key('settings-nav-model')));
+      await tester.pumpAndSettle();
+      final providerField = find.descendant(
+        of: find.byKey(const Key('settings-field-provider')),
+        matching: find.byType(TextField),
+      );
+      await tester.ensureVisible(providerField);
+      await tester.pumpAndSettle();
+      await tester.enterText(providerField, 'mock');
+      await tester.pumpAndSettle();
       expect(find.bySemanticsLabel(RegExp('gui.settings.save')), findsWidgets);
       await expectLater(tester, meetsGuideline(textContrastGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:one_t_code_gui/src/domain/domain.dart';
 import 'package:one_t_code_gui/src/l10n.dart';
 import 'package:one_t_code_gui/src/ui/shared/shared.dart';
+import 'package:one_t_code_gui/src/ui/theme/theme.dart';
 
 import 'test_helpers.dart';
 
@@ -169,6 +170,49 @@ void main() {
     // 复制按钮仍是独立可读的语义节点。
     expect(find.byTooltip(tr('gui.chat.copyTool')), findsOneWidget);
     handle.dispose();
+  });
+
+  testWidgets('v3 行式：无卡片/阴影/浮起表面，错误状态带 2px danger 竖线', (tester) async {
+    await tester.pumpWidget(
+      wrapShared(
+        ToolCard(
+          item: _item(status: ToolStatus.error, output: 'boom'),
+        ),
+      ),
+    );
+    expect(find.byType(SurfaceCard), findsNothing);
+    for (final element in tester.widgetList<Container>(
+      find.byType(Container),
+    )) {
+      final decoration = element.decoration;
+      if (decoration is BoxDecoration) {
+        expect(decoration.boxShadow, isNull);
+        expect(decoration.color, isNot(AppTokens.light.surfaceRaised));
+      }
+    }
+    final header = find.byType(FocusableAction);
+    expect(tester.getSize(header).height, lessThanOrEqualTo(44));
+
+    final bar = find.byWidgetPredicate((w) {
+      if (w is! DecoratedBox) return false;
+      final decoration = w.decoration;
+      if (decoration is! BoxDecoration) return false;
+      final border = decoration.border;
+      return border is Border &&
+          border.left.width == 2 &&
+          border.left.color == AppTokens.light.danger;
+    });
+    expect(bar, findsOneWidget);
+  });
+
+  testWidgets('成功状态默认折叠为单行，无外框容器', (tester) async {
+    await tester.pumpWidget(wrapShared(ToolCard(item: _item(output: 'ok'))));
+    expect(find.text(tr('gui.chat.tool.output')), findsNothing);
+    expect(
+      tester.getSize(find.byType(FocusableAction)).height,
+      lessThanOrEqualTo(44),
+    );
+    expect(find.byIcon(Icons.terminal), findsOneWidget);
   });
 
   testWidgets('200% 文本缩放与减少动画不溢出', (tester) async {

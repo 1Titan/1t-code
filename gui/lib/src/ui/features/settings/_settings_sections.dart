@@ -1,5 +1,7 @@
 part of 'settings_page.dart';
 
+/// 设置分区（v3 0 卡片）：标题 15 w600 + 说明 12 muted，行直接铺在 canvas 上，
+/// 行间 1px `divider` 分隔，不使用任何圆角描边卡片。
 class _SettingsSection extends StatelessWidget {
   const _SettingsSection({
     required this.title,
@@ -12,54 +14,29 @@ class _SettingsSection extends StatelessWidget {
   final List<Widget> rows;
 
   Widget _header(AppTokens t) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          title,
-          style: TextStyle(
-            color: t.text,
-            fontSize: t.textSection,
-            fontWeight: t.weightSemibold,
-            height: t.leadingSnug,
-          ),
-        ),
-        if (desc != null) ...[
-          SizedBox(height: t.space1),
-          Text(
-            desc!,
-            style: TextStyle(
-              color: t.textMuted,
-              fontSize: t.textMeta,
-              height: t.leadingCompact,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _card(AppTokens t) {
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      padding: EdgeInsets.symmetric(horizontal: t.space5, vertical: t.space1),
-      decoration: BoxDecoration(
-        color: t.surface,
-        borderRadius: BorderRadius.circular(_kCardRadius),
-        border: Border.all(color: t.borderHairline),
-      ),
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: t.space2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) Divider(height: 1, thickness: 1, color: t.borderSubtle),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 56),
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 10),
-                child: rows[i],
+          Text(
+            title,
+            style: TextStyle(
+              color: t.text,
+              fontSize: t.textSection,
+              fontWeight: t.weightSemibold,
+              height: t.leadingSnug,
+            ),
+          ),
+          if (desc != null) ...[
+            SizedBox(height: 2),
+            Text(
+              desc!,
+              style: TextStyle(
+                color: t.textMuted,
+                fontSize: t.textMeta,
+                height: t.leadingCompact,
               ),
             ),
           ],
@@ -68,18 +45,38 @@ class _SettingsSection extends StatelessWidget {
     );
   }
 
+  List<Widget> _rowList(AppTokens t) {
+    final children = <Widget>[];
+    for (var i = 0; i < rows.length; i++) {
+      if (i > 0) {
+        children.add(
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: t.space2),
+            child: Divider(height: 1, thickness: 1, color: t.divider),
+          ),
+        );
+      }
+      children.add(_HoverRow(child: rows[i]));
+    }
+    return children;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
-      children: [_header(t), SizedBox(height: 10), _card(t)],
+      children: [
+        _header(t),
+        SizedBox(height: t.space1),
+        ..._rowList(t),
+      ],
     );
   }
 }
 
-extension _SettingsPageCards on _SettingsPageState {
+extension _SettingsPageSections on _SettingsPageState {
   Widget _buildForm(AppTokens t, GuiSettings settings) {
     if (!_didInitialScroll) {
       _didInitialScroll = true;
@@ -92,6 +89,7 @@ extension _SettingsPageCards on _SettingsPageState {
         final scroll = _buildScroll(t, settings, banner);
         if (wide) {
           return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(width: _kNavWidth, child: _buildSideNav(t)),
               Expanded(child: scroll),
@@ -130,11 +128,11 @@ extension _SettingsPageCards on _SettingsPageState {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: t.canvas,
-        border: Border(bottom: BorderSide(color: t.borderSubtle)),
+        border: Border(bottom: BorderSide(color: t.borderHairline)),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: t.space4, vertical: t.space2),
+        padding: EdgeInsets.symmetric(horizontal: t.space3, vertical: t.space2),
         child: Row(
           children: [
             for (final group in _kGroups)
@@ -155,12 +153,7 @@ extension _SettingsPageCards on _SettingsPageState {
         key: const Key('settings-scroll'),
         controller: _scroll,
         primary: false,
-        padding: EdgeInsets.fromLTRB(
-          t.space8,
-          t.space6,
-          t.space8,
-          t.space12 * 2,
-        ),
+        padding: EdgeInsets.fromLTRB(t.space6, t.space6, t.space6, t.space12),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: _kContentMaxWidth),
@@ -176,17 +169,17 @@ extension _SettingsPageCards on _SettingsPageState {
                   ),
                   SizedBox(height: t.space4),
                 ],
-                _sectionCard(t, 'appearance', rows: _appearanceRows(t)),
-                SizedBox(height: t.space7),
-                _sectionCard(t, 'model', rows: _modelRows()),
-                SizedBox(height: t.space7),
-                _sectionCard(t, 'behavior', rows: _behaviorRows(t)),
-                SizedBox(height: t.space7),
-                _sectionCard(t, 'update', rows: _updateRows()),
-                SizedBox(height: t.space7),
-                _sectionCard(t, 'advanced', rows: _advancedRows()),
-                SizedBox(height: t.space7),
-                _sectionCard(t, 'about', rows: _aboutRows(t, settings)),
+                _section(t, 'appearance', rows: _appearanceRows(t)),
+                SizedBox(height: _kSectionGap),
+                _section(t, 'model', rows: _modelRows()),
+                SizedBox(height: _kSectionGap),
+                _section(t, 'behavior', rows: _behaviorRows(t)),
+                SizedBox(height: _kSectionGap),
+                _section(t, 'update', rows: _updateRows()),
+                SizedBox(height: _kSectionGap),
+                _section(t, 'advanced', rows: _advancedRows()),
+                SizedBox(height: _kSectionGap),
+                _section(t, 'about', rows: _aboutRows(t, settings)),
               ],
             ),
           ),
@@ -195,7 +188,7 @@ extension _SettingsPageCards on _SettingsPageState {
     );
   }
 
-  Widget _sectionCard(AppTokens t, String id, {required List<Widget> rows}) {
+  Widget _section(AppTokens t, String id, {required List<Widget> rows}) {
     final group = _kGroups.firstWhere((item) => item.id == id);
     return KeyedSubtree(
       key: _sectionKeys[id],
@@ -288,20 +281,23 @@ extension _SettingsPageCards on _SettingsPageState {
   ];
 
   List<Widget> _aboutRows(AppTokens t, GuiSettings settings) => [
-    _FormRow(
-      label: tr('gui.settings.loadedFrom'),
-      control: _ReadOnlyPaths(paths: settings.loadedFrom),
-    ),
-    _FormRow(
+    _DefinitionRow(
       label: '1t-code',
-      control: Text(
+      value: Text(
         'v$_kAppVersion',
         style: TextStyle(
           color: t.textMuted,
           fontSize: t.textMeta,
+          fontFamily: AppTokens.fontMono.first,
+          fontFamilyFallback: AppTokens.fontMono.skip(1).toList(),
+          fontFeatures: AppTokens.tabularFeatures,
           height: t.leadingCompact,
         ),
       ),
+    ),
+    _DefinitionRow(
+      label: tr('gui.settings.loadedFrom'),
+      value: _ReadOnlyPaths(paths: settings.loadedFrom),
     ),
   ];
 

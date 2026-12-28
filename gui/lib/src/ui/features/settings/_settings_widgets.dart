@@ -1,5 +1,6 @@
 part of 'settings_page.dart';
 
+/// 扁平分段控件：无外轨、无描边；选中项 `rowSelected` 底 + 文本主色 w600。
 class _SegmentedControl<T> extends StatelessWidget {
   const _SegmentedControl({
     required this.values,
@@ -15,10 +16,9 @@ class _SegmentedControl<T> extends StatelessWidget {
   final Key Function(T) keyOf;
   final ValueChanged<T> onSelected;
 
-  Widget _segment(AppTokens t, T value, bool reduceMotion) {
+  Widget _segment(AppTokens t, T value, bool reduceMotion, bool fill) {
     final isSelected = value == selected;
-    final radius = BorderRadius.circular(t.radiusFull);
-    final transparent = t.surface.withValues(alpha: 0);
+    final radius = BorderRadius.circular(t.radiusSm);
     return FocusableAction(
       key: keyOf(value),
       semanticLabel: labelOf(value),
@@ -29,16 +29,20 @@ class _SegmentedControl<T> extends StatelessWidget {
         child: AnimatedContainer(
           duration: reduceMotion ? Duration.zero : t.durationFast,
           curve: t.easeStandard,
-          padding: EdgeInsets.symmetric(horizontal: t.space3, vertical: 3),
+          height: 32,
+          constraints: fill ? const BoxConstraints.expand(height: 32) : null,
+          padding: EdgeInsets.symmetric(horizontal: t.space3),
+          alignment: fill ? Alignment.center : null,
           decoration: BoxDecoration(
-            color: isSelected ? t.surface : transparent,
+            color: isSelected ? t.rowSelected : t.transparent,
             borderRadius: radius,
-            border: Border.all(color: isSelected ? t.border : transparent),
           ),
           child: Text(
             labelOf(value),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: isSelected ? t.primary : t.textMuted,
+              color: isSelected ? t.text : t.textMuted,
               fontSize: t.textCode,
               fontWeight: isSelected ? t.weightSemibold : t.weightMedium,
               height: t.leadingCode,
@@ -53,22 +57,28 @@ class _SegmentedControl<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: t.stepInactive,
-          borderRadius: BorderRadius.circular(t.radiusFull),
-        ),
-        child: Wrap(
-          spacing: 2,
-          runSpacing: 2,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fill = constraints.maxWidth >= _kControlWidth;
+        if (!fill) {
+          return Wrap(
+            spacing: 2,
+            runSpacing: 2,
+            children: [
+              for (final value in values)
+                _segment(t, value, reduceMotion, false),
+            ],
+          );
+        }
+        return Row(
           children: [
-            for (final value in values) _segment(t, value, reduceMotion),
+            for (var i = 0; i < values.length; i++) ...[
+              if (i > 0) SizedBox(width: 2),
+              Expanded(child: _segment(t, values[i], reduceMotion, true)),
+            ],
           ],
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -89,29 +99,24 @@ class _SwitchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: TextStyle(
-              color: t.text,
-              fontSize: t.textBody,
-              fontWeight: t.weightMedium,
-              height: t.leadingNormal,
-            ),
+    return _FormRow(
+      label: label,
+      control: Align(
+        alignment: Alignment.centerRight,
+        // 开关与左侧行标签分离渲染，需显式合并语义标签，供读屏识别。
+        child: Semantics(
+          label: label,
+          child: FocusRing(
+            borderRadius: BorderRadius.circular(t.radiusFull),
+            child: Switch(key: switchKey, value: value, onChanged: onChanged),
           ),
         ),
-        SizedBox(width: t.space3),
-        FocusRing(
-          borderRadius: BorderRadius.circular(t.radiusFull),
-          child: Switch(key: switchKey, value: value, onChanged: onChanged),
-        ),
-      ],
+      ),
     );
   }
 }
 
+/// 行内错误条：左 3px `danger` 竖线 + 图标 + 文本 + 重试，不使用整卡。
 class _ErrorBanner extends StatelessWidget {
   const _ErrorBanner({super.key, required this.message, this.onRetry});
 
@@ -124,77 +129,58 @@ class _ErrorBanner extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: t.dangerSubtle,
-          borderRadius: BorderRadius.circular(_kControlRadius),
-          border: Border.all(color: t.danger.withValues(alpha: 0.3)),
-        ),
-        child: Padding(
-          padding: EdgeInsets.all(t.space3),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.error_outline, size: t.iconMd, color: t.dangerText),
-              SizedBox(width: t.space2),
-              Expanded(
-                child: Text(
-                  message,
-                  style: TextStyle(
-                    color: t.dangerText,
-                    fontSize: t.textCode,
-                    height: t.leadingCompact,
-                  ),
-                ),
-              ),
-              if (onRetry != null) ...[
-                SizedBox(width: t.space2),
-                AppButton(
-                  label: tr('gui.shared.retry'),
-                  size: AppButtonSize.small,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: onRetry,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RadioDot extends StatelessWidget {
-  const _RadioDot({required this.selected});
-
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Container(
-      width: 18,
-      height: 18,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: selected ? t.primary : t.surface.withValues(alpha: 0),
-        border: Border.all(color: selected ? t.primary : t.border, width: 1.5),
-      ),
-      alignment: Alignment.center,
-      child: selected
-          ? Container(
-              width: 8,
-              height: 8,
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: t.space2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 3,
+              height: 20,
+              margin: EdgeInsets.only(top: 2),
               decoration: BoxDecoration(
-                color: t.primaryOn,
-                shape: BoxShape.circle,
+                color: t.danger,
+                borderRadius: BorderRadius.circular(1.5),
               ),
-            )
-          : null,
+            ),
+            SizedBox(width: t.space3),
+            Padding(
+              padding: EdgeInsets.only(top: 2),
+              child: Icon(
+                Icons.error_outline,
+                size: t.iconSm,
+                color: t.dangerText,
+              ),
+            ),
+            SizedBox(width: t.space2),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  color: t.dangerText,
+                  fontSize: t.textCode,
+                  height: t.leadingCode,
+                ),
+              ),
+            ),
+            if (onRetry != null) ...[
+              SizedBox(width: t.space2),
+              AppButton(
+                label: tr('gui.shared.retry'),
+                size: AppButtonSize.small,
+                variant: AppButtonVariant.ghost,
+                onPressed: onRetry,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
 
+/// 权限模式单选行列表：行高 ≥48、hairline 分隔，选中 `rowSelected` + 左 2px
+/// `primary` 竖条，无整行描边。
 class _PermissionPicker extends StatelessWidget {
   const _PermissionPicker({required this.selected, required this.onSelected});
 
@@ -208,11 +194,13 @@ class _PermissionPicker extends StatelessWidget {
     bool isSelected,
   ) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: EdgeInsets.only(top: t.space1),
-          child: _RadioDot(selected: isSelected),
+        Icon(
+          isSelected
+              ? Icons.radio_button_checked
+              : Icons.radio_button_unchecked,
+          size: 18,
+          color: isSelected ? t.primary : t.textMuted,
         ),
         SizedBox(width: t.space2),
         Expanded(
@@ -226,7 +214,7 @@ class _PermissionPicker extends StatelessWidget {
                   color: t.text,
                   fontSize: t.textBody,
                   fontWeight: isSelected ? t.weightSemibold : t.weightMedium,
-                  height: t.leadingNormal,
+                  height: t.leadingLabel,
                 ),
               ),
               Text(
@@ -247,7 +235,7 @@ class _PermissionPicker extends StatelessWidget {
   Widget _option(AppTokens t, PermissionModeOption option, bool reduceMotion) {
     final isSelected = option == selected;
     final label = _permissionLabel(option);
-    final radius = BorderRadius.circular(_kControlRadius);
+    final radius = BorderRadius.circular(t.radiusSm);
     return FocusableAction(
       key: Key('settings-permission-${option.label}'),
       semanticLabel: label,
@@ -258,35 +246,57 @@ class _PermissionPicker extends StatelessWidget {
         child: AnimatedContainer(
           duration: reduceMotion ? Duration.zero : t.durationFast,
           curve: t.easeStandard,
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: const BoxConstraints(minHeight: 48),
           padding: EdgeInsets.symmetric(
-            horizontal: t.space3,
+            horizontal: t.space2,
             vertical: t.space2,
           ),
           decoration: BoxDecoration(
-            color: isSelected ? t.primarySubtle : t.surfaceRaised,
+            color: isSelected ? t.rowSelected : t.transparent,
             borderRadius: radius,
-            border: Border.all(
-              color: isSelected ? t.primary : t.borderSubtle,
-              width: isSelected ? 1.5 : 1,
-            ),
           ),
-          child: _optionBody(t, option, label, isSelected),
+          child: Stack(
+            children: [
+              if (isSelected) _selectedBar(t),
+              _optionBody(t, option, label, isSelected),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _selectedBar(AppTokens t) {
+    return Positioned(
+      left: -8,
+      top: 8,
+      bottom: 8,
+      child: Container(
+        width: 2,
+        decoration: BoxDecoration(
+          color: t.primary,
+          borderRadius: BorderRadius.circular(1),
         ),
       ),
     );
   }
 
   Widget _highRiskBanner(AppTokens t) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: t.space3, vertical: t.space2),
-      decoration: BoxDecoration(
-        color: t.dangerSubtle,
-        borderRadius: BorderRadius.circular(_kControlRadius),
-        border: Border.all(color: t.danger.withValues(alpha: 0.3)),
-      ),
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: t.space2, vertical: t.space2),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Container(
+            width: 3,
+            height: 18,
+            margin: EdgeInsets.only(top: 2),
+            decoration: BoxDecoration(
+              color: t.danger,
+              borderRadius: BorderRadius.circular(1.5),
+            ),
+          ),
+          SizedBox(width: t.space2),
           Icon(
             Icons.warning_amber_rounded,
             size: t.iconSm,
@@ -300,7 +310,7 @@ class _PermissionPicker extends StatelessWidget {
                 color: t.dangerText,
                 fontSize: t.textCode,
                 fontWeight: t.weightSemibold,
-                height: t.leadingCompact,
+                height: t.leadingCode,
               ),
             ),
           ),
@@ -313,16 +323,35 @@ class _PermissionPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final options = PermissionModeOption.values;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
-      spacing: t.space2,
       children: [
-        for (final option in PermissionModeOption.values)
-          _option(t, option, reduceMotion),
+        for (var i = 0; i < options.length; i++) ...[
+          if (i > 0) Divider(height: 1, thickness: 1, color: t.divider),
+          _option(t, options[i], reduceMotion),
+        ],
         if (selected == PermissionModeOption.bypassPermissions)
           _highRiskBanner(t),
       ],
+    );
+  }
+}
+
+/// 定义列表行：左侧标签 14 w500，右侧值（关于页版本与配置来源）。
+class _DefinitionRow extends StatelessWidget {
+  const _DefinitionRow({required this.label, required this.value});
+
+  final String label;
+  final Widget value;
+
+  @override
+  Widget build(BuildContext context) {
+    return _FormRow(
+      label: label,
+      topAlign: true,
+      control: Align(alignment: Alignment.centerLeft, child: value),
     );
   }
 }
@@ -342,7 +371,7 @@ class _ReadOnlyPaths extends StatelessWidget {
       );
     }
     final mono = TextStyle(
-      color: t.text,
+      color: t.textMuted,
       fontSize: t.textMeta,
       fontFamily: AppTokens.fontMono.first,
       fontFamilyFallback: AppTokens.fontMono.skip(1).toList(),

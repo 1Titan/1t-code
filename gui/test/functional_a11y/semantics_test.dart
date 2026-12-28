@@ -194,15 +194,12 @@ void main() {
       );
       expect(
         find.descendant(
-          of: find.byType(PermissionDialog),
+          of: find.byKey(const Key('permission-risk-banner')),
           matching: find.byIcon(Icons.warning_amber_rounded),
         ),
         findsOneWidget,
       );
-      expect(
-        find.bySemanticsLabel(riskHint),
-        findsOneWidget,
-      );
+      expect(find.bySemanticsLabel(riskHint), findsOneWidget);
       handle.dispose();
     });
 

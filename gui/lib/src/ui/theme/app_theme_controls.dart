@@ -60,7 +60,7 @@ TabBarThemeData _tabBarTheme(AppTokens t, bool hc) {
     labelColor: t.text,
     unselectedLabelColor: t.textMuted,
     indicatorColor: t.primary,
-    dividerColor: t.borderSubtle,
+    dividerColor: t.divider,
     dividerHeight: hc ? 2 : 1,
     indicatorSize: TabBarIndicatorSize.label,
     labelStyle: _labelStyle(t),
@@ -75,7 +75,7 @@ NavigationRailThemeData _navRailTheme(AppTokens t) {
     elevation: 0,
     indicatorColor: t.sidebarActive,
     indicatorShape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(t.radiusMd),
+      borderRadius: BorderRadius.circular(t.radiusSm),
     ),
     selectedIconTheme: IconThemeData(color: t.sidebarText, size: t.iconMd),
     unselectedIconTheme: IconThemeData(
@@ -95,7 +95,7 @@ NavigationDrawerThemeData _navDrawerTheme(AppTokens t) {
     elevation: 0,
     indicatorColor: t.sidebarActive,
     indicatorShape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(t.radiusMd),
+      borderRadius: BorderRadius.circular(t.radiusSm),
     ),
     labelTextStyle: WidgetStatePropertyAll(
       _labelStyle(t).copyWith(color: t.sidebarText),
@@ -113,7 +113,7 @@ NavigationBarThemeData _navBarTheme(AppTokens t) {
     elevation: 0,
     indicatorColor: t.sidebarActive,
     indicatorShape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(t.radiusMd),
+      borderRadius: BorderRadius.circular(t.radiusSm),
     ),
     labelTextStyle: WidgetStateProperty.resolveWith(
       (states) => _labelStyle(t).copyWith(

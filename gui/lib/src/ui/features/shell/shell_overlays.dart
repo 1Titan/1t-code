@@ -37,6 +37,7 @@ class SkipToMainLink extends StatelessWidget {
           opacity: focused ? 1 : 0,
           duration: duration,
           child: FocusRing(
+            borderRadius: BorderRadius.circular(t.radiusMd),
             child: Material(
               color: t.primary,
               borderRadius: BorderRadius.circular(t.radiusMd),
@@ -175,10 +176,23 @@ class _ShellDrawerOverlayState extends State<ShellDrawerOverlay> {
             onKeyEvent: _onKey,
             child: FocusTraversalGroup(
               policy: OrderedTraversalPolicy(),
-              child: Material(
-                color: t.sidebar,
-                elevation: 0,
-                child: widget.child,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: t.sidebar,
+                  border: Border(
+                    left: widget.alignLeft
+                        ? BorderSide.none
+                        : BorderSide(color: t.borderHairline),
+                    right: widget.alignLeft
+                        ? BorderSide(color: t.borderHairline)
+                        : BorderSide.none,
+                  ),
+                ),
+                child: Material(
+                  color: t.transparent,
+                  elevation: 0,
+                  child: widget.child,
+                ),
               ),
             ),
           ),

@@ -313,7 +313,7 @@ void main() {
       }
     });
 
-    testWidgets('risk banner encodes tone with icon, text and color', (
+    testWidgets('risk banner encodes tone with icon, text and 2px bar', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -322,19 +322,19 @@ void main() {
           RiskLevel.low,
           'Low risk: read-only',
           Icons.verified_user_outlined,
-          AppTokens.light.successSubtle,
+          AppTokens.light.success,
         ),
         (
           RiskLevel.medium,
           'Medium risk: writes files',
           Icons.warning_amber_rounded,
-          AppTokens.light.warningSubtle,
+          AppTokens.light.warning,
         ),
         (
           RiskLevel.high,
           'High risk: may modify system',
           Icons.error_outline,
-          AppTokens.light.dangerSubtle,
+          AppTokens.light.danger,
         ),
       ];
       for (final (risk, hint, icon, color) in cases) {
@@ -354,12 +354,19 @@ void main() {
           findsOneWidget,
         );
         expect(find.bySemanticsLabel(hint), findsOneWidget);
-        final box = tester.widget<DecoratedBox>(
-          find
-              .descendant(of: banner, matching: find.byType(DecoratedBox))
-              .first,
+        final bar = find.descendant(
+          of: banner,
+          matching: find.byWidgetPredicate(
+            (w) => w is ColoredBox && w.color == color,
+          ),
         );
-        expect((box.decoration as BoxDecoration).color, color);
+        expect(bar, findsOneWidget);
+        expect(tester.getSize(bar).width, 2);
+        // 风险条不再是整块卡片：横幅内无阴影/圆角大底。
+        expect(
+          find.descendant(of: banner, matching: find.byType(SurfaceCard)),
+          findsNothing,
+        );
         await _press(tester, LogicalKeyboardKey.escape);
       }
       handle.dispose();
@@ -1211,6 +1218,217 @@ void main() {
         await _press(tester, LogicalKeyboardKey.escape);
         expect(trigger.hasFocus, isTrue);
       }
+    });
+  });
+
+  group('v3 弹层结构', () {
+    BoxDecoration inkDecoration(WidgetTester tester, Finder scope) {
+      final ink = find.descendant(of: scope, matching: find.byType(Ink)).first;
+      return tester.widget<Ink>(ink).decoration! as BoxDecoration;
+    }
+
+    Finder primaryBar(Finder scope) => find.descendant(
+      of: scope,
+      matching: find.byWidgetPredicate((w) {
+        if (w is! DecoratedBox) return false;
+        final d = w.decoration;
+        return d is BoxDecoration &&
+            d.color == AppTokens.light.primary &&
+            d.borderRadius == BorderRadius.circular(1);
+      }),
+    );
+
+    testWidgets('overlay is surfaceRaised r20 shadowLg without nested cards', (
+      tester,
+    ) async {
+      await _pumpHost(
+        tester,
+        dialog: (_) => PermissionDialog(
+          request: _request(modelNote: 'note'),
+          currentIndex: 1,
+          queueLength: 3,
+          onAnswer: (id, allow, {always = false}) async {},
+        ),
+      );
+      await _open(tester);
+      final card = find.byWidgetPredicate((w) {
+        if (w is! DecoratedBox) return false;
+        final d = w.decoration;
+        return d is BoxDecoration &&
+            d.color == AppTokens.light.surfaceRaised &&
+            d.borderRadius == BorderRadius.circular(20);
+      });
+      expect(card, findsOneWidget);
+      final deco =
+          tester.widget<DecoratedBox>(card).decoration as BoxDecoration;
+      expect(deco.border, isNull);
+      expect(deco.boxShadow, isNotEmpty);
+      expect(find.byType(SurfaceCard), findsNothing);
+      expect(find.byType(StatusBadge), findsNothing);
+      final queue = find.byKey(const Key('permission-queue'));
+      expect(
+        find.descendant(of: queue, matching: find.byType(Text)),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('params 2'));
+      await tester.pumpAndSettle();
+      expect(_selectableContains(tester, '••••••'), isTrue);
+      expect(find.byType(SurfaceCard), findsNothing);
+      await _press(tester, LogicalKeyboardKey.escape);
+    });
+
+    testWidgets('question options are row style with rowSelected and bar', (
+      tester,
+    ) async {
+      await _pumpHost(
+        tester,
+        dialog: (_) => QuestionDialog(
+          prompt: const AskUserPrompt(
+            id: 'q1',
+            question: 'Which option?',
+            options: ['Alpha', 'Beta'],
+          ),
+          onAnswer: (id, answer) {},
+        ),
+      );
+      await _open(tester);
+      final alpha = find.byKey(const ValueKey('question-option-Alpha'));
+      final beta = find.byKey(const ValueKey('question-option-Beta'));
+      expect(tester.getSize(alpha).height, greaterThanOrEqualTo(44));
+      expect(inkDecoration(tester, beta).color, AppTokens.light.transparent);
+      expect(primaryBar(alpha), findsNothing);
+      await tester.tap(alpha);
+      await tester.pumpAndSettle();
+      expect(inkDecoration(tester, alpha).color, AppTokens.light.rowSelected);
+      expect(tester.getSize(primaryBar(alpha)).width, 2);
+      expect(inkDecoration(tester, beta).color, AppTokens.light.transparent);
+      expect(find.byType(SurfaceCard), findsNothing);
+      expect(find.byType(StatusBadge), findsNothing);
+      await _press(tester, LogicalKeyboardKey.escape);
+    });
+
+    testWidgets('model picker rows are 44-52 with micro label and no cards', (
+      tester,
+    ) async {
+      const models = [
+        ModelOption(id: 'm1', label: 'Model One'),
+        ModelOption(id: 'm2', label: 'Model Two'),
+      ];
+      await _pumpHost(
+        tester,
+        dialog: (_) => ModelPickerDialog(
+          loadModels: () async => models,
+          currentModel: 'm1',
+          onSelect: (id) async {},
+        ),
+      );
+      await _open(tester);
+      final row = find.byKey(const ValueKey('model-option-m1'));
+      expect(tester.getSize(row).height, inInclusiveRange(44, 52));
+      final search = find.byKey(const Key('model-search'));
+      expect(tester.getSize(search).height, inInclusiveRange(36, 44));
+      expect(
+        find.descendant(of: row, matching: find.text('Current')),
+        findsOneWidget,
+      );
+      expect(inkDecoration(tester, row).color, AppTokens.light.rowSelected);
+      expect(tester.getSize(primaryBar(row)).width, 2);
+      expect(
+        inkDecoration(
+          tester,
+          find.byKey(const ValueKey('model-option-m2')),
+        ).color,
+        AppTokens.light.transparent,
+      );
+      expect(find.byType(SurfaceCard), findsNothing);
+      expect(find.byType(StatusBadge), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == AppTokens.light.divider,
+        ),
+        findsWidgets,
+      );
+      await _press(tester, LogicalKeyboardKey.escape);
+    });
+
+    testWidgets('resume rows are 44-52 with meta, bar and no cards', (
+      tester,
+    ) async {
+      final gateway = FakeEngineGateway()
+        ..sessions = [
+          SessionSummary(
+            sessionId: 's1',
+            title: 'Alpha chat',
+            cwd: '/repo',
+            model: 'claude',
+            provider: 'anthropic',
+            createdAt: DateTime(2026, 12, 1),
+            updatedAt: DateTime.now().subtract(const Duration(minutes: 5)),
+            eventCount: 3,
+          ),
+        ];
+      final controller = SessionController(
+        gateway: gateway,
+        cwd: '/repo',
+        host: FakeSessionHost(),
+        debounce: const Duration(milliseconds: 50),
+      );
+      addTearDown(controller.dispose);
+      controller.setActiveSession('s1');
+      await _pumpHost(
+        tester,
+        dialog: (_) => ResumePickerDialog(
+          sessions: controller,
+          onSelect: (id) async {},
+          onNew: () {},
+        ),
+      );
+      await _open(tester);
+      final row = find.byKey(const ValueKey('session-s1'));
+      expect(tester.getSize(row).height, inInclusiveRange(44, 52));
+      final search = find.byKey(const Key('resume-search'));
+      expect(tester.getSize(search).height, inInclusiveRange(36, 44));
+      expect(
+        find.descendant(of: row, matching: find.text('Current')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: row, matching: find.textContaining(' · ')),
+        findsWidgets,
+      );
+      expect(inkDecoration(tester, row).color, AppTokens.light.rowSelected);
+      expect(tester.getSize(primaryBar(row)).width, 2);
+      expect(find.byType(SurfaceCard), findsNothing);
+      expect(find.byType(StatusBadge), findsNothing);
+      await _press(tester, LogicalKeyboardKey.escape);
+    });
+
+    testWidgets('info dialog uses meta headings and mono content, no cards', (
+      tester,
+    ) async {
+      const report = InfoReport(
+        kind: InfoKind.stats,
+        titleKey: 'gui.dialog.info.title.stats',
+        sections: [
+          InfoSection(heading: 'Session', lines: ['id: s1', 'model: claude']),
+        ],
+      );
+      await _pumpHost(tester, dialog: (_) => const InfoDialog(report: report));
+      await _open(tester);
+      final heading = tester.widget<Text>(find.text('Session'));
+      expect(heading.style?.fontSize, 12);
+      expect(heading.style?.color, AppTokens.light.textMuted);
+      final line = tester
+          .widgetList<SelectableText>(find.byType(SelectableText))
+          .firstWhere((w) => (w.data ?? '').contains('id: s1'));
+      expect(line.style?.fontFamily, AppTokens.fontMono.first);
+      expect(
+        line.style?.fontFamilyFallback,
+        AppTokens.fontMono.skip(1).toList(),
+      );
+      expect(find.byType(SurfaceCard), findsNothing);
+      expect(find.byType(StatusBadge), findsNothing);
+      await _press(tester, LogicalKeyboardKey.escape);
     });
   });
 }

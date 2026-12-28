@@ -71,6 +71,16 @@ void main() {
     await _open(tester, const InfoDialog(report: _report));
     expect(find.text('Session stats'), findsOneWidget);
     expect(find.text('Session'), findsOneWidget);
+    expect(find.byType(SurfaceCard), findsNothing);
+    expect(find.byType(StatusBadge), findsNothing);
+    final heading = tester.widget<Text>(find.text('Session'));
+    expect(heading.style?.fontSize, 12);
+    expect(heading.style?.color, AppTokens.light.textMuted);
+    final line = tester
+        .widgetList<SelectableText>(find.byType(SelectableText))
+        .firstWhere((w) => (w.data ?? '').contains('id: s1'));
+    expect(line.style?.fontFamily, AppTokens.fontMono.first);
+    expect(line.style?.fontFamilyFallback, AppTokens.fontMono.skip(1).toList());
     await tester.tap(find.byKey(const Key('info-copy')));
     await tester.pumpAndSettle();
     expect(copied, 'Session\nid: s1\nmodel: claude');

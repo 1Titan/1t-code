@@ -19,6 +19,7 @@ const Map<String, String> _templates = {
   'gui.dialog.common.cancel': 'Cancel',
   'gui.dialog.common.retry': 'Retry',
   'gui.dialog.common.current': 'Current',
+  'gui.shared.current': 'Current',
   'gui.session.empty': 'No sessions in this directory yet',
   'gui.shared.error.unknown': 'unknown',
 };
@@ -70,38 +71,50 @@ void main() {
     });
   });
 
-  testWidgets('rows show title, meta and current badge with 56px height', (
-    tester,
-  ) async {
-    final gateway = FakeEngineGateway()
-      ..sessions = [
-        _summary('session-aaaa1111', 'Alpha chat'),
-        _summary('session-bbbb2222', 'Beta chat'),
-      ];
-    final controller = SessionController(
-      gateway: gateway,
-      cwd: '/repo',
-      host: FakeSessionHost(),
-      debounce: const Duration(milliseconds: 50),
-    );
-    addTearDown(controller.dispose);
-    controller.setActiveSession('session-aaaa1111');
-    await _open(
-      tester,
-      ResumePickerDialog(
-        sessions: controller,
-        onSelect: (id) async {},
-        onNew: () {},
-      ),
-    );
-    expect(find.byKey(const Key('resume-search')), findsOneWidget);
-    expect(find.text('Search sessions'), findsOneWidget);
-    expect(find.text('Alpha chat'), findsOneWidget);
-    expect(find.text('Current'), findsOneWidget);
-    expect(find.textContaining('3 events'), findsWidgets);
-    final row = find.byKey(const ValueKey('session-session-aaaa1111'));
-    expect(tester.getSize(row).height, greaterThanOrEqualTo(56));
-  });
+  testWidgets(
+    'rows show title, combined meta and current micro label in 52px',
+    (tester) async {
+      final gateway = FakeEngineGateway()
+        ..sessions = [
+          _summary('session-aaaa1111', 'Alpha chat'),
+          _summary('session-bbbb2222', 'Beta chat'),
+        ];
+      final controller = SessionController(
+        gateway: gateway,
+        cwd: '/repo',
+        host: FakeSessionHost(),
+        debounce: const Duration(milliseconds: 50),
+      );
+      addTearDown(controller.dispose);
+      controller.setActiveSession('session-aaaa1111');
+      await _open(
+        tester,
+        ResumePickerDialog(
+          sessions: controller,
+          onSelect: (id) async {},
+          onNew: () {},
+        ),
+      );
+      expect(find.byKey(const Key('resume-search')), findsOneWidget);
+      expect(find.text('Search sessions'), findsOneWidget);
+      expect(find.text('Alpha chat'), findsOneWidget);
+      expect(find.text('Current'), findsOneWidget);
+      expect(find.textContaining('3 events'), findsWidgets);
+      expect(find.textContaining(' · '), findsWidgets);
+      final row = find.byKey(const ValueKey('session-session-aaaa1111'));
+      expect(tester.getSize(row).height, inInclusiveRange(44, 52));
+      expect(
+        find.descendant(of: row, matching: find.text('Current')),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSize(find.byKey(const Key('resume-search'))).height,
+        inInclusiveRange(36, 44),
+      );
+      expect(find.byType(SurfaceCard), findsNothing);
+      expect(find.byType(StatusBadge), findsNothing);
+    },
+  );
 
   testWidgets('empty state shows message and new session action', (
     tester,

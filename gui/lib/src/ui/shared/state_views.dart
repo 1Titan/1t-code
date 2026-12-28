@@ -8,37 +8,35 @@ import 'app_button.dart';
 import 'focus_ring.dart';
 
 const _skeletonFractions = [0.9, 0.7, 0.55, 0.8, 0.6];
-const _heroDiameter = 56.0;
-const _heroIconSize = 26.0;
-const _emptyMaxWidth = 340.0;
-const _bannerRadius = 10.0;
+const _emptyMaxWidth = 360.0;
 
 TextStyle _titleStyle(AppTokens t) => TextStyle(
   color: t.text,
+  fontFamily: AppTokens.fontText.first,
+  fontFamilyFallback: AppTokens.fontText.sublist(1),
   fontSize: t.textTitle,
   fontWeight: t.weightSemibold,
-  height: t.leadingTight,
+  height: t.leadingCompact,
+  fontFeatures: AppTokens.tabularFeatures,
 );
 
-TextStyle _bodyStyle(AppTokens t, Color color) =>
-    TextStyle(color: color, fontSize: t.textBody, height: t.leadingNormal);
+TextStyle _bodyStyle(AppTokens t, Color color) => TextStyle(
+  color: color,
+  fontFamily: AppTokens.fontText.first,
+  fontFamilyFallback: AppTokens.fontText.sublist(1),
+  fontSize: t.textCode,
+  height: t.leadingNormal,
+  fontFeatures: AppTokens.tabularFeatures,
+);
 
 TextStyle _bannerTextStyle(AppTokens t, {FontWeight? weight}) => TextStyle(
   color: t.warningText,
+  fontFamily: AppTokens.fontText.first,
+  fontFamilyFallback: AppTokens.fontText.sublist(1),
   fontSize: t.textCode,
   fontWeight: weight ?? t.weightSemibold,
   height: t.leadingCompact,
 );
-
-Widget _heroIcon(IconData icon, Color background, Color foreground) {
-  return Container(
-    width: _heroDiameter,
-    height: _heroDiameter,
-    decoration: BoxDecoration(color: background, shape: BoxShape.circle),
-    alignment: Alignment.center,
-    child: Icon(icon, size: _heroIconSize, color: foreground),
-  );
-}
 
 /// 加载态：延迟 [delay] 后才显示，骨架条在减少动画时保持静态。
 class LoadingState extends StatefulWidget {
@@ -124,7 +122,7 @@ class _LoadingStateState extends State<LoadingState>
               child: Container(
                 height: t.space3,
                 decoration: BoxDecoration(
-                  color: t.overlayHover,
+                  color: t.rowHover,
                   borderRadius: BorderRadius.circular(t.radiusSm),
                 ),
               ),
@@ -177,7 +175,7 @@ class _LoadingStateState extends State<LoadingState>
   }
 }
 
-/// 空状态：56px 圆形图标衬底 + 标题 + 说明 + 主/次操作。
+/// 空状态：24px 线性图标（无圆底）+ 18/26 w600 标题 + 13 muted 说明 + 操作。
 class EmptyState extends StatelessWidget {
   /// 创建空状态视图。
   const EmptyState({
@@ -189,7 +187,7 @@ class EmptyState extends StatelessWidget {
     this.secondaryAction,
   });
 
-  /// 顶部图标。
+  /// 顶部线性图标（24px，`textMuted`，无装饰圆底）。
   final IconData? icon;
 
   /// 标题。
@@ -209,12 +207,12 @@ class EmptyState extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[
-          _heroIcon(icon!, t.primarySubtle, t.primary),
+          Icon(icon, size: t.iconLg, color: t.textMuted),
           SizedBox(height: t.space3),
         ],
         Text(title, textAlign: TextAlign.center, style: _titleStyle(t)),
         if (body != null) ...[
-          SizedBox(height: 6),
+          SizedBox(height: t.space1),
           Text(
             body!,
             textAlign: TextAlign.center,
@@ -259,7 +257,7 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// 错误状态：圆形危险图标 + 标题 + 三要素说明 + 可选详情与重试/次操作。
+/// 错误状态：24px 线性危险图标（无圆底）+ 标题 + 13 muted 说明 + 详情 + 重试。
 class ErrorState extends StatelessWidget {
   /// 创建错误状态视图。
   const ErrorState({
@@ -341,10 +339,10 @@ class ErrorState extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _heroIcon(Icons.error_outline, t.dangerSubtle, t.dangerText),
+                Icon(Icons.error_outline, size: t.iconLg, color: t.dangerText),
                 SizedBox(height: t.space3),
                 Text(title, textAlign: TextAlign.center, style: _titleStyle(t)),
-                SizedBox(height: 6),
+                SizedBox(height: t.space1),
                 Text(
                   message,
                   textAlign: TextAlign.center,
@@ -423,8 +421,7 @@ class PartialFailureBanner extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: t.space3, vertical: t.space2),
         decoration: BoxDecoration(
           color: t.warningSubtle,
-          borderRadius: BorderRadius.circular(_bannerRadius),
-          border: Border.all(color: t.warning.withValues(alpha: 0.3)),
+          borderRadius: BorderRadius.circular(t.radiusSm),
         ),
         child: Row(
           children: [

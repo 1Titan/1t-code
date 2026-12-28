@@ -17,15 +17,15 @@
 | 文件 | 公开符号 |
 | --- | --- |
 | `shared.dart` | 桶文件，只做 `export` |
-| `app_button.dart` | `AppButton`、`AppButtonVariant`、`AppButtonSize`、`AppIconButton`（可选 `autofocus` 用于弹窗初始焦点；`AppIconButton` 为 36px 视觉 / 44px 命中区圆形图标按钮，必填 `tooltip`，可选 `color`/`iconSize`/`autofocus`；`AppButtonVariant.ghost` 前景为 `t.text`、悬停 `overlayHover`、无边框） |
-| `status_badge.dart` | `StatusBadge`、`BadgeTone`（可选 `dense` 紧凑尺寸 h18，`leading` 自定义前置如 spinner，优先于 `icon`） |
-| `surface_card.dart` | `SurfaceCard`（可选 `selected` 选中描边、`elevated` 轻阴影、`radius` 覆盖默认 `radiusMd`=14，设置卡片传 16） |
-| `state_views.dart` | `LoadingState`（300ms 延迟 + 骨架）、`EmptyState`、`ErrorState`、`PartialFailureBanner` |
-| `focus_ring.dart` | `FocusRing`（键盘 focus-visible 2px/高对比 3px 外环，可选 `borderRadius` 贴合圆角控件）、`FocusableAction`（hover/active + Enter/Space 激活 + 按钮语义，可选 `selected` 选中语义与 `borderRadius` 焦点环圆角） |
+| `app_button.dart` | `AppButton`、`AppButtonVariant`、`AppButtonSize`、`AppIconButton`（v3：圆角 `radiusMd` 10，三档高度 small 32 / medium 36 / large 40；`primary`/`danger` 实心、`secondary` 为 `surface` + 1px `borderSubtle`、`ghost` 无底无框，hover 用 `rowHover`，禁用 `bgDisabled`/`textDisabled`；`AppIconButton` 为 36px 视觉 / 44px 命中区圆形图标按钮，必填 `tooltip`，可选 `color`/`iconSize`/`autofocus`） |
+| `status_badge.dart` | `StatusBadge`、`BadgeTone`（v3：无描边，药丸 `radiusFull`，micro 11/15 w500；中性用 `badgeNeutralBg`/`badgeNeutralText`，状态用 `*Subtle` + `*Text`；可选 `dense` 紧凑尺寸 h18，`leading` 自定义前置如 spinner，优先于 `icon`；`borderFor` 兼容保留并返回 `transparent`） |
+| `surface_card.dart` | `SurfaceCard`（v3：默认平面 `surface` 底 + `borderHairline`、无阴影、圆角 `radiusLg` 14；可选 `selected` 选中 `rowSelected` + `primary` 描边、`bordered`（默认 `true`）、`elevated` 轻阴影（仅 `bordered: false` 允许，断言禁止叠加）、`radius` 覆盖圆角） |
+| `state_views.dart` | `LoadingState`（300ms 延迟 + `rowHover` 骨架条、`radiusSm`，减少动画静态）、`EmptyState`（24px 线性 muted 图标无圆底、18/26 w600 标题、13 muted 说明）、`ErrorState`（24px 线性危险图标、13 muted 说明、详情块、重试）、`PartialFailureBanner`（`warningSubtle` 底 `radiusSm` 无描边） |
+| `focus_ring.dart` | `FocusRing`（键盘 focus-visible 2px `inputBorderFocus` / 高对比 3px 外环，偏移 2px，可选 `borderRadius` 贴合圆角控件，默认 `radiusMd`）、`FocusableAction`（hover `rowHover` / active + Enter/Space 激活 + 按钮语义，可选 `selected` 选中语义与 `borderRadius` 焦点环圆角） |
 | `code_block.dart` | `CodeBlock`（r12 卡片、`codeBackground`/`codeBorder`、顶部等宽语言标签 + 复制按钮 + 横向滚动等宽 13/20 文本，字体取 `AppTokens.fontMono`） |
 | `markdown_view.dart` | `MarkdownView`（新令牌标题/段落/行内代码 `codeBackground` + 等宽、列表/引用 2px 边 + `textMuted`、围栏代码/表格降级、未闭合围栏流式渲染；块间距 10） |
 | `tool_card.dart` | `ToolCard`（r12 `surfaceRaised` 卡片、圆底工具图标 + 等宽名称摘要、五状态药丸、展开分隔线、输入脱敏、输出/diff 高低亮、primary 写入进度、耗时 meta、复制；头部 `FocusableAction` 排除子语义修复 D-10） |
-| `app_dialog.dart` | `AppDialog`、`ConfirmDialog`、`ConfirmTone`、`showAppDialog`（焦点陷阱、Esc 关闭、关闭回焦；`AppDialog` 可选 `icon`/`iconTone` 标题图标、`trailing` 标题尾部控件、`maxWidth` 宽度上限、`onClose` 自定义关闭回调） |
+| `app_dialog.dart` | `AppDialog`、`ConfirmDialog`、`ConfirmTone`、`showAppDialog`（焦点陷阱、Esc 关闭、关闭回焦；v3 浮层圆角 `radiusXl` 20、`surfaceRaised` + `shadowLg` 无描边（高对比 `borderOverlay` 2px、零阴影）、遮罩 `scrim`；`icon` 改为 20px 内联小图标且 `iconTone` 可选兼容；`trailing`、`maxWidth`、`onClose` 保留） |
 
 说明与偏离项：
 

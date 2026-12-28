@@ -116,7 +116,7 @@ class _OneTAppState extends State<OneTApp> {
     return Scaffold(
       body: Center(
         child: ErrorState(
-          title: tr('gui.chat.error.title'),
+          title: tr('gui.app.bootError.title'),
           message: message,
           onRetry: controller.retryBootstrap,
           secondaryAction: AppButton(

@@ -233,47 +233,61 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _ => _keyStep(t),
   };
 
-  Widget _form(AppTokens t) {
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(t.space10, t.space8, t.space10, t.space8),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _OnboardingStepper(step: _step)),
-                  SizedBox(width: t.space2),
-                  AppButton(
-                    key: const Key('onboarding-skip'),
-                    label: tr('gui.onboarding.skip'),
-                    variant: AppButtonVariant.ghost,
-                    size: AppButtonSize.small,
-                    onPressed: widget.onSkip,
-                  ),
-                ],
-              ),
-              SizedBox(height: t.space6),
-              _stepContent(t),
-              if (_submitError != null) ...[
-                SizedBox(height: t.space4),
-                DialogErrorBanner(message: _submitError!),
-              ],
-              SizedBox(height: t.space7),
-              _OnboardingFooter(
-                step: _step,
-                submitting: _submitting,
-                onBack: _back,
-                onNext: _next,
-                onFinish: _finish,
-              ),
-            ],
+  Widget _heading(AppTokens t) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            tr('gui.onboarding.title'),
+            style: TextStyle(
+              color: t.text,
+              fontFamily: AppTokens.fontDisplay.first,
+              fontFamilyFallback: AppTokens.fallbackDisplay,
+              fontSize: _onboardingTitleSize,
+              fontWeight: t.weightSemibold,
+              height: _onboardingTitleHeight / _onboardingTitleSize,
+            ),
           ),
         ),
-      ),
+        SizedBox(height: t.space1),
+        Text(
+          tr('gui.onboarding.tagline'),
+          style: TextStyle(
+            color: t.textMuted,
+            fontFamily: AppTokens.fontText.first,
+            fontFamilyFallback: AppTokens.fallbackText,
+            fontSize: t.textCode,
+            height: t.leadingNormal,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _form(AppTokens t) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _OnboardingStepper(step: _step),
+        SizedBox(height: t.space6),
+        _heading(t),
+        SizedBox(height: t.space6),
+        _stepContent(t),
+        if (_submitError != null) ...[
+          SizedBox(height: t.space4),
+          DialogErrorBanner(message: _submitError!),
+        ],
+        SizedBox(height: t.space6),
+        _OnboardingFooter(
+          step: _step,
+          submitting: _submitting,
+          onBack: _back,
+          onNext: _next,
+          onFinish: _finish,
+        ),
+      ],
     );
   }
 
@@ -283,27 +297,36 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Scaffold(
       backgroundColor: t.canvas,
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth >= 1000) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: constraints.maxWidth * 0.38,
-                    child: _HeroPanel(),
-                  ),
-                  Expanded(child: _form(t)),
-                ],
-              );
-            }
-            return Column(
-              children: [
-                _HeroPanel(compact: true),
-                Expanded(child: _form(t)),
-              ],
-            );
-          },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _OnboardingTopBar(onSkip: widget.onSkip),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final topPad = (constraints.maxHeight * 0.10).clamp(
+                    t.space4,
+                    96.0,
+                  );
+                  return SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      t.space6,
+                      topPad,
+                      t.space6,
+                      t.space8,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: _form(t),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            _OnboardingVersion(t: t, label: _appVersionLabel),
+          ],
         ),
       ),
     );

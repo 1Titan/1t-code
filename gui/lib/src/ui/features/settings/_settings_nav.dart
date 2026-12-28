@@ -1,5 +1,7 @@
 part of 'settings_page.dart';
 
+/// 左侧分组导航项：扁平行（hover `rowHover`、选中 `rowSelected` + 左 2px
+/// `primary` 竖条），无描边无阴影。
 class _NavItem extends StatelessWidget {
   const _NavItem({
     required this.group,
@@ -17,22 +19,25 @@ class _NavItem extends StatelessWidget {
       top: 8,
       bottom: 8,
       child: Container(
-        width: 3,
+        width: 2,
         decoration: BoxDecoration(
           color: t.primary,
-          borderRadius: BorderRadius.circular(2),
+          borderRadius: BorderRadius.circular(1),
         ),
       ),
     );
   }
 
   Widget _labelRow(AppTokens t) {
-    final fg = selected ? t.text : t.textMuted;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: t.space3),
       child: Row(
         children: [
-          Icon(group.icon, size: 16, color: selected ? t.primary : t.textMuted),
+          Icon(
+            group.icon,
+            size: t.iconSm,
+            color: selected ? t.primary : t.textMuted,
+          ),
           SizedBox(width: t.space2),
           Expanded(
             child: Text(
@@ -40,7 +45,7 @@ class _NavItem extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: fg,
+                color: selected ? t.text : t.textMuted,
                 fontSize: t.textBody,
                 fontWeight: selected ? t.weightSemibold : t.weightMedium,
                 height: t.leadingNormal,
@@ -55,7 +60,7 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final radius = BorderRadius.circular(_kControlRadius);
+    final radius = BorderRadius.circular(t.radiusSm);
     return Padding(
       padding: EdgeInsets.only(bottom: 2),
       child: FocusableAction(
@@ -72,9 +77,7 @@ class _NavItem extends StatelessWidget {
                 Positioned.fill(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: selected
-                          ? t.primarySubtle
-                          : t.surface.withValues(alpha: 0),
+                      color: selected ? t.rowSelected : t.transparent,
                       borderRadius: radius,
                     ),
                   ),
@@ -90,6 +93,7 @@ class _NavItem extends StatelessWidget {
   }
 }
 
+/// 窄屏顶部横向分组 chips：扁平圆角行，选中 `rowSelected` + 文本主色。
 class _NavChip extends StatelessWidget {
   const _NavChip({
     required this.group,
@@ -104,9 +108,9 @@ class _NavChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final radius = BorderRadius.circular(t.radiusFull);
+    final radius = BorderRadius.circular(t.radiusSm);
     return Padding(
-      padding: EdgeInsets.only(right: t.space2),
+      padding: EdgeInsets.only(right: t.space1),
       child: FocusableAction(
         key: Key('settings-nav-${group.id}'),
         semanticLabel: tr(group.labelKey),
@@ -118,9 +122,8 @@ class _NavChip extends StatelessWidget {
             height: 32,
             padding: EdgeInsets.symmetric(horizontal: t.space3),
             decoration: BoxDecoration(
-              color: selected ? t.primarySubtle : t.surface,
+              color: selected ? t.rowSelected : t.transparent,
               borderRadius: radius,
-              border: Border.all(color: selected ? t.primary : t.borderSubtle),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -134,7 +137,7 @@ class _NavChip extends StatelessWidget {
                 Text(
                   tr(group.labelKey),
                   style: TextStyle(
-                    color: selected ? t.primary : t.text,
+                    color: selected ? t.text : t.textMuted,
                     fontSize: t.textCode,
                     fontWeight: selected ? t.weightSemibold : t.weightMedium,
                     height: t.leadingCode,

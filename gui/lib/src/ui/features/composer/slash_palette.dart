@@ -6,7 +6,9 @@ import '../../../l10n.dart';
 import '../../shared/shared.dart';
 import '../../theme/theme.dart';
 
-/// 斜杠面板候选项的来源，用于显示来源徽标。
+part '_slash_tiles.dart';
+
+/// 斜杠面板候选项的来源，用于显示来源标签（仅 Custom/Skill 显示）。
 enum SlashPaletteSource { builtin, custom, skill }
 
 /// 斜杠面板中的一条候选项；[description] 与 [usage] 均为已本地化文本。
@@ -109,16 +111,19 @@ List<SlashPaletteItem> buildSlashItems(
   ...buildCustomSlashItems(query, custom),
 ];
 
-/// 固定行高：保证任意滚动位置都不会出现半行裁切。
-const double _paletteRowExtent = 44;
+/// 固定行高（v3 紧凑 40）：保证任意滚动位置都不会出现半行裁切。
+const double _paletteRowExtent = 40;
 
 /// 同时最多可见的候选项数量，其余通过滚动查看。
 const int _paletteVisibleRows = 8;
 
-/// 选中态左侧竖条宽度。
-const double _selectionBarWidth = 3;
+/// 选中态左侧竖条宽度（2px primary）。
+const double _selectionBarWidth = 2;
 
 /// 输入框上方的斜杠命令浮层：高亮由宿主控制，键盘导航由输入框消费。
+///
+/// v3：`surfaceRaised` + `shadowLg` + `radiusLg` 14，普通主题不描边；
+/// 高对比主题零阴影 + `borderOverlay` 2px 边框。
 class SlashPalette extends StatefulWidget {
   /// 创建面板。
   const SlashPalette({
@@ -193,16 +198,12 @@ class _SlashPaletteState extends State<SlashPalette> {
         );
       },
     );
-    final clipped = ClipRRect(
-      borderRadius: BorderRadius.circular(t.radiusMd),
-      child: list,
-    );
-    if (widget.items.length <= _paletteVisibleRows) return clipped;
+    if (widget.items.length <= _paletteVisibleRows) return list;
     return Scrollbar(
       controller: _scroll,
       thumbVisibility: true,
       interactive: true,
-      child: clipped,
+      child: list,
     );
   }
 
@@ -214,6 +215,7 @@ class _SlashPaletteState extends State<SlashPalette> {
     final selected = widget.items.isEmpty
         ? -1
         : widget.highlightedIndex.clamp(0, widget.items.length - 1);
+    final radius = BorderRadius.circular(t.radiusLg);
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -224,235 +226,17 @@ class _SlashPaletteState extends State<SlashPalette> {
         ),
         decoration: BoxDecoration(
           color: t.surfaceRaised,
-          borderRadius: BorderRadius.circular(t.radiusMd),
-          border: Border.all(color: t.borderHairline),
+          borderRadius: radius,
+          border: highContrast
+              ? Border.all(color: t.borderOverlay, width: 2)
+              : null,
           boxShadow: highContrast ? null : [t.shadowLg],
         ),
-        child: widget.items.isEmpty
-            ? _EmptyHint(tokens: t)
-            : _buildList(t, selected, reduceMotion),
-      ),
-    );
-  }
-}
-
-class _EmptyHint extends StatelessWidget {
-  const _EmptyHint({required this.tokens});
-
-  final AppTokens tokens;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      liveRegion: true,
-      child: Padding(
-        padding: EdgeInsets.all(tokens.space4),
-        child: Row(
-          children: [
-            Icon(
-              Icons.search_off,
-              size: tokens.iconMd,
-              color: tokens.textMuted,
-            ),
-            SizedBox(width: tokens.space2),
-            Expanded(
-              child: Text(
-                tr('gui.slash.empty'),
-                style: TextStyle(
-                  color: tokens.textMuted,
-                  fontSize: tokens.textSm,
-                  height: tokens.leadingNormal,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PaletteTile extends StatelessWidget {
-  const _PaletteTile({
-    super.key,
-    required this.item,
-    required this.selected,
-    required this.reduceMotion,
-    required this.onTap,
-    required this.onHover,
-  });
-
-  final SlashPaletteItem item;
-  final bool selected;
-  final bool reduceMotion;
-  final VoidCallback onTap;
-  final VoidCallback onHover;
-
-  String _semanticLabel() {
-    final parts = <String>[
-      '/${item.id}',
-      if (item.usage != null) item.usage!,
-      item.description,
-      tr('gui.slash.source.${item.source.name}'),
-    ];
-    return parts.join(' ');
-  }
-
-  Widget _selectionBar(AppTokens t) {
-    final transparent = t.surface.withValues(alpha: 0);
-    return SizedBox(
-      height: t.space5,
-      child: AnimatedContainer(
-        key: ValueKey('slash-tile-bar-${item.id}'),
-        duration: reduceMotion ? Duration.zero : t.durationFast,
-        curve: t.easeStandard,
-        width: selected ? _selectionBarWidth : 0,
-        decoration: BoxDecoration(
-          color: selected ? t.primary : transparent,
-          borderRadius: BorderRadius.circular(t.radiusFull),
-        ),
-      ),
-    );
-  }
-
-  Widget _commandText(AppTokens t) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: Text(
-            '/${item.id}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            softWrap: false,
-            style: TextStyle(
-              color: t.text,
-              fontFamily: 'monospace',
-              fontSize: t.textCode,
-              fontWeight: t.weightSemibold,
-              height: t.leadingTight,
-            ),
-          ),
-        ),
-        if (item.usage != null)
-          Flexible(
-            child: Padding(
-              padding: EdgeInsets.only(left: t.space1),
-              child: Text(
-                item.usage!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                softWrap: false,
-                style: TextStyle(
-                  color: t.textMuted,
-                  fontFamily: 'monospace',
-                  fontSize: t.textXs,
-                  height: t.leadingTight,
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _tile(AppTokens t) {
-    final radius = BorderRadius.circular(t.radiusSm);
-    return AnimatedContainer(
-      key: ValueKey('slash-tile-${item.id}'),
-      duration: reduceMotion ? Duration.zero : t.durationFast,
-      curve: t.easeStandard,
-      padding: EdgeInsets.symmetric(horizontal: t.space2),
-      decoration: BoxDecoration(
-        color: selected ? t.primarySubtle : t.surface.withValues(alpha: 0),
-        borderRadius: radius,
-      ),
-      child: Row(
-        children: [
-          _selectionBar(t),
-          SizedBox(width: t.space2),
-          Icon(
-            Icons.terminal,
-            size: t.iconSm,
-            color: selected ? t.primary : t.textMuted,
-          ),
-          SizedBox(width: t.space2),
-          Flexible(flex: 3, child: _commandText(t)),
-          SizedBox(width: t.space2),
-          Expanded(
-            flex: 2,
-            child: Text(
-              item.description,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: t.textMuted,
-                fontSize: t.textXs,
-                height: t.leadingDense,
-              ),
-            ),
-          ),
-          SizedBox(width: t.space2),
-          _SourceBadge(tokens: t, source: item.source),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Semantics(
-      container: true,
-      button: true,
-      selected: selected,
-      label: _semanticLabel(),
-      onTap: onTap,
-      excludeSemantics: true,
-      child: FocusRing(
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: onTap,
-            onHover: (hovered) {
-              if (hovered) onHover();
-            },
-            excludeFromSemantics: true,
-            borderRadius: BorderRadius.circular(t.radiusSm),
-            hoverColor: t.overlayHover,
-            focusColor: t.surface.withValues(alpha: 0),
-            splashFactory: NoSplash.splashFactory,
-            child: _tile(t),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SourceBadge extends StatelessWidget {
-  const _SourceBadge({required this.tokens, required this.source});
-
-  final AppTokens tokens;
-  final SlashPaletteSource source;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: tokens.space2,
-        vertical: tokens.space1 / 2,
-      ),
-      decoration: BoxDecoration(
-        color: tokens.overlayHover,
-        borderRadius: BorderRadius.circular(tokens.radiusFull),
-      ),
-      child: Text(
-        tr('gui.slash.source.${source.name}'),
-        style: TextStyle(
-          color: tokens.textMuted,
-          fontSize: tokens.textXs,
-          height: tokens.leadingTight,
+        child: ClipRRect(
+          borderRadius: radius,
+          child: widget.items.isEmpty
+              ? _EmptyHint(tokens: t)
+              : _buildList(t, selected, reduceMotion),
         ),
       ),
     );

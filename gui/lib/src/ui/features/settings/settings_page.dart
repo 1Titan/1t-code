@@ -12,9 +12,10 @@ part '_settings_fields.dart';
 part '_settings_nav.dart';
 part '_settings_widgets.dart';
 part '_settings_actions.dart';
-part '_settings_cards.dart';
+part '_settings_sections.dart';
 
-/// 设置页：两栏分组编辑用户级设置，主题/语言即时切换，校验后保存。
+/// 设置页：0 卡片两栏分组编辑用户级设置；主题/语言即时切换，其余字段草稿
+/// 校验后保存，保存栏仅在存在未保存更改时出现。
 class SettingsPage extends StatefulWidget {
   /// 创建设置页；[onBack] 缺省时通过 [AppController.setNav] 返回聊天页。
   const SettingsPage({super.key, required this.controller, this.onBack});
@@ -110,6 +111,7 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (context, _) {
         final t = context.tokens;
         final settings = widget.controller.settings;
+        final showFooter = settings != null && (_dirty || _saving);
         return Scaffold(
           backgroundColor: t.canvas,
           body: SafeArea(
@@ -121,7 +123,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       ? _buildUnloaded()
                       : _buildForm(t, settings),
                 ),
-                if (settings != null) _buildFooter(t),
+                if (showFooter) _buildFooter(t),
               ],
             ),
           ),
@@ -144,16 +146,17 @@ class _SettingsPageState extends State<SettingsPage> {
               color: t.text,
               fontSize: t.textTitle,
               fontWeight: t.weightSemibold,
-              height: t.leadingTight,
+              height: t.leadingCompact,
             ),
           ),
         ),
         Text(
           tr('gui.settings.subtitle'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: t.textMuted,
             fontSize: t.textMeta,
-            fontWeight: t.weightMedium,
             height: t.leadingCompact,
           ),
         ),
@@ -164,15 +167,15 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _buildHeader(AppTokens t) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: t.canvas,
-        border: Border(bottom: BorderSide(color: t.borderSubtle)),
+        color: t.toolbarBg,
+        border: Border(bottom: BorderSide(color: t.borderHairline)),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: _kHeaderMinHeight),
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: t.space8,
-            vertical: t.space2,
+            horizontal: t.space3,
+            vertical: t.space1,
           ),
           child: Row(
             children: [
@@ -184,17 +187,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 tooltip: tr('gui.settings.back'),
                 onPressed: _handleBack,
               ),
-              SizedBox(width: t.space3),
+              SizedBox(width: t.space2),
               Expanded(child: _headerTitles(t)),
-              SizedBox(width: t.space3),
-              Text(
-                'v$_kAppVersion',
-                style: TextStyle(
-                  color: t.textMuted,
-                  fontSize: t.textMeta,
-                  height: t.leadingCompact,
-                ),
-              ),
             ],
           ),
         ),
@@ -217,81 +211,106 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  List<Widget> _footerButtons() {
-    final canEdit = !_saving;
-    return [
-      AppButton(
-        key: const Key('settings-discard'),
-        label: tr('gui.settings.discard.confirm'),
-        variant: AppButtonVariant.secondary,
-        onPressed: canEdit && _dirty ? _discard : null,
-      ),
-      AppButton(
-        key: const Key('settings-save'),
-        label: tr('gui.settings.save'),
-        loading: _saving,
-        onPressed: canEdit ? _save : null,
-      ),
-    ];
+  Widget _unsavedHint(AppTokens t) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: t.warningText,
+            shape: BoxShape.circle,
+          ),
+        ),
+        SizedBox(width: t.space2),
+        Flexible(
+          child: Text(
+            tr('gui.settings.unsaved'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: t.warningText,
+              fontSize: t.textMeta,
+              height: t.leadingCompact,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _footerButtons(bool canEdit, bool dirty) => [
+    AppButton(
+      key: const Key('settings-discard'),
+      label: tr('gui.settings.discard.confirm'),
+      variant: AppButtonVariant.ghost,
+      size: AppButtonSize.medium,
+      onPressed: canEdit && dirty ? _discard : null,
+    ),
+    SizedBox(width: 8),
+    AppButton(
+      key: const Key('settings-save'),
+      label: tr('gui.settings.save'),
+      size: AppButtonSize.medium,
+      loading: _saving,
+      onPressed: canEdit ? _save : null,
+    ),
+  ];
+
+  Widget _footerContent(AppTokens t, bool canEdit, bool dirty, double width) {
+    final buttons = _footerButtons(canEdit, dirty);
+    if (width >= t.breakpointSm) {
+      return Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: dirty ? _unsavedHint(t) : const SizedBox.shrink(),
+            ),
+          ),
+          SizedBox(width: t.space2),
+          ...buttons,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (dirty) _unsavedHint(t),
+        if (dirty) SizedBox(height: t.space2),
+        Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          runSpacing: t.space2,
+          children: buttons,
+        ),
+      ],
+    );
   }
 
   Widget _buildFooter(AppTokens t) {
+    final canEdit = !_saving;
     final dirty = _dirty;
-    final buttons = _footerButtons();
     return DecoratedBox(
       decoration: BoxDecoration(
         color: t.surface,
-        border: Border(top: BorderSide(color: t.borderSubtle)),
+        border: Border(top: BorderSide(color: t.borderHairline)),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: _kFooterMinHeight),
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: t.space8,
+            horizontal: t.space4,
             vertical: t.space2,
           ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _kContentMaxWidth),
-              child: LayoutBuilder(
-                builder: (context, constraints) =>
-                    constraints.maxWidth >= _kFooterRowBreakpoint
-                    ? _footerRow(t, dirty, buttons)
-                    : _footerWrap(t, dirty, buttons),
-              ),
-            ),
+          child: LayoutBuilder(
+            builder: (context, constraints) =>
+                _footerContent(t, canEdit, dirty, constraints.maxWidth),
           ),
         ),
       ),
-    );
-  }
-
-  Widget _unsavedBadge(AppTokens t) => StatusBadge(
-    label: tr('gui.settings.unsaved'),
-    tone: BadgeTone.warning,
-    icon: Icons.edit_outlined,
-  );
-
-  Widget _footerRow(AppTokens t, bool dirty, List<Widget> buttons) {
-    return Row(
-      children: [
-        if (dirty) _unsavedBadge(t),
-        const Spacer(),
-        for (var i = 0; i < buttons.length; i++) ...[
-          if (i > 0) SizedBox(width: t.space2),
-          buttons[i],
-        ],
-      ],
-    );
-  }
-
-  Widget _footerWrap(AppTokens t, bool dirty, List<Widget> buttons) {
-    return Wrap(
-      alignment: WrapAlignment.end,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: t.space2,
-      runSpacing: t.space2,
-      children: [if (dirty) _unsavedBadge(t), ...buttons],
     );
   }
 }

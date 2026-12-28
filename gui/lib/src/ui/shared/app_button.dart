@@ -6,13 +6,12 @@ import 'focus_ring.dart';
 /// 按钮视觉变体。
 enum AppButtonVariant { primary, secondary, ghost, danger }
 
-/// 按钮尺寸刻度（对应控件高度令牌 32/40/44）。
+/// 按钮尺寸刻度（对应高度 32/36/40）。
 enum AppButtonSize { small, medium, large }
 
-const _padSmall = 10.0;
-const _padMedium = 14.0;
-const _padLarge = 18.0;
-const _largeHeight = 44.0;
+const _padSmall = 8.0;
+const _padMedium = 12.0;
+const _padLarge = 16.0;
 const _loadingGlyph = 14.0;
 
 class _ButtonPalette {
@@ -21,17 +20,20 @@ class _ButtonPalette {
     required this.hover,
     required this.active,
     required this.foreground,
-    required this.border,
+    this.border,
   });
 
   final Color background;
   final Color hover;
   final Color active;
   final Color foreground;
-  final Color border;
+  final Color? border;
 }
 
 /// 应用统一按钮：支持四变体、三尺寸、图标、加载与禁用态。
+///
+/// v3：圆角 `radiusMd`(10)、高度 32/36/40；`primary`/`danger` 为实心，
+/// `secondary` 为 `surface` + 1px `borderSubtle`，`ghost` 无底无描边。
 class AppButton extends StatefulWidget {
   /// 创建按钮。
   const AppButton({
@@ -78,7 +80,6 @@ class _AppButtonState extends State<AppButton> {
 
   _ButtonPalette _palette(AppTokens t) {
     final disabled = !_enabled;
-    final transparent = t.surface.withValues(alpha: 0);
     switch (widget.variant) {
       case AppButtonVariant.primary:
         return _ButtonPalette(
@@ -86,25 +87,21 @@ class _AppButtonState extends State<AppButton> {
           hover: t.primaryHover,
           active: t.primaryActive,
           foreground: disabled ? t.textDisabled : t.primaryOn,
-          border: transparent,
         );
       case AppButtonVariant.secondary:
         return _ButtonPalette(
-          background: disabled ? t.bgDisabled : t.surfaceRaised,
-          hover: t.overlayHover,
+          background: disabled ? t.bgDisabled : t.surface,
+          hover: t.rowHover,
           active: t.overlayActive,
           foreground: disabled ? t.textDisabled : t.text,
-          border: disabled
-              ? t.borderSubtle
-              : (_hovered && !disabled ? t.border : t.borderSubtle),
+          border: t.borderSubtle,
         );
       case AppButtonVariant.ghost:
         return _ButtonPalette(
-          background: transparent,
-          hover: t.overlayHover,
+          background: t.transparent,
+          hover: t.rowHover,
           active: t.overlayActive,
           foreground: disabled ? t.textDisabled : t.text,
-          border: transparent,
         );
       case AppButtonVariant.danger:
         return _ButtonPalette(
@@ -112,7 +109,6 @@ class _AppButtonState extends State<AppButton> {
           hover: t.dangerHover,
           active: t.dangerActive,
           foreground: disabled ? t.textDisabled : t.dangerOn,
-          border: transparent,
         );
     }
   }
@@ -129,7 +125,7 @@ class _AppButtonState extends State<AppButton> {
       case AppButtonSize.small:
         return EdgeInsets.symmetric(horizontal: _padSmall, vertical: t.space1);
       case AppButtonSize.medium:
-        return EdgeInsets.symmetric(horizontal: _padMedium, vertical: t.space2);
+        return EdgeInsets.symmetric(horizontal: _padMedium, vertical: t.space1);
       case AppButtonSize.large:
         return EdgeInsets.symmetric(horizontal: _padLarge, vertical: t.space2);
     }
@@ -138,23 +134,27 @@ class _AppButtonState extends State<AppButton> {
   double _minHeight(AppTokens t) {
     switch (widget.size) {
       case AppButtonSize.small:
-        return t.controlSm;
-      case AppButtonSize.medium:
         return t.controlMd;
+      case AppButtonSize.medium:
+        return t.rowStandard;
       case AppButtonSize.large:
-        return _largeHeight;
+        return t.controlLg;
     }
   }
 
   TextStyle _textStyle(AppTokens t, Color color) {
     final small = widget.size == AppButtonSize.small;
+    final strong =
+        widget.variant == AppButtonVariant.primary ||
+        widget.variant == AppButtonVariant.danger;
     return TextStyle(
       color: color,
+      fontFamily: AppTokens.fontText.first,
+      fontFamilyFallback: AppTokens.fontText.sublist(1),
       fontSize: small ? t.textCode : t.textBody,
-      fontWeight: widget.variant == AppButtonVariant.primary && _enabled
-          ? t.weightSemibold
-          : t.weightMedium,
-      height: small ? t.leadingCode : t.leadingNormal,
+      fontWeight: strong && _enabled ? t.weightSemibold : t.weightMedium,
+      height: small ? t.leadingCompact : t.leadingLabel,
+      fontFeatures: AppTokens.tabularFeatures,
     );
   }
 
@@ -192,8 +192,29 @@ class _AppButtonState extends State<AppButton> {
     if (mounted) setState(change);
   }
 
-  Widget _box(AppTokens t, _ButtonPalette p, bool enabled, Duration duration) {
-    final radius = BorderRadius.circular(t.radiusMd);
+  BoxDecoration _decoration(
+    AppTokens t,
+    _ButtonPalette p,
+    bool enabled,
+    bool highContrast,
+  ) {
+    final border = p.border;
+    return BoxDecoration(
+      color: _background(p, !enabled),
+      borderRadius: BorderRadius.circular(t.radiusMd),
+      border: border == null
+          ? null
+          : Border.all(color: border, width: highContrast ? 2 : 1),
+    );
+  }
+
+  Widget _box(
+    AppTokens t,
+    _ButtonPalette p,
+    bool enabled,
+    bool highContrast,
+    Duration duration,
+  ) {
     return AnimatedContainer(
       duration: duration,
       curve: t.easeStandard,
@@ -202,11 +223,7 @@ class _AppButtonState extends State<AppButton> {
         minWidth: t.controlSm,
       ),
       padding: _padding(t),
-      decoration: BoxDecoration(
-        color: _background(p, !enabled),
-        borderRadius: radius,
-        border: Border.all(color: p.border),
-      ),
+      decoration: _decoration(t, p, enabled, highContrast),
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -225,6 +242,7 @@ class _AppButtonState extends State<AppButton> {
     final t = context.tokens;
     final enabled = _enabled;
     final p = _palette(t);
+    final highContrast = MediaQuery.highContrastOf(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final duration = reduceMotion ? Duration.zero : t.durationFast;
     final radius = BorderRadius.circular(t.radiusMd);
@@ -246,16 +264,16 @@ class _AppButtonState extends State<AppButton> {
             excludeFromSemantics: true,
             borderRadius: radius,
             splashFactory: NoSplash.splashFactory,
-            hoverColor: t.surface.withValues(alpha: 0),
-            highlightColor: t.surface.withValues(alpha: 0),
-            focusColor: t.surface.withValues(alpha: 0),
+            hoverColor: t.transparent,
+            highlightColor: t.transparent,
+            focusColor: t.transparent,
             onHover: (v) => _setState(() => _hovered = v),
             onHighlightChanged: (v) => _setState(() => _pressed = v),
             child: AnimatedScale(
               scale: _pressed && enabled && !reduceMotion ? 0.98 : 1,
               duration: duration,
               curve: t.easeStandard,
-              child: _box(t, p, enabled, duration),
+              child: _box(t, p, enabled, highContrast, duration),
             ),
           ),
         ),
@@ -267,7 +285,7 @@ class _AppButtonState extends State<AppButton> {
 const _iconVisualSize = 36.0;
 const _iconHitSize = 44.0;
 
-/// 圆形图标按钮：36px 视觉 / 44px 命中区，hover `overlayHover`，必填 tooltip。
+/// 图标按钮：36px 视觉 / 44px 命中区，hover `rowHover`，必填 tooltip。
 class AppIconButton extends StatefulWidget {
   /// 创建图标按钮。
   const AppIconButton({
@@ -327,9 +345,9 @@ class _AppIconButtonState extends State<AppIconButton> {
               excludeFromSemantics: true,
               customBorder: const CircleBorder(),
               splashFactory: NoSplash.splashFactory,
-              hoverColor: t.overlayHover,
+              hoverColor: t.rowHover,
               highlightColor: t.overlayActive,
-              focusColor: t.surface.withValues(alpha: 0),
+              focusColor: t.transparent,
               child: SizedBox(
                 width: _iconHitSize,
                 height: _iconHitSize,

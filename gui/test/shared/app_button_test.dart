@@ -97,7 +97,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('三档高度 32/40/44、圆角 14 与主题色', (tester) async {
+  testWidgets('三档高度 32/36/40、圆角 10 与主按钮主题色', (tester) async {
     await tester.pumpWidget(
       wrapShared(
         Column(
@@ -111,8 +111,8 @@ void main() {
     );
     const expected = {
       AppButtonSize.small: 32.0,
-      AppButtonSize.medium: 40.0,
-      AppButtonSize.large: 44.0,
+      AppButtonSize.medium: 36.0,
+      AppButtonSize.large: 40.0,
     };
     for (final entry in expected.entries) {
       final finder = find.ancestor(
@@ -132,8 +132,50 @@ void main() {
       ),
     );
     final decoration = box.decoration! as BoxDecoration;
-    expect(decoration.borderRadius, BorderRadius.circular(14));
+    expect(decoration.borderRadius, BorderRadius.circular(10));
     expect(decoration.color, AppTokens.light.primary);
+    expect(decoration.border, isNull);
+  });
+
+  testWidgets('变体配色：primary/danger 实心，secondary 细边，ghost 无底无框', (tester) async {
+    await tester.pumpWidget(
+      wrapShared(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final variant in AppButtonVariant.values)
+              AppButton(
+                label: variant.name,
+                variant: variant,
+                onPressed: () {},
+              ),
+          ],
+        ),
+      ),
+    );
+    BoxDecoration decorationOf(AppButtonVariant variant) {
+      final finder = find.byWidgetPredicate(
+        (w) => w is AppButton && w.variant == variant,
+      );
+      final box = tester.widget<AnimatedContainer>(
+        find.descendant(of: finder, matching: find.byType(AnimatedContainer)),
+      );
+      return box.decoration! as BoxDecoration;
+    }
+
+    final t = AppTokens.light;
+    final primary = decorationOf(AppButtonVariant.primary);
+    expect(primary.color, t.primary);
+    final secondary = decorationOf(AppButtonVariant.secondary);
+    expect(secondary.color, t.surface);
+    expect((secondary.border! as Border).top.color, t.borderSubtle);
+    expect((secondary.border! as Border).top.width, 1);
+    final ghost = decorationOf(AppButtonVariant.ghost);
+    expect(ghost.color, t.transparent);
+    expect(ghost.border, isNull);
+    final danger = decorationOf(AppButtonVariant.danger);
+    expect(danger.color, t.danger);
+    expect(danger.border, isNull);
   });
 
   testWidgets('AppIconButton：36 视觉 / 44 命中、tooltip 语义与禁用态', (tester) async {

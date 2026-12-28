@@ -29,6 +29,10 @@ double contrastRatio(Color foreground, Color background) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/// Alpha-composites [overlay] over the opaque [background].
+Color compositeOver(Color overlay, Color background) =>
+    Color.alphaBlend(overlay, background);
+
 class _ThemeCase {
   const _ThemeCase(this.name, this.tokens, this.highContrast);
 
@@ -95,6 +99,26 @@ void main() {
         'textMuted/surface': [t.textMuted, t.surface],
         'text/surfaceRaised': [t.text, t.surfaceRaised],
         'textMuted/surfaceRaised': [t.textMuted, t.surfaceRaised],
+        'text/panel': [t.text, t.panel],
+        'textMuted/panel': [t.textMuted, t.panel],
+        'text/panelHeader': [t.text, t.panelHeader],
+        'textMuted/panelHeader': [t.textMuted, t.panelHeader],
+        'text/toolbarBg': [t.text, t.toolbarBg],
+        'textMuted/toolbarBg': [t.textMuted, t.toolbarBg],
+        'text/inputBg': [t.text, t.inputBg],
+        'textMuted/inputBg': [t.textMuted, t.inputBg],
+        'text/rowSelected': [t.text, t.rowSelected],
+        'textMuted/rowSelected': [t.textMuted, t.rowSelected],
+        'text/codeInlineBg': [t.text, t.codeInlineBg],
+        'textMuted/codeInlineBg': [t.textMuted, t.codeInlineBg],
+        'text/rowHoverOverCanvas': [
+          t.text,
+          compositeOver(t.rowHover, t.canvas),
+        ],
+        'textMuted/rowHoverOverCanvas': [
+          t.textMuted,
+          compositeOver(t.rowHover, t.canvas),
+        ],
         'text/primarySubtle': [t.text, t.primarySubtle],
         'chatUserText/chatUserBubble': [t.chatUserText, t.chatUserBubble],
         'text/chatAssistantSurface': [t.text, t.chatAssistantSurface],
@@ -103,6 +127,12 @@ void main() {
         'text/heroSurface': [t.text, t.heroSurface],
         'textMuted/heroSurface': [t.textMuted, t.heroSurface],
         'textMuted/stepInactive': [t.textMuted, t.stepInactive],
+        'badgeNeutralText/badgeNeutralBg': [
+          t.badgeNeutralText,
+          t.badgeNeutralBg,
+        ],
+        'text/kbdBg': [t.text, t.kbdBg],
+        'textMuted/kbdBg': [t.textMuted, t.kbdBg],
         'successText/successSubtle': [t.successText, t.successSubtle],
         'warningText/warningSubtle': [t.warningText, t.warningSubtle],
         'dangerText/dangerSubtle': [t.dangerText, t.dangerSubtle],
@@ -162,6 +192,18 @@ void main() {
         'focusRing/sidebar': [t.focusRing, t.sidebar],
         'primary/surface': [t.primary, t.surface],
         'primary/canvas': [t.primary, t.canvas],
+        'primary/panel': [t.primary, t.panel],
+        'scrollbarThumb/surface': [t.scrollbarThumb, t.surface],
+        'scrollbarThumb/canvas': [t.scrollbarThumb, t.canvas],
+        'scrollbarThumb/sidebar': [t.scrollbarThumb, t.sidebar],
+        'scrollbarThumbHover/surface': [t.scrollbarThumbHover, t.surface],
+        'scrollbarThumbHover/canvas': [t.scrollbarThumbHover, t.canvas],
+        'kbdBorder/kbdBg': [t.kbdBorder, t.kbdBg],
+        'kbdBorder/surface': [t.kbdBorder, t.surface],
+        'inputBorder/inputBg': [t.inputBorder, t.inputBg],
+        'inputBorder/surface': [t.inputBorder, t.surface],
+        'inputBorderFocus/inputBg': [t.inputBorderFocus, t.inputBg],
+        'inputBorderFocus/surface': [t.inputBorderFocus, t.surface],
         'success/surface': [t.success, t.surface],
         'success/canvas': [t.success, t.canvas],
         'warning/surface': [t.warning, t.surface],
@@ -186,10 +228,25 @@ void main() {
       });
 
       test('overlay family carries partial alpha', () {
-        for (final color in [t.overlay, t.overlayHover, t.overlayActive]) {
+        for (final color in [
+          t.overlay,
+          t.overlayHover,
+          t.overlayActive,
+          t.rowHover,
+          t.scrim,
+        ]) {
           final alpha = (color.toARGB32() >> 24) & 0xFF;
           expect(alpha, greaterThan(0));
           expect(alpha, lessThan(255));
+        }
+      });
+
+      test('overlay border and transparent placeholders follow theme', () {
+        expect(t.transparent.a, 0);
+        if (c.highContrast) {
+          expect(t.borderOverlay.a, 1);
+        } else {
+          expect(t.borderOverlay.a, 0);
         }
       });
 

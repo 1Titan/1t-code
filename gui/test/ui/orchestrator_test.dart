@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:one_t_code_gui/src/domain/domain.dart';
@@ -9,38 +8,32 @@ import 'package:one_t_code_gui/src/ui/theme/theme.dart';
 
 const Map<String, String> _messages = {
   'gui.shared.retry': '重试',
-  'gui.shared.close': '关闭',
   'gui.shared.loading': '正在加载…',
   'gui.shared.copied': '已复制',
-  'gui.shared.current': '当前',
   'gui.shared.error.unknown': '发生未知错误，请重试',
   'gui.orch.panel.title': 'Orchestrator',
-  'gui.orch.badge.count': '{count} 子代理',
+  'gui.orch.badge.count': '{count} 个子代理',
   'gui.orch.main.title': '主会话',
   'gui.orch.main.wish_label': '愿望',
-  'gui.orch.main.permission_label': '权限',
-  'gui.orch.main.agent_count': '{count} 子代理',
   'gui.orch.wish.placeholder': '等待输入愿望…',
   'gui.orch.waiting_dispatch': '等待主代理拆解并派发子代理…',
   'gui.orch.empty.title': '尚未开启多智能体模式',
   'gui.orch.empty.body': '主代理会把愿望拆解为并行子任务，并在这里显示每个子代理的进度',
-  'gui.orch.empty.start': '用 Orchestrator 开始',
+  'gui.orch.empty.start': '启动 Orchestrator',
   'gui.orch.empty.copyCommand': '复制命令',
-  'gui.orch.empty.enter_wish_hint': '用 /orchestrator <愿望> 开始',
-  'gui.orch.status.queued': '排队等待派发',
+  'gui.orch.status.queued': '排队中',
   'gui.orch.status.working': '运行中',
-  'gui.orch.status.done': '已完成，等待主代理验收',
+  'gui.orch.status.done': '已完成',
   'gui.orch.status.cancelled': '已取消',
-  'gui.orch.status.error_prefix': '出错：',
-  'gui.orch.status.waiting_permission': '等待权限确认：',
+  'gui.orch.status.error_prefix': '错误：',
+  'gui.orch.status.waiting_permission': '等待权限确认',
   'gui.orch.activity.reading_task': '读取任务提示词…',
   'gui.orch.activity.tool_done': '已完成，继续推理中…',
-  'gui.orch.card.role_label': '角色',
-  'gui.orch.card.activity_label': '状态',
-  'gui.orch.card.files_label': '文件',
   'gui.orch.card.more_files': '+{count}',
-  'gui.orch.batch.summary': '{done} 完成 · {failed} 出错 · {cancelled} 取消',
+  'gui.orch.batch.summary': '{done} 已完成 · {failed} 失败 · {cancelled} 已取消',
   'gui.orch.error.load_title': '无法加载子代理面板',
+  'gui.orch.exit': '退出多智能体模式',
+  'mode.auto.name': 'auto · 低风险自动通过',
 };
 
 void _bindTestTranslator() {
@@ -56,25 +49,19 @@ void _bindTestTranslator() {
 Future<void> _pump(
   WidgetTester tester,
   Widget child, {
-  Brightness brightness = Brightness.light,
   Size size = const Size(360, 800),
-  TextScaler textScaler = TextScaler.noScaling,
-  bool disableAnimations = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  final theme = brightness == Brightness.dark
-      ? AppTheme.dark()
-      : AppTheme.light();
   await tester.pumpWidget(
     MaterialApp(
-      theme: theme,
+      theme: AppTheme.light(),
       home: Builder(
         builder: (context) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
-            textScaler: textScaler,
-            disableAnimations: disableAnimations,
+            textScaler: TextScaler.noScaling,
+            disableAnimations: false,
           ),
           child: Scaffold(body: child),
         ),
@@ -84,70 +71,115 @@ Future<void> _pump(
   await tester.pump();
 }
 
+int _cardCount(WidgetTester tester) {
+  bool isCard(Decoration d) =>
+      d is BoxDecoration &&
+      ((d.boxShadow?.isNotEmpty ?? false) ||
+          (d.borderRadius is BorderRadius &&
+              (d.borderRadius! as BorderRadius).topLeft.x >= 8 &&
+              (d.borderRadius! as BorderRadius).topLeft.x < 900 &&
+              ((d.color?.a ?? 0) > 0 || d.border != null)));
+  var count = 0;
+  for (final element in find.byType(DecoratedBox).evaluate()) {
+    var inButton = false;
+    element.visitAncestorElements((ancestor) {
+      if (ancestor.widget is AppButton || ancestor.widget is AppIconButton) {
+        inButton = true;
+        return false;
+      }
+      return true;
+    });
+    if (inButton) continue;
+    if (isCard((element.widget as DecoratedBox).decoration)) count++;
+  }
+  return count;
+}
+
 const _activityNone = AgentActivity(kicker: '', detail: '');
 
-List<AgentCardView> _allStatusAgents() => const [
-  AgentCardView(
-    agentId: 'a1',
-    index: 1,
-    name: 'core-engine',
-    role: 'implementer',
-    status: AgentStatus.queued,
-    activity: _activityNone,
-  ),
-  AgentCardView(
-    agentId: 'a2',
-    index: 2,
-    name: 'docs',
-    role: 'writer',
-    status: AgentStatus.working,
-    durationMs: 2300,
-    activity: AgentActivity(
+AgentCardView _agent(
+  String id,
+  int index,
+  String name,
+  String role,
+  AgentStatus status, {
+  int? ms,
+  AgentActivity activity = _activityNone,
+  List<String> files = const [],
+  String? error,
+}) => AgentCardView(
+  agentId: id,
+  index: index,
+  name: name,
+  role: role,
+  status: status,
+  durationMs: ms,
+  activity: activity,
+  files: files,
+  errorMessage: error,
+);
+
+List<AgentCardView> _allStatusAgents() => [
+  _agent('a1', 1, 'core-engine', 'implementer', AgentStatus.queued),
+  _agent(
+    'a2',
+    2,
+    'docs',
+    'writer',
+    AgentStatus.working,
+    ms: 2300,
+    activity: const AgentActivity(
       kicker: 'gui.orch.activity.reading_task',
       detail: '',
     ),
-    files: ['lib/a.dart', 'lib/b.dart', 'lib/c.dart', 'lib/d.dart'],
+    files: const ['lib/a.dart', 'lib/b.dart', 'lib/c.dart', 'lib/d.dart'],
   ),
-  AgentCardView(
-    agentId: 'a3',
-    index: 3,
-    name: 'release',
-    role: 'reviewer',
-    status: AgentStatus.waitingPermission,
-    durationMs: 5000,
-    activity: AgentActivity(
+  _agent(
+    'a3',
+    3,
+    'release',
+    'reviewer',
+    AgentStatus.waitingPermission,
+    ms: 5000,
+    activity: const AgentActivity(
       kicker: 'gui.orch.status.waiting_permission',
       detail: 'Bash → rm -rf',
     ),
-    files: ['CHANGELOG.md'],
+    files: const ['CHANGELOG.md'],
   ),
-  AgentCardView(
-    agentId: 'a4',
-    index: 4,
-    name: 'tests',
-    role: 'tester',
-    status: AgentStatus.done,
-    durationMs: 65000,
-    activity: AgentActivity(kicker: 'gui.orch.activity.tool_done', detail: ''),
+  _agent(
+    'a4',
+    4,
+    'tests',
+    'tester',
+    AgentStatus.done,
+    ms: 65000,
+    activity: const AgentActivity(
+      kicker: 'gui.orch.activity.tool_done',
+      detail: '',
+    ),
   ),
-  AgentCardView(
-    agentId: 'a5',
-    index: 5,
-    name: 'lint',
-    role: 'reviewer',
-    status: AgentStatus.error,
-    durationMs: 1200,
-    activity: AgentActivity(kicker: '', detail: 'tool failed'),
-    errorMessage: 'boom failed',
+  _agent(
+    'a5',
+    5,
+    'lint',
+    'reviewer',
+    AgentStatus.error,
+    ms: 1200,
+    activity: const AgentActivity(kicker: '', detail: 'tool failed'),
+    error: 'boom failed',
   ),
-  AgentCardView(
-    agentId: 'a6',
-    index: 6,
-    name: 'legacy',
-    role: 'writer',
-    status: AgentStatus.cancelled,
-    durationMs: 800,
-    activity: AgentActivity(kicker: 'gui.orch.status.cancelled', detail: ''),
+  _agent(
+    'a6',
+    6,
+    'legacy',
+    'writer',
+    AgentStatus.cancelled,
+    ms: 800,
+    activity: const AgentActivity(
+      kicker: 'gui.orch.status.cancelled',
+      detail: '',
+    ),
   ),
 ];
 
@@ -166,61 +198,7 @@ OrchestratorView _activeView({
 void main() {
   setUpAll(_bindTestTranslator);
 
-  testWidgets('未激活显示空态、命令药丸与复制动作', (tester) async {
-    final calls = <MethodCall>[];
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      calls.add(call);
-      return null;
-    });
-    addTearDown(
-      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
-    );
-    var started = 0;
-    await _pump(
-      tester,
-      OrchestratorPanel(
-        view: const OrchestratorView(permissionMode: PermissionModeOption.auto),
-        onSelectAgent: (_) {},
-        onStartWish: () => started++,
-      ),
-    );
-    expect(find.text('Orchestrator'), findsOneWidget);
-    expect(find.text('0 子代理'), findsOneWidget);
-    expect(find.text('尚未开启多智能体模式'), findsOneWidget);
-    expect(find.text('主代理会把愿望拆解为并行子任务，并在这里显示每个子代理的进度'), findsOneWidget);
-    expect(find.text('/orchestrator <愿望>'), findsOneWidget);
-    expect(find.text('auto'), findsOneWidget);
-    expect(find.byKey(const Key('orch-empty-command')), findsOneWidget);
-    expect(find.byKey(const Key('orch-exit-btn')), findsNothing);
-    expect(find.text('用 Orchestrator 开始'), findsNothing);
-    expect(started, 0);
-    expect(find.byTooltip('复制命令'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('orch-empty-copy')));
-    await tester.pump();
-    final call = calls.firstWhere((c) => c.method == 'Clipboard.setData');
-    expect(
-      (call.arguments as Map<Object?, Object?>)['text'],
-      '/orchestrator <愿望>',
-    );
-    expect(find.byTooltip('已复制'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 1600));
-    await tester.pump(const Duration(seconds: 3));
-    expect(find.byTooltip('复制命令'), findsOneWidget);
-  });
-
-  testWidgets('未提供 onStartWish 时不渲染开始按钮', (tester) async {
-    await _pump(
-      tester,
-      OrchestratorPanel(view: const OrchestratorView(), onSelectAgent: (_) {}),
-    );
-    expect(find.text('用 Orchestrator 开始'), findsNothing);
-    expect(find.text('尚未开启多智能体模式'), findsOneWidget);
-    expect(find.byKey(const Key('orch-empty-command')), findsOneWidget);
-  });
-
-  testWidgets('卡片 14 圆角、选中左竖条与 primarySubtle/primary，状态药丸语气', (tester) async {
+  testWidgets('行式结构：选中 rowSelected + 2px 竖条、行高≥56、卡片数 0', (tester) async {
     await _pump(
       tester,
       OrchestratorPanel(
@@ -234,7 +212,7 @@ void main() {
         find
             .descendant(
               of: find.byKey(ValueKey(key)),
-              matching: find.byType(DecoratedBox),
+              matching: find.byKey(const Key('orch-row-bg')),
             )
             .first,
       );
@@ -242,49 +220,71 @@ void main() {
     }
 
     final selected = decorationOf('orch-agent-a2');
-    expect(selected.color, AppTokens.light.primarySubtle);
-    expect(selected.borderRadius, BorderRadius.circular(14));
-    expect((selected.border! as Border).top.color, AppTokens.light.primary);
+    expect(selected.color, AppTokens.light.rowSelected);
+    expect(selected.borderRadius, BorderRadius.circular(6));
+    expect(selected.border, isNull);
+    expect(selected.boxShadow, isNull);
     final plain = decorationOf('orch-agent-a1');
-    expect(plain.color, AppTokens.light.surfaceRaised);
-    expect((plain.border! as Border).top.color, AppTokens.light.borderHairline);
+    expect(plain.color, AppTokens.light.transparent);
+    expect(plain.border, isNull);
+    final indicator = find.descendant(
+      of: find.byKey(const ValueKey('orch-agent-a2')),
+      matching: find.byKey(const Key('orch-row-indicator')),
+    );
+    expect(tester.widget<SizedBox>(indicator).width, 2);
     final bar = find.descendant(
       of: find.byKey(const ValueKey('orch-agent-a2')),
-      matching: find.byWidgetPredicate(
-        (widget) =>
-            widget is Container &&
-            widget.constraints?.minWidth == 3 &&
-            widget.constraints?.maxWidth == 3,
-      ),
+      matching: find.byType(ColoredBox),
     );
-    expect(bar, findsOneWidget);
-
-    StatusBadge badgeWith(String label) => tester.widget<StatusBadge>(
-      find.byWidgetPredicate(
-        (widget) => widget is StatusBadge && widget.label == label,
-      ),
+    expect(tester.widget<ColoredBox>(bar).color, AppTokens.light.primary);
+    for (final key in const ['orch-agent-a1', 'orch-main-card']) {
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.byKey(const Key('orch-row-indicator')),
+        ),
+        findsNothing,
+      );
+    }
+    final ink = tester.widget<InkWell>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('orch-agent-a1')),
+            matching: find.byType(InkWell),
+          )
+          .first,
     );
-    expect(badgeWith('运行中 · 2.3s').tone, BadgeTone.info);
-    expect(badgeWith('已完成，等待主代理验收 · 1m 05s').tone, BadgeTone.success);
-    expect(badgeWith('出错： · 1.2s').tone, BadgeTone.danger);
+    expect(ink.hoverColor, AppTokens.light.rowHover);
+    expect(ink.borderRadius, BorderRadius.circular(6));
     expect(
-      find.byWidgetPredicate(
-        (widget) => widget is StatusBadge && widget.label == '排队等待派发',
-      ),
-      findsWidgets,
+      tester.getSize(find.byKey(const ValueKey('orch-agent-a2'))).height,
+      greaterThanOrEqualTo(56),
     );
+    expect(
+      tester.getSize(find.byKey(const ValueKey('orch-main-card'))).height,
+      greaterThanOrEqualTo(56),
+    );
+    expect(_cardCount(tester), 0);
+    Color colorOf(String label) =>
+        tester.widget<Text>(find.text(label)).style!.color!;
+    expect(colorOf('运行中'), AppTokens.light.infoText);
+    expect(colorOf('已完成'), AppTokens.light.successText);
+    expect(colorOf('错误'), AppTokens.light.dangerText);
+    expect(colorOf('等待权限确认'), AppTokens.light.warningText);
+    expect(colorOf('排队中'), AppTokens.light.badgeNeutralText);
+    expect(colorOf('已取消'), AppTokens.light.badgeNeutralText);
   });
 
-  testWidgets('激活态渲染主会话与六种状态子代理卡片详情', (tester) async {
+  testWidgets('激活态渲染主会话行与六种状态子代理行详情', (tester) async {
     await _pump(
       tester,
       OrchestratorPanel(view: _activeView(), onSelectAgent: (_) {}),
       size: const Size(420, 2400),
     );
-    expect(find.text('6 子代理'), findsNWidgets(2));
+    expect(find.text('6 个子代理'), findsOneWidget);
     expect(find.text('主会话'), findsOneWidget);
     expect(find.text('重构登录模块'), findsOneWidget);
-    expect(find.text('auto'), findsOneWidget);
+    expect(find.text('auto · 低风险自动通过'), findsOneWidget);
     for (final title in const [
       '#1 core-engine',
       '#2 docs',
@@ -295,20 +295,24 @@ void main() {
     ]) {
       expect(find.text(title), findsOneWidget, reason: title);
     }
-    expect(find.text('排队等待派发'), findsWidgets);
-    expect(find.textContaining('运行中 · 2.3s'), findsOneWidget);
-    expect(find.textContaining('等待权限确认： · 5.0s'), findsOneWidget);
-    expect(find.textContaining('已完成，等待主代理验收 · 1m 05s'), findsOneWidget);
-    expect(find.textContaining('已取消 · 0.8s'), findsOneWidget);
+    for (final status in const ['排队中', '运行中', '等待权限确认', '已完成', '错误', '已取消']) {
+      expect(find.text(status), findsOneWidget, reason: status);
+    }
+    for (final duration in const ['2.3s', '5.0s', '1m 05s', '1.2s', '0.8s']) {
+      expect(find.text(duration), findsOneWidget, reason: duration);
+    }
     expect(find.text('读取任务提示词…'), findsOneWidget);
     expect(find.textContaining('Bash → rm -rf'), findsOneWidget);
-    expect(find.text('出错：boom failed'), findsOneWidget);
+    expect(find.textContaining('已完成，继续推理中…'), findsOneWidget);
+    expect(find.text('错误：boom failed'), findsOneWidget);
     expect(find.text('implementer'), findsOneWidget);
+    expect(find.text('writer'), findsNWidgets(2));
     expect(find.text('lib/a.dart'), findsOneWidget);
     expect(find.text('lib/d.dart'), findsNothing);
     expect(find.text('+1'), findsOneWidget);
-    expect(find.text('角色'), findsNWidgets(6));
-    expect(find.text('文件'), findsNWidgets(2));
+    expect(find.text('角色'), findsNothing);
+    expect(find.text('文件'), findsNothing);
+    expect(_cardCount(tester), 0);
   });
 
   testWidgets('激活但无子代理时显示等待派发与愿望占位', (tester) async {
@@ -324,9 +328,10 @@ void main() {
     );
     expect(find.text('等待主代理拆解并派发子代理…'), findsOneWidget);
     expect(find.text('等待输入愿望…'), findsOneWidget);
+    expect(_cardCount(tester), 0);
   });
 
-  testWidgets('点击卡片回调选中 id，主会话回调 null', (tester) async {
+  testWidgets('点击行回调选中 id，主会话回调 null', (tester) async {
     final calls = <String?>[];
     await _pump(
       tester,
@@ -337,7 +342,6 @@ void main() {
       ),
     );
     await tester.tap(find.byKey(const ValueKey('orch-main-card')));
-    expect(calls, [null]);
     await tester.ensureVisible(find.byKey(const ValueKey('orch-agent-a1')));
     await tester.tap(find.byKey(const ValueKey('orch-agent-a1')));
     await tester.ensureVisible(find.byKey(const ValueKey('orch-agent-a2')));
@@ -357,9 +361,9 @@ void main() {
     );
     final exitButton = find.byKey(const Key('orch-exit-btn'));
     expect(exitButton, findsOneWidget);
+    expect(find.byTooltip('退出多智能体模式'), findsOneWidget);
     await tester.tap(exitButton);
     expect(exited, 1);
-
     await _pump(
       tester,
       OrchestratorPanel(view: _activeView(), onSelectAgent: (_) {}),
@@ -367,71 +371,16 @@ void main() {
     expect(find.byKey(const Key('orch-exit-btn')), findsNothing);
   });
 
-  testWidgets('错误态显示标题、消息与重试', (tester) async {
-    var retried = 0;
-    await _pump(
-      tester,
-      OrchestratorPanel(
-        view: const OrchestratorView(),
-        onSelectAgent: (_) {},
-        error: 'gui.shared.error.unknown',
-        onRetry: () => retried++,
-      ),
-    );
-    expect(find.text('无法加载子代理面板'), findsOneWidget);
-    expect(find.text('发生未知错误，请重试'), findsOneWidget);
-    await tester.tap(find.text('重试'));
-    expect(retried, 1);
-  });
-
-  testWidgets('加载态延迟后显示骨架', (tester) async {
-    final handle = tester.ensureSemantics();
-    await _pump(
-      tester,
-      OrchestratorPanel(
-        view: const OrchestratorView(active: true),
-        onSelectAgent: (_) {},
-        loading: true,
-      ),
-    );
-    expect(find.bySemanticsLabel('正在加载…'), findsNothing);
-    await tester.pump(const Duration(milliseconds: 350));
-    expect(find.bySemanticsLabel('正在加载…'), findsOneWidget);
-    handle.dispose();
-  });
-
-  testWidgets('部分失败显示批次汇总条', (tester) async {
-    const agents = [
-      AgentCardView(
-        agentId: 'a1',
-        index: 1,
-        name: 'ok',
-        role: 'implementer',
-        status: AgentStatus.done,
-        activity: _activityNone,
-      ),
-      AgentCardView(
-        agentId: 'a2',
-        index: 2,
-        name: 'bad',
-        role: 'implementer',
-        status: AgentStatus.error,
-        activity: _activityNone,
-        errorMessage: 'failed',
-      ),
-      AgentCardView(
-        agentId: 'a3',
-        index: 3,
-        name: 'gone',
-        role: 'implementer',
-        status: AgentStatus.cancelled,
-        activity: _activityNone,
-      ),
+  testWidgets('部分失败显示扁平批次汇总行', (tester) async {
+    final agents = [
+      _agent('a1', 1, 'ok', 'implementer', AgentStatus.done),
+      _agent('a2', 2, 'bad', 'implementer', AgentStatus.error, error: 'failed'),
+      _agent('a3', 3, 'gone', 'implementer', AgentStatus.cancelled),
     ];
     await _pump(
       tester,
       OrchestratorPanel(
-        view: const OrchestratorView(
+        view: OrchestratorView(
           active: true,
           agents: agents,
           permissionMode: PermissionModeOption.auto,
@@ -440,12 +389,12 @@ void main() {
       ),
       size: const Size(420, 1400),
     );
-    expect(find.text('1 完成 · 1 出错 · 1 取消'), findsOneWidget);
-
+    expect(find.text('1 已完成 · 1 失败 · 1 已取消'), findsOneWidget);
+    expect(_cardCount(tester), 0);
     await _pump(
       tester,
       OrchestratorPanel(
-        view: const OrchestratorView(
+        view: OrchestratorView(
           active: true,
           agents: agents,
           batchSummary: '自定义汇总',

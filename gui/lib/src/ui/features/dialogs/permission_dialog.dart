@@ -9,7 +9,6 @@ import '../../../l10n.dart';
 import '../../shared/shared.dart';
 import '../../theme/theme.dart';
 import '_dialog_common.dart';
-
 import '_dialog_shell.dart';
 
 part '_permission_parts.dart';
@@ -23,7 +22,7 @@ typedef PermissionAnswerCallback = Future<void> Function(
 
 enum _Decision { allowOnce, allowAlways, deny }
 
-/// 权限确认弹窗：风险横条、工具/目标/原因、脱敏参数与三种回答，支持队列 1/N。
+/// 权限确认弹窗：风险提示条、工具/目标/原因、脱敏参数与三种回答，支持队列 1/N。
 class PermissionDialog extends StatefulWidget {
   /// 创建权限确认弹窗。
   const PermissionDialog({
@@ -48,26 +47,6 @@ class PermissionDialog extends StatefulWidget {
 
   @override
   State<PermissionDialog> createState() => _PermissionDialogState();
-}
-
-({String key, BadgeTone tone, IconData icon}) _riskInfo(RiskLevel risk) {
-  return switch (risk) {
-    RiskLevel.low => (
-      key: 'low',
-      tone: BadgeTone.success,
-      icon: Icons.verified_user_outlined,
-    ),
-    RiskLevel.medium => (
-      key: 'medium',
-      tone: BadgeTone.warning,
-      icon: Icons.warning_amber_rounded,
-    ),
-    RiskLevel.high => (
-      key: 'high',
-      tone: BadgeTone.danger,
-      icon: Icons.error_outline,
-    ),
-  };
 }
 
 class _PermissionDialogState extends State<PermissionDialog> {
@@ -107,49 +86,66 @@ class _PermissionDialogState extends State<PermissionDialog> {
     }
   }
 
+  Widget _riskText(AppTokens t, Color fg, String label, String hint) {
+    return Expanded(
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: t.space1),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                color: fg,
+                fontSize: t.textCode,
+                fontWeight: t.weightSemibold,
+                height: t.leadingTight,
+              ),
+            ),
+            SizedBox(height: 2),
+            Text(
+              hint,
+              style: TextStyle(
+                color: fg,
+                fontSize: t.textXs,
+                height: t.leadingNormal,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _riskBanner(AppTokens t) {
     final info = _riskInfo(_request.risk);
     final colors = dialogToneColors(t, info.tone);
+    final label = tr('gui.dialog.permission.risk.${info.key}');
     final hint = tr('gui.dialog.permission.risk.${info.key}.hint');
     return Semantics(
       key: const Key('permission-risk-banner'),
       container: true,
       label: hint,
       excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.bg,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: colors.accent.withValues(alpha: 0.3)),
-        ),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: t.space3,
-            vertical: t.space2,
-          ),
-          child: Row(
-            children: [
-              Icon(info.icon, size: t.iconSm, color: colors.fg),
-              SizedBox(width: t.space2),
-              Expanded(
-                child: Text(
-                  hint,
-                  style: TextStyle(
-                    color: colors.fg,
-                    fontSize: t.textCode,
-                    fontWeight: t.weightSemibold,
-                    height: t.leadingTight,
-                  ),
-                ),
-              ),
-            ],
-          ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(width: 2, child: ColoredBox(color: colors.accent)),
+            SizedBox(width: t.space3),
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: t.space1),
+              child: Icon(info.icon, size: t.iconSm, color: colors.fg),
+            ),
+            SizedBox(width: t.space2),
+            _riskText(t, colors.fg, label, hint),
+          ],
         ),
       ),
     );
   }
 
-  Widget? _queueBadge() {
+  Widget? _queueBadge(AppTokens t) {
     if (widget.queueLength <= 1) return null;
     final queueLabel = tr(
       'gui.dialog.permission.queue',
@@ -163,37 +159,38 @@ class _PermissionDialogState extends State<PermissionDialog> {
       container: true,
       label: queueLabel,
       child: ExcludeSemantics(
-        child: StatusBadge(label: queueLabel, icon: Icons.queue),
+        child: Text(
+          queueLabel,
+          style: TextStyle(
+            color: t.textMuted,
+            fontSize: t.textMeta,
+            height: t.lineHeightMeta / t.textMeta,
+            fontFeatures: AppTokens.tabularFeatures,
+          ),
+        ),
       ),
     );
   }
 
   Widget _toolRow(AppTokens t) {
-    final toolBadge = Container(
-      padding: EdgeInsets.symmetric(horizontal: t.space2, vertical: 4),
-      decoration: BoxDecoration(
-        color: t.overlayHover,
-        borderRadius: BorderRadius.circular(t.radiusSm),
-        border: Border.all(color: t.borderSubtle),
-      ),
-      child: Text(
-        _request.tool.isEmpty ? '—' : _request.tool,
-        style: TextStyle(
-          color: t.text,
-          fontSize: t.textCode,
-          fontWeight: t.weightSemibold,
-          fontFamily: AppTokens.fontMono.join(','),
-          height: t.leadingTight,
-        ),
-      ),
-    );
+    final tool = _request.tool.isEmpty ? '—' : _request.tool;
     final target = _request.target.trim().isEmpty ? '—' : _request.target;
     return Wrap(
-      spacing: t.space2,
+      spacing: t.space3,
       runSpacing: t.space1,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        toolBadge,
+        Text(
+          tool,
+          style: TextStyle(
+            color: t.text,
+            fontSize: t.textCode,
+            fontWeight: t.weightSemibold,
+            fontFamily: AppTokens.fontMono.first,
+            fontFamilyFallback: AppTokens.fontMono.skip(1).toList(),
+            height: t.leadingTight,
+          ),
+        ),
         Tooltip(
           message: target,
           child: Text(
@@ -219,8 +216,9 @@ class _PermissionDialogState extends State<PermissionDialog> {
           tr('gui.dialog.permission.reason'),
           style: TextStyle(
             color: t.textMuted,
-            fontSize: t.textXs,
+            fontSize: t.textMeta,
             fontWeight: t.weightMedium,
+            height: t.lineHeightMeta / t.textMeta,
           ),
         ),
         SizedBox(height: t.space1),
@@ -289,36 +287,6 @@ class _PermissionDialogState extends State<PermissionDialog> {
     );
   }
 
-  Widget _escHint(AppTokens t) {
-    return Wrap(
-      spacing: t.space2,
-      runSpacing: t.space1,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: t.space1, vertical: 2),
-          decoration: BoxDecoration(
-            color: t.overlayHover,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: t.borderSubtle),
-          ),
-          child: Text(
-            'Esc',
-            style: TextStyle(
-              color: t.textMuted,
-              fontSize: t.textXs,
-              fontFamily: AppTokens.fontMono.join(','),
-            ),
-          ),
-        ),
-        Text(
-          tr('gui.dialog.permission.deny'),
-          style: TextStyle(color: t.textMuted, fontSize: t.textXs),
-        ),
-      ],
-    );
-  }
-
   List<Widget> _actions() {
     final highRisk = _request.risk == RiskLevel.high;
     return [
@@ -358,9 +326,9 @@ class _PermissionDialogState extends State<PermissionDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _riskBanner(t),
-        SizedBox(height: t.space3),
+        SizedBox(height: t.space4),
         _toolRow(t),
-        SizedBox(height: t.space3),
+        SizedBox(height: t.space4),
         _reason(t),
         if (note != null) ...[SizedBox(height: t.space2), note],
         if (summary != null) ...[SizedBox(height: t.space3), summary],
@@ -395,7 +363,7 @@ class _PermissionDialogState extends State<PermissionDialog> {
         icon: info.icon,
         iconTone: info.tone,
         onEscape: deny,
-        trailing: _queueBadge(),
+        trailing: _queueBadge(t),
         footerLeading: _escHint(t),
         actions: _actions(),
         child: _content(t),

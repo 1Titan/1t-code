@@ -25,6 +25,7 @@ GUI 的 Flutter 表现层，按 `theme/`（设计令牌与 `ThemeData`）、`sha
 ## 实现约定
 
 - 对话框遵循 `a11y-i18n.md` §1：打开移入焦点、Tab 闭环、Esc 关闭、关闭后焦点回到触发元素；`disableAnimations` 时动效归零，`textScaler 2.0` 下不溢出。
+- v3 外壳与列表去卡片化（`redesign-v3.md`）：侧栏 264 底色 + 右侧 1px `borderHairline`、顶栏 52 扁平按钮、检查器 `min(30%, 320)` 扁平下划线页签、命令面板宽 `min(0.62w, 600)` 圆角 14 + `shadowLg` 无描边、会话行无卡片 + 左 2px 主色竖条；启动错误页标题用 `gui.app.bootError.title`。
 - 高对比模式由 `app.dart` 的 `MaterialApp.builder` 依据 `MediaQuery.highContrastOf` 切换到 `AppTheme.highContrastLight/Dark()`。
 - 每个 feature 目录的私有辅助文件以 `_` 前缀或 `part` 组织，新增公开文件须登记到对应 README。
 

@@ -1,18 +1,11 @@
 part of 'app_tokens.dart';
 
 // Final palette values, converted from gui/design/tokens.json (OKLCH -> sRGB).
-// Light and dark hex values match the semantic table in gui/docs/design/tokens.md
-// (Studio Ink v2). High contrast variants re-map semantic roles onto stronger
+// Light and dark hex values match the semantic tables in gui/docs/design/tokens.md
+// (Studio Ink v3). High contrast variants re-map semantic roles onto stronger
 // steps of the same primitive ramps so body text reaches >= 7:1 and non-text
-// cues >= 4.5:1:
-// - highContrastLight: text=neutral.980, textMuted=neutral.700, border=neutral.700,
-//   focus/primary=primary.600, status entity colors move one to three steps
-//   darker (light HC warning uses a dark fill with white foreground). Shadows
-//   are disabled (transparent) because borders carry elevation instead.
-// - highContrastDark: text=neutral.0, textMuted=neutral.300, border=neutral.400,
-//   focus/primary=primary.300, status entity colors move to the 300/200 ramp
-//   with darker pressed step 400, status text on subtle surfaces uses the 200
-//   step. Shadows are disabled.
+// cues >= 4.5:1. Both HC variants drop shadows (transparent) and show
+// borderOverlay as a 2px hairline instead.
 
 const AppTokens _lightTokens = AppTokens(
   bg: Color(0xFFF4F6F9),
@@ -72,18 +65,40 @@ const AppTokens _lightTokens = AppTokens(
   codeBorder: Color(0xFFDFE5EE),
   heroSurface: Color(0xFFEDF5FA),
   stepInactive: Color(0xFFE8EDF4),
+  v3: AppTokensV3(
+    panel: Color(0xFFFFFFFF),
+    panelHeader: Color(0xFFF4F6F9),
+    rowHover: Color(0x0F0F172A),
+    rowSelected: Color(0xFFE0F4FA),
+    bubbleAssist: Color(0xFFFFFFFF),
+    codeInlineBg: Color(0xFFEBEFF5),
+    divider: Color(0xFFEBEFF5),
+    scrim: Color(0x7A0F172A),
+    badgeNeutralBg: Color(0xFFE8EDF4),
+    badgeNeutralText: Color(0xFF5B6779),
+    kbdBg: Color(0xFFEEF2F6),
+    kbdBorder: Color(0xFF7C8BA0),
+    scrollbarThumb: Color(0xFF7C8BA0),
+    scrollbarThumbHover: Color(0xFF5B6B80),
+    toolbarBg: Color(0xFFF4F6F9),
+    inputBg: Color(0xFFF4F6F9),
+    inputBorder: Color(0xFF7C8BA0),
+    inputBorderFocus: Color(0xFF0891B2),
+    borderOverlay: Color(0x001E293B),
+    transparent: Color(0x001E293B),
+  ),
   shadowSm: BoxShadow(
-    color: Color(0x141E293B),
+    color: Color(0x0A1E293B),
     offset: Offset(0, 1),
-    blurRadius: 3,
+    blurRadius: 2,
   ),
   shadowMd: BoxShadow(
-    color: Color(0x1F1E293B),
+    color: Color(0x1A1E293B),
     offset: Offset(0, 4),
     blurRadius: 16,
   ),
   shadowLg: BoxShadow(
-    color: Color(0x2E1E293B),
+    color: Color(0x291E293B),
     offset: Offset(0, 12),
     blurRadius: 32,
   ),
@@ -95,7 +110,7 @@ const AppTokens _darkTokens = AppTokens(
   sidebar: Color(0xFF0D1219),
   sidebarText: Color(0xFFE7EEF7),
   sidebarTextMuted: Color(0xFF9FB0C4),
-  sidebarActive: Color(0xFF0E3442),
+  sidebarActive: Color(0xFF0F3442),
   surface: Color(0xFF121922),
   surfaceRaised: Color(0xFF18212C),
   text: Color(0xFFE7EEF7),
@@ -147,18 +162,40 @@ const AppTokens _darkTokens = AppTokens(
   codeBorder: Color(0xFF1C2634),
   heroSurface: Color(0xFF0F1A24),
   stepInactive: Color(0xFF16212E),
+  v3: AppTokensV3(
+    panel: Color(0xFF121922),
+    panelHeader: Color(0xFF0A0E13),
+    rowHover: Color(0x12E7EEF7),
+    rowSelected: Color(0xFF093240),
+    bubbleAssist: Color(0xFF121922),
+    codeInlineBg: Color(0xFF1C2634),
+    divider: Color(0xFF1C2634),
+    scrim: Color(0xB302060B),
+    badgeNeutralBg: Color(0xFF1C2634),
+    badgeNeutralText: Color(0xFF9FB0C4),
+    kbdBg: Color(0xFF18212C),
+    kbdBorder: Color(0xFF7C8BA0),
+    scrollbarThumb: Color(0xFF5B6B80),
+    scrollbarThumbHover: Color(0xFF7C8BA0),
+    toolbarBg: Color(0xFF0A0E13),
+    inputBg: Color(0xFF0A0E13),
+    inputBorder: Color(0xFF5B6B80),
+    inputBorderFocus: Color(0xFF22D3EE),
+    borderOverlay: Color(0x001E293B),
+    transparent: Color(0x001E293B),
+  ),
   shadowSm: BoxShadow(
-    color: Color(0x7302070D),
+    color: Color(0x5902070D),
     offset: Offset(0, 1),
-    blurRadius: 3,
+    blurRadius: 2,
   ),
   shadowMd: BoxShadow(
-    color: Color(0x8C02070D),
+    color: Color(0x8002070D),
     offset: Offset(0, 6),
     blurRadius: 16,
   ),
   shadowLg: BoxShadow(
-    color: Color(0xAD02070D),
+    color: Color(0xA302070D),
     offset: Offset(0, 16),
     blurRadius: 40,
   ),
@@ -222,6 +259,28 @@ const AppTokens _highContrastLightTokens = AppTokens(
   codeBorder: Color(0xFF7C8BA0),
   heroSurface: Color(0xFFEDF5FA),
   stepInactive: Color(0xFFE8EDF4),
+  v3: AppTokensV3(
+    panel: Color(0xFFFFFFFF),
+    panelHeader: Color(0xFFF4F6F9),
+    rowHover: Color(0x0F0F172A),
+    rowSelected: Color(0xFFE0F4FA),
+    bubbleAssist: Color(0xFFFFFFFF),
+    codeInlineBg: Color(0xFFEBEFF5),
+    divider: Color(0xFF94A3B8),
+    scrim: Color(0x7A0F172A),
+    badgeNeutralBg: Color(0xFFEBEFF5),
+    badgeNeutralText: Color(0xFF1C2634),
+    kbdBg: Color(0xFFFFFFFF),
+    kbdBorder: Color(0xFF334155),
+    scrollbarThumb: Color(0xFF5B6B80),
+    scrollbarThumbHover: Color(0xFF334155),
+    toolbarBg: Color(0xFFF4F6F9),
+    inputBg: Color(0xFFFFFFFF),
+    inputBorder: Color(0xFF334155),
+    inputBorderFocus: Color(0xFF0E7490),
+    borderOverlay: Color(0xFF7C8BA0),
+    transparent: Color(0x001E293B),
+  ),
   shadowSm: BoxShadow(
     color: Color(0x001E293B),
     offset: Offset.zero,
@@ -245,7 +304,7 @@ const AppTokens _highContrastDarkTokens = AppTokens(
   sidebar: Color(0xFF0D1219),
   sidebarText: Color(0xFFFFFFFF),
   sidebarTextMuted: Color(0xFFC7D0DC),
-  sidebarActive: Color(0xFF0E3442),
+  sidebarActive: Color(0xFF0F3442),
   surface: Color(0xFF121922),
   surfaceRaised: Color(0xFF18212C),
   text: Color(0xFFFFFFFF),
@@ -297,6 +356,28 @@ const AppTokens _highContrastDarkTokens = AppTokens(
   codeBorder: Color(0xFF64748B),
   heroSurface: Color(0xFF0F1A24),
   stepInactive: Color(0xFF16212E),
+  v3: AppTokensV3(
+    panel: Color(0xFF121922),
+    panelHeader: Color(0xFF0A0E13),
+    rowHover: Color(0x12E7EEF7),
+    rowSelected: Color(0xFF093240),
+    bubbleAssist: Color(0xFF121922),
+    codeInlineBg: Color(0xFF263242),
+    divider: Color(0xFF64748B),
+    scrim: Color(0xB302060B),
+    badgeNeutralBg: Color(0xFF263242),
+    badgeNeutralText: Color(0xFFFFFFFF),
+    kbdBg: Color(0xFF1C2634),
+    kbdBorder: Color(0xFF94A3B8),
+    scrollbarThumb: Color(0xFFC7D0DC),
+    scrollbarThumbHover: Color(0xFFE7EEF7),
+    toolbarBg: Color(0xFF0A0E13),
+    inputBg: Color(0xFF0A0E13),
+    inputBorder: Color(0xFF94A3B8),
+    inputBorderFocus: Color(0xFF67E8F9),
+    borderOverlay: Color(0xFF7C8BA0),
+    transparent: Color(0x001E293B),
+  ),
   shadowSm: BoxShadow(
     color: Color(0x0002070D),
     offset: Offset.zero,

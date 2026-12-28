@@ -1,5 +1,7 @@
 part of 'resume_picker_dialog.dart';
 
+const double _resumeRowHeight = 52;
+
 class _SessionRow extends StatelessWidget {
   const _SessionRow({
     super.key,
@@ -37,33 +39,23 @@ class _SessionRow extends StatelessWidget {
     return formatAbsoluteTime(session.updatedAt, language: language);
   }
 
-  TextStyle _metaStyle(AppTokens t) =>
-      TextStyle(color: t.textMuted, fontSize: t.textXs, height: t.leadingTight);
-
-  Widget _meta(AppTokens t, BuildContext context) {
-    return Wrap(
-      spacing: t.space2,
-      runSpacing: 2,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Tooltip(
-          message: _absolute(context),
-          child: Text(_relative(context), style: _metaStyle(t)),
-        ),
-        if (session.model.trim().isNotEmpty)
-          Text(session.model, style: _metaStyle(t)),
-        if (session.provider.trim().isNotEmpty)
-          Text(session.provider, style: _metaStyle(t)),
-        Text(
-          tr(
-            'gui.dialog.resume.eventsCount',
-            vars: {'count': '${session.eventCount}'},
-          ),
-          style: _metaStyle(t),
-        ),
-      ],
-    );
+  String _metaText(BuildContext context) {
+    return [
+      _relative(context),
+      if (session.model.trim().isNotEmpty) session.model.trim(),
+      tr(
+        'gui.dialog.resume.eventsCount',
+        vars: {'count': '${session.eventCount}'},
+      ),
+    ].join(' · ');
   }
+
+  TextStyle _metaStyle(AppTokens t) => TextStyle(
+    color: t.textMuted,
+    fontSize: t.textMeta,
+    height: t.lineHeightMeta / t.textMeta,
+    fontFeatures: AppTokens.tabularFeatures,
+  );
 
   Widget _leading(AppTokens t) {
     if (!busy) return const SizedBox.shrink();
@@ -82,28 +74,32 @@ class _SessionRow extends StatelessWidget {
 
   Widget _titleRow(AppTokens t) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         _leading(t),
         Expanded(
           child: Text(
             _title(),
-            maxLines: 2,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: t.text,
               fontSize: t.textMd,
               fontWeight: t.weightSemibold,
-              height: t.leadingNormal,
+              height: t.leadingTight,
             ),
           ),
         ),
         if (isCurrent) ...[
           SizedBox(width: t.space2),
-          StatusBadge(
-            label: tr('gui.dialog.common.current'),
-            tone: BadgeTone.info,
-            icon: Icons.check,
+          Text(
+            tr('gui.shared.current'),
+            style: TextStyle(
+              color: t.primary,
+              fontSize: t.textMicro,
+              fontWeight: t.weightMedium,
+              height: t.leadingCompact,
+            ),
           ),
         ],
       ],
@@ -111,58 +107,57 @@ class _SessionRow extends StatelessWidget {
   }
 
   Widget _body(AppTokens t, BuildContext context) {
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 3,
-          height: 20,
-          margin: EdgeInsets.only(top: 2, right: t.space2),
-          decoration: BoxDecoration(
-            color: isCurrent ? t.primary : t.primary.withValues(alpha: 0),
-            borderRadius: BorderRadius.circular(t.radiusFull),
-          ),
-        ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [_titleRow(t), SizedBox(height: 2), _meta(t, context)],
+        _titleRow(t),
+        SizedBox(height: 2),
+        Tooltip(
+          message: _absolute(context),
+          child: Text(
+            _metaText(context),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: _metaStyle(t),
           ),
         ),
       ],
     );
   }
 
-  Widget _surface(AppTokens t, BuildContext context) {
-    return FocusRing(
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: enabled ? onTap : null,
-          excludeFromSemantics: true,
-          borderRadius: BorderRadius.circular(10),
-          hoverColor: t.overlayHover,
-          splashFactory: NoSplash.splashFactory,
-          focusColor: t.surface.withValues(alpha: 0),
-          child: Ink(
-            decoration: BoxDecoration(
-              color: isCurrent
-                  ? t.primarySubtle
-                  : t.surface.withValues(alpha: 0),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 56),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: t.space3,
-                  vertical: t.space2,
+  Widget _surface(AppTokens t, BuildContext context, BorderRadius radius) {
+    return Ink(
+      decoration: BoxDecoration(
+        color: isCurrent ? t.rowSelected : t.transparent,
+        borderRadius: radius,
+      ),
+      child: Stack(
+        children: [
+          if (isCurrent)
+            Positioned(
+              left: 0,
+              top: 8,
+              bottom: 8,
+              width: 2,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: t.primary,
+                  borderRadius: BorderRadius.circular(1),
                 ),
+              ),
+            ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _resumeRowHeight),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: t.space3, vertical: 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
                 child: _body(t, context),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -170,6 +165,7 @@ class _SessionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final radius = BorderRadius.circular(kDialogRowRadius);
     return Semantics(
       container: true,
       selected: isCurrent,
@@ -177,7 +173,21 @@ class _SessionRow extends StatelessWidget {
       label: _title(),
       excludeSemantics: true,
       onTap: enabled ? onTap : null,
-      child: _surface(t, context),
+      child: FocusRing(
+        borderRadius: radius,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            excludeFromSemantics: true,
+            borderRadius: radius,
+            hoverColor: t.rowHover,
+            splashFactory: NoSplash.splashFactory,
+            focusColor: t.transparent,
+            child: _surface(t, context, radius),
+          ),
+        ),
+      ),
     );
   }
 }

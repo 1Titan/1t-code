@@ -6,9 +6,10 @@ import '../../../l10n.dart';
 import '../../shared/shared.dart';
 import '../../theme/theme.dart';
 
-/// 思考强度选择器：紧凑药丸（`思考：中`）+ 菜单，宽窄统一。
+/// 思考强度选择器：扁平文字按钮（`思考 · 中 ▾`）+ 菜单，宽窄统一。
 ///
-/// 键盘聚焦药丸后左右键仍可循环切换挡位；点击打开菜单选择任意挡位。
+/// 无描边无底，hover 显 `rowHover`；键盘聚焦后左右键仍可循环切换挡位，
+/// 点击打开菜单选择任意挡位。
 class ThinkingSelector extends StatelessWidget {
   /// 创建选择器。
   const ThinkingSelector({
@@ -44,8 +45,7 @@ class ThinkingSelector extends StatelessWidget {
 
   String _pillText() {
     final label = tr('gui.thinking.shortLabel');
-    final sep = label.codeUnits.any((unit) => unit > 0x7f) ? '：' : ': ';
-    return '$label$sep${_levelLabel(value)}';
+    return '$label · ${_levelLabel(value)}';
   }
 
   void _select(ThinkingOption option) {
@@ -132,7 +132,9 @@ class ThinkingSelector extends StatelessWidget {
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(t.radiusMd),
-              side: BorderSide(color: t.borderSubtle),
+              side: highContrast
+                  ? BorderSide(color: t.borderOverlay, width: 2)
+                  : BorderSide.none,
             ),
           ),
         ),
@@ -179,12 +181,11 @@ class _ThinkingPill extends StatelessWidget {
   final FocusOnKeyEventCallback onKeyEvent;
 
   Widget _content(AppTokens t) {
-    final fg = enabled ? t.text : t.textDisabled;
-    final iconColor = enabled ? t.textMuted : t.textDisabled;
+    final fg = enabled ? t.textMuted : t.textDisabled;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.psychology_outlined, size: t.iconSm, color: iconColor),
+        Icon(Icons.psychology_outlined, size: t.iconSm, color: fg),
         SizedBox(width: t.space1),
         Flexible(
           child: Text(
@@ -193,14 +194,14 @@ class _ThinkingPill extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: fg,
-              fontSize: t.textXs,
+              fontSize: t.textCode,
               fontWeight: t.weightMedium,
               height: t.leadingTight,
             ),
           ),
         ),
         SizedBox(width: t.space1),
-        Icon(Icons.expand_more, size: t.iconSm, color: iconColor),
+        Icon(Icons.expand_more, size: t.iconSm, color: fg),
       ],
     );
   }
@@ -219,30 +220,29 @@ class _ThinkingPill extends StatelessWidget {
       child: Tooltip(
         message: tooltip,
         child: FocusRing(
+          borderRadius: BorderRadius.circular(t.radiusMd),
           child: Focus(
             canRequestFocus: enabled,
             debugLabel: 'thinking-dropdown',
             onKeyEvent: onKeyEvent,
             child: Material(
-              color: enabled ? t.overlayHover : t.bgDisabled,
-              shape: const StadiumBorder(),
-              clipBehavior: Clip.antiAlias,
+              type: MaterialType.transparency,
               child: InkWell(
                 onTap: onPressed,
                 canRequestFocus: false,
-                borderRadius: BorderRadius.circular(t.radiusFull),
-                hoverColor: t.overlayActive,
+                borderRadius: BorderRadius.circular(t.radiusMd),
+                hoverColor: t.rowHover,
                 highlightColor: t.overlayActive,
-                focusColor: t.focusRing.withValues(alpha: 0),
+                focusColor: t.transparent,
                 splashFactory: NoSplash.splashFactory,
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: t.space7),
+                  constraints: BoxConstraints(minHeight: t.controlMd),
                   child: Padding(
                     padding: EdgeInsets.symmetric(
-                      horizontal: t.space3,
+                      horizontal: t.space2,
                       vertical: t.space1,
                     ),
-                    child: _content(t),
+                    child: Center(widthFactor: 1, child: _content(t)),
                   ),
                 ),
               ),
@@ -271,15 +271,15 @@ class _ThinkingMenuItem extends StatelessWidget {
   final VoidCallback onPressed;
 
   ButtonStyle _style(AppTokens t) {
-    final transparent = t.surface.withValues(alpha: 0);
+    final transparent = t.transparent;
     return ButtonStyle(
       minimumSize: WidgetStatePropertyAll(Size(t.space13 * 2, t.space9)),
       padding: WidgetStatePropertyAll(
         EdgeInsets.symmetric(horizontal: t.space3),
       ),
       backgroundColor: WidgetStateProperty.resolveWith((states) {
-        if (selected) return t.primarySubtle;
-        if (states.contains(WidgetState.hovered)) return t.overlayHover;
+        if (selected) return t.rowSelected;
+        if (states.contains(WidgetState.hovered)) return t.rowHover;
         return transparent;
       }),
       foregroundColor: WidgetStatePropertyAll(t.text),

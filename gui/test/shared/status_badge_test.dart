@@ -94,6 +94,40 @@ void main() {
     final decoration = box.decoration as BoxDecoration;
     expect(decoration.borderRadius, BorderRadius.circular(9999));
     expect(decoration.color, AppTokens.light.successSubtle);
+    expect(decoration.border, isNull);
+  });
+
+  testWidgets('v3 无描边：中性用 badgeNeutral*，文字为 micro 11 w500', (tester) async {
+    await tester.pumpWidget(
+      wrapShared(
+        const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            StatusBadge(label: 'neutral', tone: BadgeTone.neutral),
+            StatusBadge(label: 'danger', tone: BadgeTone.danger),
+          ],
+        ),
+      ),
+    );
+    final t = AppTokens.light;
+    BoxDecoration decorationOf(String label) {
+      final finder = find.byWidgetPredicate(
+        (w) => w is StatusBadge && w.label == label,
+      );
+      final box = tester.widget<DecoratedBox>(
+        find.descendant(of: finder, matching: find.byType(DecoratedBox)).first,
+      );
+      return box.decoration as BoxDecoration;
+    }
+
+    expect(decorationOf('neutral').color, t.badgeNeutralBg);
+    expect(decorationOf('neutral').border, isNull);
+    expect(decorationOf('danger').color, t.dangerSubtle);
+    expect(decorationOf('danger').border, isNull);
+    final neutralText = tester.widget<Text>(find.text('neutral'));
+    expect(neutralText.style!.color, t.badgeNeutralText);
+    expect(neutralText.style!.fontSize, t.textMicro);
+    expect(neutralText.style!.fontWeight, FontWeight.w500);
   });
 
   for (final brightness in Brightness.values) {

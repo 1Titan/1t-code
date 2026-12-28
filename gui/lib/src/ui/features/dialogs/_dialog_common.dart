@@ -4,6 +4,15 @@ import '../../../l10n.dart';
 import '../../shared/shared.dart';
 import '../../theme/theme.dart';
 
+/// 列表行、输入框与行内控件共用的圆角（v3 行档 8）。
+const double kDialogRowRadius = 8;
+
+/// 弹层列表行最小高度。
+const double kDialogRowHeight = 44;
+
+/// 弹层输入框高度。
+const double kDialogFieldHeight = 40;
+
 /// 把回调抛出的错误转为界面可读文案；不暴露异常类名与堆栈。
 String describeDialogError(Object error) {
   if (error is String) {
@@ -49,7 +58,7 @@ String describeDialogError(Object error) {
   };
 }
 
-/// 统一的圆角输入框装饰（高 44、r10、聚焦 `focusRing` 1.5）。
+/// 统一的输入框装饰：高 40、r8、`inputBg` 底、`inputBorder` 1px，聚焦 2px。
 InputDecoration dialogInputDecoration(
   AppTokens t, {
   String? hintText,
@@ -58,7 +67,7 @@ InputDecoration dialogInputDecoration(
 }) {
   OutlineInputBorder border(Color color, [double width = 1]) =>
       OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(kDialogRowRadius),
         borderSide: BorderSide(color: color, width: width),
       );
   return InputDecoration(
@@ -70,15 +79,17 @@ InputDecoration dialogInputDecoration(
     ),
     prefixIcon: prefixIcon,
     suffixIcon: suffixIcon,
+    prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+    suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
     filled: true,
-    fillColor: t.surface,
+    fillColor: t.inputBg,
     isDense: true,
-    contentPadding: EdgeInsets.symmetric(horizontal: t.space3, vertical: 12),
-    border: border(t.borderSubtle),
-    enabledBorder: border(t.borderSubtle),
-    focusedBorder: border(t.focusRing, 1.5),
+    contentPadding: EdgeInsets.symmetric(horizontal: t.space3, vertical: 10),
+    border: border(t.inputBorder),
+    enabledBorder: border(t.inputBorder),
+    focusedBorder: border(t.inputBorderFocus, 2),
     errorBorder: border(t.danger),
-    focusedErrorBorder: border(t.danger, 1.5),
+    focusedErrorBorder: border(t.danger, 2),
   );
 }
 
@@ -154,9 +165,9 @@ class DialogSkeleton extends StatefulWidget {
   const DialogSkeleton({
     super.key,
     this.lines = 6,
-    this.lineHeight = 44,
+    this.lineHeight = kDialogRowHeight,
     this.gap = 2,
-    this.radius = 10,
+    this.radius = 6,
   });
 
   /// 行数。
@@ -211,7 +222,7 @@ class _DialogSkeletonState extends State<DialogSkeleton>
             Container(
               height: widget.lineHeight,
               decoration: BoxDecoration(
-                color: t.overlayHover,
+                color: t.rowHover,
                 borderRadius: BorderRadius.circular(widget.radius),
               ),
             ),
@@ -236,7 +247,7 @@ class _DialogSkeletonState extends State<DialogSkeleton>
   }
 }
 
-/// 内联错误提示条：图标 + 文字 + liveRegion，保留用户输入。
+/// 内联错误提示：左侧 2px danger 竖条 + 图标 + 文字 + liveRegion。
 class DialogErrorBanner extends StatelessWidget {
   /// 创建错误提示条。
   const DialogErrorBanner({super.key, required this.message});
@@ -250,23 +261,24 @@ class DialogErrorBanner extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: t.dangerSubtle,
-          borderRadius: BorderRadius.circular(t.radiusSm),
-          border: Border.all(color: t.danger),
-        ),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: t.space3,
-            vertical: t.space2,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.error_outline, size: t.iconSm, color: t.dangerText),
-              SizedBox(width: t.space2),
-              Expanded(
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(width: 2, child: ColoredBox(color: t.danger)),
+            SizedBox(width: t.space2),
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: t.space1),
+              child: Icon(
+                Icons.error_outline,
+                size: t.iconSm,
+                color: t.dangerText,
+              ),
+            ),
+            SizedBox(width: t.space2),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: t.space1),
                 child: Text(
                   message,
                   style: TextStyle(
@@ -276,8 +288,8 @@ class DialogErrorBanner extends StatelessWidget {
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

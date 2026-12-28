@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:one_t_code_gui/src/domain/domain.dart';
 import 'package:one_t_code_gui/src/l10n.dart';
 import 'package:one_t_code_gui/src/ui/features/chat/thinking_panel.dart';
+import 'package:one_t_code_gui/src/ui/shared/shared.dart';
 import 'package:one_t_code_gui/src/ui/theme/theme.dart';
 
 Future<void> _pumpPanel(
@@ -182,6 +183,39 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(SingleChildScrollView), findsNWidgets(2));
     }
+  });
+
+  testWidgets('v3 行式：无卡片/阴影/边框，展开为 2px 竖线 + muted 文本', (tester) async {
+    final item = ThinkingItem(
+      text: '思考正文',
+      duration: const Duration(milliseconds: 4200),
+    );
+    await _pumpPanel(tester, ThinkingPanel(item: item));
+    expect(find.byType(SurfaceCard), findsNothing);
+    expect(
+      tester.getSize(find.byType(FocusableAction)).height,
+      lessThanOrEqualTo(40),
+    );
+    for (final element in find.byType(Container).evaluate()) {
+      final decoration = (element.widget as Container).decoration;
+      if (decoration is BoxDecoration) {
+        expect(decoration.boxShadow, isNull);
+        expect(decoration.color, isNot(AppTokens.light.surfaceRaised));
+      }
+    }
+    expect(find.text('Took 4.2s'), findsOneWidget);
+
+    await tester.tap(find.text('gui.chat.thinking.title'));
+    await tester.pump();
+    expect(find.text('思考正文'), findsOneWidget);
+    final bars = find.byWidgetPredicate((w) {
+      if (w is! Container) return false;
+      final decoration = w.decoration;
+      if (decoration is! BoxDecoration) return false;
+      final border = decoration.border;
+      return border is Border && border.left.width == 2;
+    });
+    expect(bars, findsOneWidget);
   });
 
   testWidgets('可访问性：对比度与有标签点击目标', (tester) async {

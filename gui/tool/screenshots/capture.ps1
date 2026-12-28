@@ -1,22 +1,28 @@
 ﻿#requires -Version 5.1
 <#
 .SYNOPSIS
-  真实桌面自动化截图脚本（1t-code GUI 改版前基线）。
+  真实桌面自动化截图脚本（1t-code GUI v3 改版）。
 
 .DESCRIPTION
   启动已构建的 Windows release 可执行文件 one_t_code_gui.exe，使用隔离的
-  ONE_T_HOME 与临时工作目录，通过 Win32 API 将窗口前置、裁剪窗口区域截图，
-  并用真实键盘/鼠标输入（剪贴板粘贴 + 虚拟键、鼠标点击）驱动应用，
-  逐个场景输出 PNG 到 gui/docs/screenshots/before/real/，同时记录每个场景的
-  可达性/成功与否与运行前后 ~/.1t-code 的对比结果。
+  ONE_T_HOME 与临时工作目录，通过 Win32 API 将窗口前置并校验前台窗口确属
+  目标进程，再裁剪窗口可见区域截图；用真实键盘/鼠标输入驱动应用，逐个场景
+  输出 PNG 到 gui/docs/screenshots/after/v3/real/。
 
-  本脚本只做启动、输入与截图，不修改任何 Dart 源码，也不写入真实 ~/.1t-code。
+  v3 修复点：
+  - 每次截图/输入前强制 SetForegroundWindow + ShowWindow，并用
+    GetForegroundWindow + GetWindowText + PID 校验前台窗口属于目标进程，
+    失败重试 3 次后抛错（避免抓到浏览器等其他窗口）。
+  - 主题切换改为点击侧栏底部三态主题控件中的「深色」选项（按客户区逻辑
+    尺寸从底部定位），点击后轮询沙箱 settings.json 断言 theme == "dark"，
+    并比较深色/浅色截图的平均亮度确认画面确实变暗。
+  - 输出目录默认为 gui/docs/screenshots/after/v3/real，不覆盖历史基线。
 
 .PARAMETER Scenes
   要执行的场景名（逗号分隔），或 all（默认全部）。
 
 .PARAMETER OutDir
-  截图输出目录，默认 gui/docs/screenshots/before/real。
+  截图输出目录，默认 gui/docs/screenshots/after/v3/real。
 
 .EXAMPLE
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File gui\tool\screenshots\capture.ps1
@@ -37,7 +43,7 @@ $GuiDir = (Resolve-Path (Join-Path $ScriptDir '..\..')).Path
 $RepoRoot = (Resolve-Path (Join-Path $GuiDir '..')).Path
 $ExePath = Join-Path $GuiDir 'build\windows\x64\runner\Release\one_t_code_gui.exe'
 if ([string]::IsNullOrWhiteSpace($OutDir)) {
-  $OutDir = Join-Path $GuiDir 'docs\screenshots\before\real'
+  $OutDir = Join-Path $GuiDir 'docs\screenshots\after\v3\real'
 }
 if (-not (Test-Path $OutDir)) { New-Item -ItemType Directory -Path $OutDir -Force | Out-Null }
 $OutDir = (Resolve-Path $OutDir).Path
@@ -135,6 +141,8 @@ public static class ShotWin32 {
   [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hWnd);
   [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out RECT r, int size);
+  // 窗口自身内容抓取（PW_RENDERFULLCONTENT = 2），不受其它置顶/重叠窗口影响。
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
 }
 '@
 
@@ -200,6 +208,20 @@ function Invoke-Click {
 # ---------------------------------------------------------------------------
 # 窗口辅助
 # ---------------------------------------------------------------------------
+function Get-WindowTitleText {
+  param([IntPtr]$Handle)
+  $sb = New-Object System.Text.StringBuilder 256
+  [ShotWin32]::GetWindowText($Handle, $sb, 256) | Out-Null
+  return $sb.ToString()
+}
+
+function Get-WindowPid {
+  param([IntPtr]$Handle)
+  $procId = [uint32]0
+  [ShotWin32]::GetWindowThreadProcessId($Handle, [ref]$procId) | Out-Null
+  return $procId
+}
+
 function Get-WindowsForProcess {
   param([int]$ProcessId)
   $script:EnumPid = $ProcessId
@@ -263,12 +285,29 @@ function Set-WindowForeground {
     [ShotWin32]::SetForegroundWindow($Handle) | Out-Null
     Start-Sleep -Milliseconds 120
   }
-  if ([ShotWin32]::GetForegroundWindow() -eq $Handle) {
-    Write-Log "窗口已前置：$Handle"
-    return $true
+  return ([ShotWin32]::GetForegroundWindow() -eq $Handle)
+}
+
+# 校验当前前台窗口就是目标进程的「1t-code」窗口；最多尝试 3 次，失败抛错。
+function Assert-AppForeground {
+  param([IntPtr]$Handle, [string]$Phase = '')
+  for ($attempt = 1; $attempt -le 3; $attempt++) {
+    if (Set-WindowForeground -Handle $Handle) {
+      $fg = [ShotWin32]::GetForegroundWindow()
+      $title = Get-WindowTitleText -Handle $fg
+      $fgPid = Get-WindowPid -Handle $fg
+      $expectedPid = if ($null -ne $script:ActiveProcess) { $script:ActiveProcess.Id } else { $fgPid }
+      if ($fg -eq $Handle -and $title -eq $WindowTitle -and $fgPid -eq $expectedPid) {
+        Write-Log ("前台校验通过（{0}）：handle={1} 标题='{2}' pid={3} 尝试={4}" -f $Phase, $fg, $title, $fgPid, $attempt)
+        return
+      }
+      Write-Log ("前台校验不匹配（{0}，第 {1} 次）：fg={2} handle={3} 标题='{4}' pid={5} 期望 pid={6}" -f $Phase, $attempt, $fg, $Handle, $title, $fgPid, $expectedPid) 'WARN'
+    } else {
+      Write-Log ("置前失败（{0}，第 {1} 次）：foreground={2}" -f $Phase, $attempt, [ShotWin32]::GetForegroundWindow()) 'WARN'
+    }
+    Start-Sleep -Milliseconds 350
   }
-  Write-Log ("窗口未能成为前台（foreground={0}）" -f [ShotWin32]::GetForegroundWindow()) 'WARN'
-  return $false
+  throw "前台窗口校验失败（$Phase）：无法将 1t-code 窗口置为前台（重试 3 次）"
 }
 
 function Get-VisibleWindowRect {
@@ -293,6 +332,28 @@ function Get-ClientOrigin {
   }
 }
 
+function Get-DpiScale {
+  param([IntPtr]$Handle)
+  $dpi = 96.0
+  try {
+    $d = [ShotWin32]::GetDpiForWindow($Handle)
+    if ($d -gt 0) { $dpi = [double]$d }
+  } catch { }
+  return ([pscustomobject]@{ Dpi = $dpi; Scale = ($dpi / 96.0) })
+}
+
+# 客户区逻辑尺寸（Flutter 逻辑像素），用于按底部/比例定位。
+function Get-ClientLogicalSize {
+  param([IntPtr]$Handle)
+  $origin = Get-ClientOrigin -Handle $Handle
+  $dpi = Get-DpiScale -Handle $Handle
+  return [pscustomobject]@{
+    Width = $origin.Width / $dpi.Scale
+    Height = $origin.Height / $dpi.Scale
+    Scale = $dpi.Scale
+  }
+}
+
 function Save-WindowScreenshot {
   param([IntPtr]$Handle, [string]$Path)
   $rect = Get-VisibleWindowRect -Handle $Handle
@@ -306,14 +367,28 @@ function Save-WindowScreenshot {
   if ($w -le 0 -or $h -le 0) { throw "窗口矩形无效：$($rect.Left),$($rect.Top) - $($rect.Right),$($rect.Bottom)" }
   $bmp = New-Object System.Drawing.Bitmap $w, $h
   $gfx = [System.Drawing.Graphics]::FromImage($bmp)
+  $mode = 'PrintWindow'
   try {
-    $gfx.CopyFromScreen($left, $top, 0, 0, (New-Object System.Drawing.Size $w, $h))
+    # 首选 PrintWindow(PW_RENDERFULLCONTENT)：只绘制目标窗口自身内容，
+    # 即使桌面上有其它置顶窗口遮挡也不会抓错（上一轮抓到其它应用页面的根因）。
+    $hdc = $gfx.GetHdc()
+    $ok = $false
+    try {
+      $ok = [ShotWin32]::PrintWindow($Handle, $hdc, 2)
+    } finally {
+      $gfx.ReleaseHdc($hdc)
+    }
+    if (-not $ok) {
+      $mode = 'CopyFromScreen'
+      $gfx.CopyFromScreen($left, $top, 0, 0, (New-Object System.Drawing.Size $w, $h))
+    }
     $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
   } finally {
     $gfx.Dispose()
     $bmp.Dispose()
   }
-  return [pscustomobject]@{ Path = $Path; Left = $left; Top = $top; Width = $w; Height = $h }
+  Write-Log ("抓屏方式：{0}" -f $mode)
+  return [pscustomobject]@{ Path = $Path; Left = $left; Top = $top; Width = $w; Height = $h; Mode = $mode }
 }
 
 # ---------------------------------------------------------------------------
@@ -363,6 +438,32 @@ function Write-SettingsJson {
   [System.IO.File]::WriteAllText($path, $json, (New-Object System.Text.UTF8Encoding($false)))
 }
 
+function Get-SavedTheme {
+  param([string]$HomeDir)
+  $path = Join-Path $HomeDir 'settings.json'
+  if (-not (Test-Path $path)) { return '' }
+  try {
+    $raw = [System.IO.File]::ReadAllText($path)
+    $obj = $raw | ConvertFrom-Json
+    return [string]$obj.theme
+  } catch {
+    return ''
+  }
+}
+
+function Wait-SavedTheme {
+  param([string]$HomeDir, [string]$Expected, [int]$TimeoutMs = 5000)
+  $deadline = (Get-Date).AddMilliseconds($TimeoutMs)
+  $last = ''
+  while ((Get-Date) -lt $deadline) {
+    $last = Get-SavedTheme -HomeDir $HomeDir
+    if ($last -eq $Expected) { return $true }
+    Start-Sleep -Milliseconds 150
+  }
+  Write-Log ("等待 theme=$Expected 超时，当前 settings.json theme='$last'" ) 'WARN'
+  return $false
+}
+
 function Start-OneTApp {
   param([string]$OneTHome, [string]$WorkDir, [switch]$StripApiKeys)
   if (-not (Test-Path $ExePath)) { throw "找不到构建产物：$ExePath" }
@@ -376,6 +477,7 @@ function Start-OneTApp {
   [void](Set-WindowForeground -Handle $win.Handle)
   Start-Sleep -Milliseconds 400
   $win = Get-WindowsForProcess -ProcessId $proc.Id | Where-Object { $_.Title -eq $WindowTitle } | Select-Object -First 1
+  Assert-AppForeground -Handle $win.Handle -Phase '启动'
   Write-Log ("应用已启动 PID={0} 窗口 Handle={1} 标题='{2}' 区域={3},{4} {5}x{6}" -f $proc.Id, $win.Handle, $win.Title, $win.Left, $win.Top, $win.Width, $win.Height)
   return $win
 }
@@ -401,22 +503,16 @@ function Stop-OneTApp {
 function Click-ClientLogical {
   param([IntPtr]$Handle, [double]$LogicalX, [double]$LogicalY)
   $origin = Get-ClientOrigin -Handle $Handle
-  $dpi = 96.0
-  try {
-    $d = [ShotWin32]::GetDpiForWindow($Handle)
-    if ($d -gt 0) { $dpi = [double]$d }
-  } catch { }
-  $scale = $dpi / 96.0
-  $x = [int]($origin.Left + $LogicalX * $scale)
-  $y = [int]($origin.Top + $LogicalY * $scale)
-  Write-Log ("点击客户端逻辑坐标 ({0},{1}) → 物理 ({2},{3})，DPI={4} 缩放={5}，客户端 {6}x{7} @({8},{9})" -f $LogicalX, $LogicalY, $x, $y, $dpi, $scale, $origin.Width, $origin.Height, $origin.Left, $origin.Top)
-  [void](Set-WindowForeground -Handle $Handle)
+  $dpi = Get-DpiScale -Handle $Handle
+  $x = [int]($origin.Left + $LogicalX * $dpi.Scale)
+  $y = [int]($origin.Top + $LogicalY * $dpi.Scale)
+  Write-Log ("点击客户端逻辑坐标 ({0},{1}) → 物理 ({2},{3})，DPI={4} 缩放={5}，客户端 {6}x{7} @({8},{9})" -f $LogicalX, $LogicalY, $x, $y, $dpi.Dpi, $dpi.Scale, $origin.Width, $origin.Height, $origin.Left, $origin.Top)
+  Assert-AppForeground -Handle $Handle -Phase '点击前'
   Invoke-Click -X $x -Y $y
 }
 
 function Record-Scene {
   param([string]$Name, [string]$File, [bool]$Reachable, [bool]$Success, [string]$Note)
-  $path = if ($File) { Join-Path $OutDir $File } else { '' }
   $entry = [pscustomobject]@{ Scene = $Name; File = $File; Reachable = $Reachable; Success = $Success; Note = $Note }
   $null = $SceneLog.Add($entry)
   Write-Log ("场景 {0}：文件={1} 可达={2} 成功={3} 备注={4}" -f $Name, $File, $Reachable, $Success, $Note)
@@ -424,11 +520,37 @@ function Record-Scene {
 
 function Invoke-Screenshot {
   param([IntPtr]$Handle, [string]$File)
+  Assert-AppForeground -Handle $Handle -Phase "截图 $File"
   $path = Join-Path $OutDir $File
   if (Test-Path $path) { Remove-Item $path -Force }
+  # 前台校验后再确认一次，避免置前与抓屏之间焦点被抢走。
+  if ([ShotWin32]::GetForegroundWindow() -ne $Handle) {
+    Assert-AppForeground -Handle $Handle -Phase "截图复核 $File"
+  }
+  Start-Sleep -Milliseconds 120
   $info = Save-WindowScreenshot -Handle $Handle -Path $path
   Write-Log ("截图 {0}：{1}x{2} @({3},{4})，{5} 字节" -f $File, $info.Width, $info.Height, $info.Left, $info.Top, (Get-Item $path).Length)
   return $info
+}
+
+# 截图平均亮度（0-255，采样步长 8px）。
+function Get-ImageAverageLuminance {
+  param([string]$Path)
+  $bmp = New-Object System.Drawing.Bitmap $Path
+  try {
+    $w = $bmp.Width; $h = $bmp.Height
+    $sum = 0.0; $count = 0
+    for ($y = 0; $y -lt $h; $y += 8) {
+      for ($x = 0; $x -lt $w; $x += 8) {
+        $c = $bmp.GetPixel($x, $y)
+        $sum += 0.2126 * $c.R + 0.7152 * $c.G + 0.0722 * $c.B
+        $count++
+      }
+    }
+    return ($sum / [Math]::Max($count, 1))
+  } finally {
+    $bmp.Dispose()
+  }
 }
 
 # ---------------------------------------------------------------------------
@@ -453,6 +575,36 @@ function Test-SceneSelected {
   param([string]$Name)
   if ($Scenes -eq 'all') { return $true }
   return (($Scenes -split ',') | ForEach-Object { $_.Trim() }) -contains $Name
+}
+
+function New-SceneDir {
+  param([string]$Name, [string]$Theme = 'light')
+  $sceneHome = Join-Path $script:SandboxRoot ("home_$Name")
+  $work = Join-Path $script:SandboxRoot ("work_$Name")
+  if (Test-Path $sceneHome) { Remove-Item $sceneHome -Recurse -Force }
+  if (Test-Path $work) { Remove-Item $work -Recurse -Force }
+  New-Item -ItemType Directory -Path $sceneHome, $work -Force | Out-Null
+  if ($Theme) { Write-SettingsJson -HomeDir $sceneHome -Theme $Theme }
+  return [pscustomobject]@{ Home = $sceneHome; Work = $work }
+}
+
+# 侧栏底部各控件的逻辑坐标（v3：待办/用量/设置 行 → 三态主题图标行 → 连接状态）。
+function Get-SidebarGeometry {
+  param([IntPtr]$Handle)
+  $size = Get-ClientLogicalSize -Handle $Handle
+  return [pscustomobject]@{
+    Width = $size.Width
+    Height = $size.Height
+    SettingsX = 78.0
+    SettingsY = $size.Height - 93.0
+    ThemeDarkX = 76.0
+    ThemeLightX = 52.0
+    ThemeY = $size.Height - 57.0
+    ComposerX = [Math]::Min(500.0, $size.Width * 0.42)
+    ComposerY = $size.Height - 112.0
+    BackX = 31.0
+    BackY = 27.0
+  }
 }
 
 # 场景 1：首次启动引导页（空 ONE_T_HOME，剥离 API Key 环境变量）
@@ -480,29 +632,28 @@ function Scene-ChatLight {
   $needEmpty = Test-SceneSelected 'chat-empty-light'
   $needReply = Test-SceneSelected 'chat-reply-light'
   if (-not ($needEmpty -or $needReply)) { return }
-  $sceneHome = Join-Path $script:SandboxRoot 'home_light'
-  $work = Join-Path $script:SandboxRoot 'work_light'
-  New-Item -ItemType Directory -Path $sceneHome, $work -Force | Out-Null
-  Write-SettingsJson -HomeDir $sceneHome -Theme 'light'
+  $dirs = New-SceneDir -Name 'light' -Theme 'light'
   $okEmpty = $false; $okReply = $false; $reachEmpty = $false; $reachReply = $false; $note = ''
   try {
-    $win = Start-OneTApp -OneTHome $sceneHome -WorkDir $work
+    $win = Start-OneTApp -OneTHome $dirs.Home -WorkDir $dirs.Work
+    $geo = Get-SidebarGeometry -Handle $win.Handle
     if ($needEmpty) {
       $null = Invoke-Screenshot -Handle $win.Handle -File '02-chat-empty-light.png'
       $reachEmpty = $true; $okEmpty = $true
     }
     if ($needReply) {
       # 点击输入框使其获得焦点
-      Click-ClientLogical -Handle $win.Handle -LogicalX 555 -LogicalY 725
+      Click-ClientLogical -Handle $win.Handle -LogicalX $geo.ComposerX -LogicalY $geo.ComposerY
       Start-Sleep -Milliseconds 300
       Send-TypeText -Text '你好，介绍一下你自己'
-      Start-Sleep -Milliseconds 400
-      $null = Invoke-Screenshot -Handle $win.Handle -File '03a-chat-draft-light.png'
+      Start-Sleep -Milliseconds 500
+      $null = Invoke-Screenshot -Handle $win.Handle -File '03-chat-draft.png'
+      Assert-AppForeground -Handle $win.Handle -Phase '提交前'
       Send-KeyTap ([byte]$VK.RETURN)
       Start-Sleep -Milliseconds 3500  # EchoMockProvider 无延时即时流式，留足渲染时间
-      $null = Invoke-Screenshot -Handle $win.Handle -File '03-chat-reply-light.png'
+      $null = Invoke-Screenshot -Handle $win.Handle -File '03b-chat-reply-light.png'
       $reachReply = $true; $okReply = $true
-      $note = 'SendInput Unicode 逐字符键入中文 + Enter 提交，等待 3.5s 截图'
+      $note = 'SendInput Unicode 逐字符键入中文 + Enter 提交，等待 3.5s 截图；截图前校验前台窗口为 1t-code'
     }
   } catch {
     $note = "异常：$($_.Exception.Message)"
@@ -510,7 +661,7 @@ function Scene-ChatLight {
   } finally {
     Stop-OneTApp
     if ($needEmpty) { Record-Scene -Name 'chat-empty-light' -File '02-chat-empty-light.png' -Reachable $reachEmpty -Success $okEmpty -Note 'mock provider/light 主题 settings.json，跳过引导进入主界面' }
-    if ($needReply) { Record-Scene -Name 'chat-reply-light' -File '03-chat-reply-light.png' -Reachable $reachReply -Success $okReply -Note $note }
+    if ($needReply) { Record-Scene -Name 'chat-reply-light' -File '03b-chat-reply-light.png' -Reachable $reachReply -Success $okReply -Note $note }
   }
 }
 
@@ -521,103 +672,123 @@ function Send-SendKeys {
   Start-Sleep -Milliseconds $WaitMs
 }
 
-function New-SceneDir {
-  param([string]$Name, [string]$Theme = 'light')
-  $sceneHome = Join-Path $script:SandboxRoot ("home_$Name")
-  $work = Join-Path $script:SandboxRoot ("work_$Name")
-  if (Test-Path $sceneHome) { Remove-Item $sceneHome -Recurse -Force }
-  if (Test-Path $work) { Remove-Item $work -Recurse -Force }
-  New-Item -ItemType Directory -Path $sceneHome, $work -Force | Out-Null
-  if ($Theme) { Write-SettingsJson -HomeDir $sceneHome -Theme $Theme }
-  return [pscustomobject]@{ Home = $sceneHome; Work = $work }
+# 场景 4：浅色设置页
+function Scene-SettingsLight {
+  if (-not (Test-SceneSelected 'settings')) { return }
+  $reach = $false; $ok = $false; $note = ''
+  try {
+    $dirs = New-SceneDir -Name 'settings' -Theme 'light'
+    $win = Start-OneTApp -OneTHome $dirs.Home -WorkDir $dirs.Work
+    $geo = Get-SidebarGeometry -Handle $win.Handle
+    Click-ClientLogical -Handle $win.Handle -LogicalX $geo.SettingsX -LogicalY $geo.SettingsY
+    Start-Sleep -Milliseconds 1000
+    $null = Invoke-Screenshot -Handle $win.Handle -File '04-settings.png'
+    $reach = $true; $ok = $true
+    $note = '点击侧栏「设置」行进入设置页（浅色）'
+  } catch {
+    $note = "异常：$($_.Exception.Message)"; Write-Log $note 'ERROR'
+  } finally {
+    Stop-OneTApp
+    Record-Scene -Name 'settings' -File '04-settings.png' -Reachable $reach -Success $ok -Note $note
+  }
 }
 
-# 场景 4/5/6：设置页（Ctrl+, 与侧栏「设置」点击）、命令面板（Ctrl+K）、主题切换（点击侧栏主题按钮）
-function Scene-SettingsPaletteTheme {
-  $needSettings = Test-SceneSelected 'settings'
-  $needPalette = Test-SceneSelected 'palette'
+# 场景 5：全局命令面板（Ctrl+K，过滤词 model）
+function Scene-Palette {
+  if (-not (Test-SceneSelected 'palette')) { return }
+  $reach = $false; $ok = $false; $note = ''
+  try {
+    $dirs = New-SceneDir -Name 'palette' -Theme 'light'
+    $win = Start-OneTApp -OneTHome $dirs.Home -WorkDir $dirs.Work
+    $geo = Get-SidebarGeometry -Handle $win.Handle
+    Click-ClientLogical -Handle $win.Handle -LogicalX $geo.ComposerX -LogicalY $geo.ComposerY
+    Assert-AppForeground -Handle $win.Handle -Phase 'Ctrl+K 前'
+    Send-Ctrl ([byte]$VK.K)
+    Start-Sleep -Milliseconds 1200
+    $null = Invoke-Screenshot -Handle $win.Handle -File '05-palette.png'
+    # 输入过滤词，验证真实键盘输入进命令面板
+    Assert-AppForeground -Handle $win.Handle -Phase '过滤词输入前'
+    Send-TypeText -Text 'model'
+    Start-Sleep -Milliseconds 900
+    $null = Invoke-Screenshot -Handle $win.Handle -File '05-command-palette.png'
+    Assert-AppForeground -Handle $win.Handle -Phase 'Esc 前'
+    Send-KeyTap ([byte]$VK.ESCAPE)
+    Start-Sleep -Milliseconds 400
+    $reach = $true; $ok = $true
+    $note = '点击输入框聚焦后 SendInput Ctrl+K 打开命令面板（05-palette），键入过滤词 model（05-command-palette），Esc 关闭'
+  } catch {
+    $note = "异常：$($_.Exception.Message)"; Write-Log $note 'ERROR'
+  } finally {
+    Stop-OneTApp
+    Record-Scene -Name 'palette' -File '05-command-palette.png' -Reachable $reach -Success $ok -Note $note
+  }
+}
+
+# 场景 6/7/8：点击侧栏底部三态主题控件「深色」→ 校验 settings.json == dark 且亮度下降
+# → 06-chat-dark → 08-chat-reply-dark → 07-settings-dark
+function Scene-DarkTheme {
   $needDark = Test-SceneSelected 'chat-dark'
-  if (-not ($needSettings -or $needPalette -or $needDark)) { return }
+  $needSettingsDark = Test-SceneSelected 'settings-dark'
+  $needReplyDark = Test-SceneSelected 'chat-reply-dark'
+  if (-not ($needDark -or $needSettingsDark -or $needReplyDark)) { return }
+  $reach = $false; $ok = $false; $note = ''
+  try {
+    $dirs = New-SceneDir -Name 'dark' -Theme 'light'
+    $win = Start-OneTApp -OneTHome $dirs.Home -WorkDir $dirs.Work
+    $geo = Get-SidebarGeometry -Handle $win.Handle
+    Write-Log ("侧栏几何：设置=({0},{1}) 主题深色=({2},{3}) 输入框=({4},{5}) 客户逻辑 {6}x{7}" -f $geo.SettingsX, $geo.SettingsY, $geo.ThemeDarkX, $geo.ThemeY, $geo.ComposerX, $geo.ComposerY, $geo.Width, $geo.Height)
+    $null = Invoke-Screenshot -Handle $win.Handle -File '06a-before-theme-toggle.png'
+    $lightLum = Get-ImageAverageLuminance -Path (Join-Path $OutDir '06a-before-theme-toggle.png')
+    # 点击三态主题控件中的「深色」选项
+    Click-ClientLogical -Handle $win.Handle -LogicalX $geo.ThemeDarkX -LogicalY $geo.ThemeY
+    Start-Sleep -Milliseconds 600
+    $savedOk = Wait-SavedTheme -HomeDir $dirs.Home -Expected 'dark' -TimeoutMs 5000
+    $saved = Get-SavedTheme -HomeDir $dirs.Home
+    Write-Log ("主题切换后沙箱 settings.json theme='{0}'，断言 dark={1}" -f $saved, $savedOk)
+    if (-not $savedOk) { throw "点击深色主题后 settings.json 未写入 theme=dark（当前 '$saved'）" }
+    Start-Sleep -Milliseconds 800
+    $darkInfo = Invoke-Screenshot -Handle $win.Handle -File '06-chat-dark.png'
+    $darkLum = Get-ImageAverageLuminance -Path (Join-Path $OutDir '06-chat-dark.png')
+    Write-Log ("平均亮度：切换前 light={0:N1}，切换后 dark={1:N1}" -f $lightLum, $darkLum)
+    if ($darkLum -ge ($lightLum * 0.6)) {
+      throw "深色截图亮度未明显下降（light=$([Math]::Round($lightLum,1)) dark=$([Math]::Round($darkLum,1))）"
+    }
 
-  if ($needSettings) {
-    $reach = $false; $ok = $false; $note = ''
-    try {
-      $dirs = New-SceneDir -Name 'settings'
-      $win = Start-OneTApp -OneTHome $dirs.Home -WorkDir $dirs.Work
-      # 探针：应用启动后无聚焦节点，先 SendKeys Ctrl+, 观察是否进入设置页（随后截图留证）
-      Send-SendKeys '^,' 400
-      Start-Sleep -Milliseconds 900
-      $null = Invoke-Screenshot -Handle $win.Handle -File '04a-ctrl-comma-probe.png'
-      # 主路径：点击侧栏「设置」行
-      Click-ClientLogical -Handle $win.Handle -LogicalX 65 -LogicalY 719
+    if ($needReplyDark) {
+      Click-ClientLogical -Handle $win.Handle -LogicalX $geo.ComposerX -LogicalY $geo.ComposerY
+      Start-Sleep -Milliseconds 300
+      Send-TypeText -Text '深色主题下再问一次'
+      Start-Sleep -Milliseconds 300
+      Assert-AppForeground -Handle $win.Handle -Phase '深色提交前'
+      Send-KeyTap ([byte]$VK.RETURN)
+      Start-Sleep -Milliseconds 3500
+      $null = Invoke-Screenshot -Handle $win.Handle -File '08-chat-reply-dark.png'
+    }
+
+    if ($needSettingsDark) {
+      Click-ClientLogical -Handle $win.Handle -LogicalX $geo.SettingsX -LogicalY $geo.SettingsY
       Start-Sleep -Milliseconds 1000
-      $null = Invoke-Screenshot -Handle $win.Handle -File '04-settings.png'
-      # 点击左上角返回箭头回到对话
-      Click-ClientLogical -Handle $win.Handle -LogicalX 40 -LogicalY 32
-      Start-Sleep -Milliseconds 900
-      $null = Invoke-Screenshot -Handle $win.Handle -File '04b-back-to-chat.png'
-      $reach = $true; $ok = $true
-      $note = 'Ctrl+, 探针截图 04a-ctrl-comma-probe；主路径点击侧栏「设置」进入 04-settings；返回箭头 04b'
-    } catch {
-      $note = "异常：$($_.Exception.Message)"; Write-Log $note 'ERROR'
-    } finally {
-      Stop-OneTApp
-      Record-Scene -Name 'settings' -File '04-settings.png' -Reachable $reach -Success $ok -Note $note
+      $null = Invoke-Screenshot -Handle $win.Handle -File '07-settings-dark.png'
     }
-  }
 
-  if ($needPalette) {
-    $reach = $false; $ok = $false; $note = ''
-    try {
-      $dirs = New-SceneDir -Name 'palette'
-      $win = Start-OneTApp -OneTHome $dirs.Home -WorkDir $dirs.Work
-      Click-ClientLogical -Handle $win.Handle -LogicalX 555 -LogicalY 725
-      Send-Ctrl ([byte]$VK.K)
-      Start-Sleep -Milliseconds 1200
-      $null = Invoke-Screenshot -Handle $win.Handle -File '05-palette.png'
-      # 输入过滤词，验证真实键盘输入进命令面板
-      Send-TypeText -Text 'model'
-      Start-Sleep -Milliseconds 800
-      $null = Invoke-Screenshot -Handle $win.Handle -File '05b-palette-filter.png'
-      Send-KeyTap ([byte]$VK.ESCAPE)
-      Start-Sleep -Milliseconds 400
-      $reach = $true; $ok = $true
-      $note = '点击输入框聚焦后 SendInput Ctrl+K 打开命令面板，键入过滤词 model，Esc 关闭'
-    } catch {
-      $note = "异常：$($_.Exception.Message)"; Write-Log $note 'ERROR'
-    } finally {
-      Stop-OneTApp
-      Record-Scene -Name 'palette' -File '05-palette.png' -Reachable $reach -Success $ok -Note $note
-    }
-  }
-
-  if ($needDark) {
-    $reach = $false; $ok = $false; $note = ''
-    try {
-      $dirs = New-SceneDir -Name 'dark' -Theme 'light'
-      $win = Start-OneTApp -OneTHome $dirs.Home -WorkDir $dirs.Work
-      $null = Invoke-Screenshot -Handle $win.Handle -File '06a-before-theme-toggle.png'
-      # 侧栏底部主题切换按钮（点击后 light → dark）
-      Click-ClientLogical -Handle $win.Handle -LogicalX 70 -LogicalY 756
-      Start-Sleep -Milliseconds 1200
-      $null = Invoke-Screenshot -Handle $win.Handle -File '06-chat-dark.png'
-      $saved = Get-Content (Join-Path $dirs.Home 'settings.json') -Raw -ErrorAction SilentlyContinue
-      Write-Log "主题切换后沙箱 settings.json：$saved"
-      $reach = $true; $ok = $true; $note = '点击侧栏底部主题按钮 light→dark'
-    } catch {
-      $note = "异常：$($_.Exception.Message)"; Write-Log $note 'ERROR'
-    } finally {
-      Stop-OneTApp
-      Record-Scene -Name 'chat-dark' -File '06-chat-dark.png' -Reachable $reach -Success $ok -Note $note
-    }
+    $reach = $true; $ok = $true
+    $note = ("点击侧栏底部三态主题控件「深色」({0},{1})；settings.json theme={2}；平均亮度 {3:N1}→{4:N1}" -f $geo.ThemeDarkX, $geo.ThemeY, $saved, $lightLum, $darkLum)
+  } catch {
+    $note = "异常：$($_.Exception.Message)"; Write-Log $note 'ERROR'
+  } finally {
+    Stop-OneTApp
+    if ($needDark) { Record-Scene -Name 'chat-dark' -File '06-chat-dark.png' -Reachable $reach -Success $ok -Note $note }
+    if ($needSettingsDark) { Record-Scene -Name 'settings-dark' -File '07-settings-dark.png' -Reachable $reach -Success $ok -Note '切换深色后点击侧栏「设置」' }
+    if ($needReplyDark) { Record-Scene -Name 'chat-reply-dark' -File '08-chat-reply-dark.png' -Reachable $reach -Success $ok -Note '深色主题下发送消息，等待 mock 回复截图' }
   }
 }
 
 # ---------------------------------------------------------------------------
 # 主流程
 # ---------------------------------------------------------------------------
-Write-Log "========== 开始真实桌面截图（$($Scenes)） =========="
+Write-Log "========== 开始真实桌面截图（$($Scenes)）=========="
 Write-Log "构建产物：$ExePath"
+Write-Log "输出目录：$OutDir"
 if (-not (Test-Path $ExePath)) { Write-Log "缺少可执行文件，请先在 gui/ 执行 flutter build windows --release" 'ERROR'; exit 1 }
 
 $script:SavedOneTHome = [Environment]::GetEnvironmentVariable('ONE_T_HOME', 'Process')
@@ -627,7 +798,9 @@ Initialize-Sandbox
 try {
   Scene-Onboarding
   Scene-ChatLight
-  Scene-SettingsPaletteTheme
+  Scene-SettingsLight
+  Scene-Palette
+  Scene-DarkTheme
 } finally {
   Stop-OneTApp
   Restore-ChildEnv
@@ -644,7 +817,10 @@ if ($polluted) {
 }
 
 Write-Log "场景汇总："
+$failed = 0
 foreach ($e in $SceneLog) {
+  if (-not $e.Success) { $failed++ }
   Write-Log ("  - {0} | {1} | 可达={2} 成功={3} | {4}" -f $e.Scene, $e.File, $e.Reachable, $e.Success, $e.Note)
 }
-Write-Log "========== 完成 =========="
+Write-Log "========== 完成（失败场景数 $failed）=========="
+if ($failed -gt 0) { exit 1 }

@@ -27,18 +27,17 @@ const List<String> _kOrderedFields = [
 /// 应用版本号（与 `App.version` 缺省值同步；GUI feature 不可依赖根包）。
 const String _kAppVersion = '0.3.0';
 
-/// 设置页布局几何常量（v2 Studio Ink）。
+/// 设置页布局几何常量（v3 Studio Ink：0 卡片、行式表单、单列 720）。
 const double _kNavWidth = 200;
-const double _kContentMaxWidth = 760;
-const double _kCardRadius = 16;
-const double _kControlRadius = 10;
-const double _kInputWidth = 360;
-const double _kInputMinHeight = 44;
-const double _kRowSwitchBreakpoint = 600;
-const double _kFooterRowBreakpoint = 640;
-const double _kHeaderMinHeight = 64;
-const double _kFooterMinHeight = 64;
+const double _kContentMaxWidth = 720;
+const double _kControlWidth = 320;
+const double _kInputMinHeight = 40;
+const double _kRowMinHeight = 56;
+const double _kRowSwitchBreakpoint = 560;
+const double _kHeaderMinHeight = 52;
+const double _kFooterMinHeight = 56;
 const double _kNavItemHeight = 36;
+const double _kSectionGap = 36;
 
 /// 分组导航定义。
 class _SettingsGroupDef {
@@ -144,8 +143,11 @@ String _themeLabel(AppThemeMode mode) =>
 String _languageLabel(AppLanguage language) =>
     tr('gui.settings.language.${language.code}');
 
-String _permissionLabel(PermissionModeOption option) =>
-    tr('mode.${option.label}.name');
+/// 权限模式显示本地化名称（v3 文案 `gui.permissionMode.*`），不暴露配置 id。
+String _permissionLabel(PermissionModeOption option) {
+  final localized = _maybeTr('gui.permissionMode.${option.label}');
+  return localized ?? _maybeTr('mode.${option.label}.name') ?? option.label;
+}
 
 String _permissionDescription(PermissionModeOption option) =>
     tr('mode.${option.label}.desc');

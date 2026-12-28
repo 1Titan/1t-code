@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/theme.dart';
 import 'code_block.dart';
 
-const double _blockGap = 10;
+const double _blockGap = 12;
 const double _listIndent = 20;
 
 enum _BlockKind { heading, paragraph, code, list, quote, hr, table }
@@ -170,7 +170,7 @@ typedef _Token = ({int next, InlineSpan span});
   final marker = text.substring(i, i + 2);
   final end = text.indexOf(marker, i + 2);
   if (end <= i + 2) return null;
-  final style = base.copyWith(fontWeight: t.weightBold);
+  final style = base.copyWith(fontWeight: t.weightSemibold);
   return (
     next: end + 2,
     span: TextSpan(
@@ -224,11 +224,12 @@ _Token? _parseInlineCode(String text, int i, TextStyle base, AppTokens t) {
   final end = text.indexOf('`', i + 1);
   if (end <= i + 1) return null;
   final style = base.copyWith(
-    fontFamily: AppTokens.fontMono[0],
-    fontFamilyFallback: AppTokens.fontMono.sublist(1),
-    backgroundColor: t.codeBackground,
+    fontFamily: AppTokens.fontMono.first,
+    fontFamilyFallback: AppTokens.fallbackMono,
+    backgroundColor: t.codeInlineBg,
     color: t.text,
     fontSize: t.textCode,
+    height: t.leadingCode,
   );
   return (
     next: end + 1,
@@ -305,10 +306,10 @@ TextStyle _bodyStyle(AppTokens t, {Color? color}) => TextStyle(
 );
 
 const List<({double size, double height})> _headingScale = [
-  (size: 20, height: 28),
   (size: 18, height: 26),
   (size: 16, height: 24),
   (size: 15, height: 22),
+  (size: 14, height: 22),
   (size: 14, height: 22),
 ];
 
@@ -359,7 +360,7 @@ Widget _buildQuote(_Block block, AppTokens t) {
   return Container(
     padding: EdgeInsets.only(left: t.space3),
     decoration: BoxDecoration(
-      border: Border(left: BorderSide(color: t.border, width: 2)),
+      border: Border(left: BorderSide(color: t.divider, width: 2)),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -385,7 +386,7 @@ Widget _buildBlock(_Block block, AppTokens t, {Color? color}) {
     case _BlockKind.table:
       return CodeBlock(code: block.text);
     case _BlockKind.hr:
-      return Divider(color: t.borderSubtle, height: t.space4);
+      return Divider(color: t.divider, height: t.space4);
     case _BlockKind.list:
       return _buildList(block, t, color: color);
     case _BlockKind.quote:

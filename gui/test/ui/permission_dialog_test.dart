@@ -10,12 +10,15 @@ import 'package:one_t_code_gui/src/ui/theme/theme.dart';
 
 const Map<String, String> _templates = {
   'gui.dialog.permission.title': 'Allow?',
-  'gui.dialog.permission.queue': '{current}/{total}',
+  'gui.dialog.permission.queue': '{current} / {total}',
   'gui.dialog.permission.reason': 'Reason',
   'gui.dialog.permission.inputSummary': 'params {count}',
   'gui.dialog.permission.allowOnce': 'Allow once',
   'gui.dialog.permission.allowAlways': 'Always allow',
   'gui.dialog.permission.deny': 'Deny',
+  'gui.dialog.permission.risk.low': 'Low risk',
+  'gui.dialog.permission.risk.medium': 'Medium risk',
+  'gui.dialog.permission.risk.high': 'High risk',
   'gui.dialog.permission.risk.low.hint': 'Low risk: read-only',
   'gui.dialog.permission.risk.medium.hint': 'Medium risk: writes files',
   'gui.dialog.permission.risk.high.hint': 'High risk: may modify system',
@@ -69,29 +72,34 @@ void main() {
     });
   });
 
-  testWidgets('risk banner has icon, hint text and tone color', (tester) async {
+  testWidgets('risk bar has 2px tone line, icon, label and hint text', (
+    tester,
+  ) async {
     final handle = tester.ensureSemantics();
-    final cases = <(RiskLevel, String, IconData, Color)>[
+    final cases = <(RiskLevel, String, String, IconData, Color)>[
       (
         RiskLevel.low,
+        'Low risk',
         _tr('gui.dialog.permission.risk.low.hint'),
         Icons.verified_user_outlined,
-        AppTokens.light.successSubtle,
+        AppTokens.light.success,
       ),
       (
         RiskLevel.medium,
+        'Medium risk',
         _tr('gui.dialog.permission.risk.medium.hint'),
         Icons.warning_amber_rounded,
-        AppTokens.light.warningSubtle,
+        AppTokens.light.warning,
       ),
       (
         RiskLevel.high,
+        'High risk',
         _tr('gui.dialog.permission.risk.high.hint'),
         Icons.error_outline,
-        AppTokens.light.dangerSubtle,
+        AppTokens.light.danger,
       ),
     ];
-    for (final (risk, hint, icon, color) in cases) {
+    for (final (risk, label, hint, icon, color) in cases) {
       await _open(
         tester,
         PermissionDialog(
@@ -100,15 +108,20 @@ void main() {
         ),
       );
       final banner = find.byKey(const Key('permission-risk-banner'));
+      expect(find.descendant(of: banner, matching: find.text(label)), findsOne);
       expect(find.descendant(of: banner, matching: find.text(hint)), findsOne);
       expect(
         find.descendant(of: banner, matching: find.byIcon(icon)),
         findsOne,
       );
-      final box = tester.widget<DecoratedBox>(
-        find.descendant(of: banner, matching: find.byType(DecoratedBox)).first,
+      final bar = find.descendant(
+        of: banner,
+        matching: find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == color,
+        ),
       );
-      expect((box.decoration as BoxDecoration).color, color);
+      expect(bar, findsOne);
+      expect(tester.getSize(bar).width, 2);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
     }
@@ -128,7 +141,7 @@ void main() {
       ),
     );
     expect(find.byKey(const Key('permission-queue')), findsOneWidget);
-    expect(find.text('1/2'), findsOneWidget);
+    expect(find.text('1 / 2'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(answers, [(false, false)]);

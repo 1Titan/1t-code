@@ -1,7 +1,7 @@
 part of 'composer_bar.dart';
 
-/// 输入卡片最大宽度，与 ChatView 主列保持一致。
-const double _composerMaxWidth = 820;
+/// 输入区最大宽度，与对话消息列（maxWidth 720）对齐。
+const double _composerMaxWidth = 720;
 
 /// 卡片内宽度低于该值（按文本缩放折算）时隐藏工具栏快捷键提示。
 const double _hintMinWidth = 520;
@@ -9,13 +9,17 @@ const double _hintMinWidth = 520;
 /// 圆形发送/停止按钮视觉直径（外层再留 4px 命中区）。
 const double _sendButtonSize = 36;
 
+/// 卡片内边距：水平 12、垂直 10。
+const double _cardPaddingH = 12;
+const double _cardPaddingV = 10;
+
 extension _ComposerViews on _ComposerBarState {
   Widget _buildSurface(BuildContext context) {
     final t = context.tokens;
     final items = _visibleItems();
     final error = widget.chat.lastCommandError;
     return Padding(
-      padding: EdgeInsets.fromLTRB(t.space6, t.space2, t.space6, t.space3),
+      padding: EdgeInsets.fromLTRB(t.space4, t.space2, t.space4, t.space3),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _composerMaxWidth),
@@ -47,39 +51,38 @@ extension _ComposerViews on _ComposerBarState {
     );
   }
 
+  /// 单层容器：唯一一层边框（聚焦换 2px focusRing），无阴影叠层。
   Widget _buildCard(BuildContext context, AppTokens t, String? error) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final highContrast = MediaQuery.highContrastOf(context);
     final focused = _focusNode.hasFocus;
+    final idleColor = highContrast ? t.border : t.borderHairline;
     return AnimatedContainer(
       key: const Key('composer-card'),
       duration: reduceMotion ? Duration.zero : t.durationFast,
       curve: t.easeStandard,
       clipBehavior: Clip.antiAlias,
-      padding: EdgeInsets.all(t.space3),
+      padding: const EdgeInsets.symmetric(
+        horizontal: _cardPaddingH,
+        vertical: _cardPaddingV,
+      ),
       decoration: BoxDecoration(
-        color: t.surfaceRaised,
+        color: t.surface,
         borderRadius: BorderRadius.circular(t.radiusLg),
         border: Border.all(
-          color: focused ? t.focusRing : t.borderHairline,
-          width: focused ? t.focusRingWidth : 1,
+          color: focused ? t.inputBorderFocus : idleColor,
+          width: focused || highContrast ? t.focusRingWidth : 1,
         ),
-        boxShadow: [
-          if (!highContrast) t.shadowMd,
-          if (focused)
-            BoxShadow(
-              color: t.focusRing.withValues(alpha: 0.22),
-              spreadRadius: 3,
-            ),
-        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (error != null) _buildError(t, error),
-          _buildField(t),
-          SizedBox(height: t.space2),
+          Padding(
+            padding: EdgeInsets.only(bottom: t.space2),
+            child: _buildField(t),
+          ),
           _buildToolbar(context, t),
         ],
       ),
@@ -121,6 +124,9 @@ extension _ComposerViews on _ComposerBarState {
             height: t.leadingNormal,
           ),
           border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
           isDense: true,
           contentPadding: EdgeInsets.zero,
           filled: false,
@@ -131,14 +137,12 @@ extension _ComposerViews on _ComposerBarState {
 
   Widget _buildToolbar(BuildContext context, AppTokens t) {
     final scale = MediaQuery.textScalerOf(context).scale(1);
+    final hint = tr('gui.composer.shortcut.send');
     final hintStyle = TextStyle(
       color: t.textMuted,
-      fontSize: t.textXs,
-      height: t.leadingTight,
+      fontSize: t.textMicro,
+      height: t.leadingMicro,
     );
-    final hint =
-        '${tr('gui.composer.shortcut.send')} · '
-        '${tr('gui.composer.shortcut.newline')}';
     return LayoutBuilder(
       builder: (context, constraints) {
         final showHint = constraints.maxWidth >= _hintMinWidth * scale;
@@ -146,13 +150,19 @@ extension _ComposerViews on _ComposerBarState {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: ThinkingSelector(
-                  value: widget.chat.thinkingLevel,
-                  onSelected: _onThinkingSelected,
-                  disabled: widget.disabled,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildCommandTrigger(t),
+                  SizedBox(width: t.space1),
+                  Flexible(
+                    child: ThinkingSelector(
+                      value: widget.chat.thinkingLevel,
+                      onSelected: _onThinkingSelected,
+                      disabled: widget.disabled,
+                    ),
+                  ),
+                ],
               ),
             ),
             if (showHint)
@@ -169,6 +179,33 @@ extension _ComposerViews on _ComposerBarState {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildCommandTrigger(AppTokens t) {
+    final label = tr('gui.composer.shortcut.slash');
+    final enabled = !widget.disabled;
+    final color = enabled ? t.textMuted : t.textDisabled;
+    return _ToolbarTrigger(
+      label: label,
+      onTap: enabled ? _openSlashPalette : null,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.add, size: t.iconSm, color: color),
+          SizedBox(width: t.space1),
+          Text(
+            '/',
+            style: TextStyle(
+              color: color,
+              fontFamily: AppTokens.fontMono.first,
+              fontFamilyFallback: AppTokens.fallbackMono,
+              fontSize: t.textCode,
+              height: t.leadingTight,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -210,36 +247,29 @@ extension _ComposerViews on _ComposerBarState {
     );
   }
 
+  /// 内联错误条：左侧 2px danger 竖线 + 文本 + 关闭，不套卡片。
   Widget _buildError(AppTokens t, String raw) {
     final message = _resolveError(raw);
     return Semantics(
       liveRegion: true,
-      child: Container(
+      child: Padding(
         key: const Key('composer-error'),
-        margin: EdgeInsets.only(bottom: t.space2),
-        padding: EdgeInsets.only(left: t.space2),
-        decoration: BoxDecoration(
-          color: t.dangerSubtle,
-          borderRadius: BorderRadius.circular(t.radiusSm),
-          border: Border.all(color: t.danger),
-        ),
+        padding: EdgeInsets.only(bottom: t.space2),
         child: Row(
           children: [
-            Icon(Icons.error_outline, size: t.iconSm, color: t.dangerText),
+            Container(width: 2, height: t.iconSm, color: t.danger),
             SizedBox(width: t.space2),
             Expanded(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: t.space1),
-                child: Text(
-                  message,
-                  style: TextStyle(
-                    color: t.dangerText,
-                    fontSize: t.textXs,
-                    height: t.leadingTight,
-                  ),
+              child: Text(
+                message,
+                style: TextStyle(
+                  color: t.dangerText,
+                  fontSize: t.textXs,
+                  height: t.leadingTight,
                 ),
               ),
             ),
+            SizedBox(width: t.space1),
             IconButton(
               key: const Key('composer-error-dismiss'),
               tooltip: tr('gui.shared.close'),
@@ -248,8 +278,8 @@ extension _ComposerViews on _ComposerBarState {
               color: t.dangerText,
               padding: EdgeInsets.zero,
               constraints: BoxConstraints(
-                minWidth: t.controlSm,
-                minHeight: t.controlSm,
+                minWidth: t.controlMd,
+                minHeight: t.controlMd,
               ),
               visualDensity: VisualDensity.compact,
             ),
@@ -259,128 +289,39 @@ extension _ComposerViews on _ComposerBarState {
     );
   }
 
+  /// 卡片下方单行合并提示（micro 11 muted，居中）。
   Widget _buildFooterHints(AppTokens t) {
     final style = TextStyle(
       color: t.textMuted,
-      fontSize: t.textXs,
-      height: t.leadingTight,
+      fontSize: t.textMicro,
+      height: t.leadingMicro,
     );
+    final text = [
+      tr('gui.composer.shortcut.send'),
+      tr('gui.composer.shortcut.newline'),
+      tr('gui.composer.shortcut.palette'),
+      tr('gui.composer.shortcut.slash'),
+    ].join(' · ');
     final paletteText = tr('gui.composer.shortcut.palette');
-    final paletteHint = Text(
-      paletteText,
+    final hint = Text(
+      text,
       key: const Key('composer-palette-hint'),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
       style: style,
     );
     return Padding(
+      key: const Key('composer-hints'),
       padding: EdgeInsets.only(top: t.space2),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        spacing: t.space3,
-        runSpacing: t.space1,
-        children: [
-          if (widget.disabled)
-            paletteHint
-          else
-            FocusableAction(
-              onTap: _openPaletteShortcut,
-              semanticLabel: paletteText,
-              child: paletteHint,
-            ),
-          Text(
-            tr('gui.composer.shortcut.slash'),
-            key: const Key('composer-slash-hint'),
-            style: style,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 圆形发送/停止按钮：36px 视觉 + 4px 命中区，带焦点环与完整语义。
-class _SendButton extends StatefulWidget {
-  const _SendButton({
-    required this.label,
-    required this.icon,
-    required this.iconSize,
-    required this.background,
-    required this.hover,
-    required this.active,
-    required this.foreground,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData icon;
-  final double iconSize;
-  final Color background;
-  final Color hover;
-  final Color active;
-  final Color foreground;
-  final VoidCallback? onPressed;
-
-  @override
-  State<_SendButton> createState() => _SendButtonState();
-}
-
-class _SendButtonState extends State<_SendButton> {
-  bool _hovered = false;
-  bool _pressed = false;
-
-  Color _fill() {
-    if (widget.onPressed == null) return widget.background;
-    if (_pressed) return widget.active;
-    if (_hovered) return widget.hover;
-    return widget.background;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final enabled = widget.onPressed != null;
-    final transparent = t.surface.withValues(alpha: 0);
-    return Semantics(
-      key: const Key('composer-send'),
-      button: true,
-      enabled: enabled,
-      label: widget.label,
-      onTap: widget.onPressed,
-      excludeSemantics: true,
-      child: FocusRing(
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: widget.onPressed,
-            onHover: (value) => setState(() => _hovered = value),
-            onHighlightChanged: (value) => setState(() => _pressed = value),
-            customBorder: const CircleBorder(),
-            excludeFromSemantics: true,
-            hoverColor: transparent,
-            highlightColor: transparent,
-            focusColor: transparent,
-            splashFactory: NoSplash.splashFactory,
-            child: Padding(
-              padding: EdgeInsets.all(t.space1),
-              child: AnimatedContainer(
-                duration: reduceMotion ? Duration.zero : t.durationFast,
-                curve: t.easeStandard,
-                width: _sendButtonSize,
-                height: _sendButtonSize,
-                decoration: BoxDecoration(
-                  color: _fill(),
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  widget.icon,
-                  size: widget.iconSize,
-                  color: widget.foreground,
-                ),
+      child: Center(
+        child: widget.disabled
+            ? hint
+            : FocusableAction(
+                onTap: _openPaletteShortcut,
+                semanticLabel: paletteText,
+                child: hint,
               ),
-            ),
-          ),
-        ),
       ),
     );
   }

@@ -22,6 +22,7 @@ const Map<String, String> _templates = {
   'gui.dialog.common.loading': 'Loading',
   'gui.shared.current': 'Current',
   'gui.shared.error.unknown': 'unknown',
+  'gui.dialog.common.current': 'Current',
 };
 
 Future<void> _open(WidgetTester tester, Widget dialog) async {
@@ -62,7 +63,7 @@ void main() {
     });
   });
 
-  testWidgets('shows skeleton then sticky search and 44px rows', (
+  testWidgets('shows skeleton then sticky search and 48px row list', (
     tester,
   ) async {
     final completer = Completer<List<ModelOption>>();
@@ -84,7 +85,17 @@ void main() {
     expect(find.byKey(const Key('model-search')), findsOneWidget);
     expect(find.text('Current'), findsOneWidget);
     final row = find.byKey(const ValueKey('model-option-m1'));
-    expect(tester.getSize(row).height, greaterThanOrEqualTo(44));
+    expect(tester.getSize(row).height, inInclusiveRange(44, 52));
+    expect(
+      tester.getSize(find.byKey(const Key('model-search'))).height,
+      inInclusiveRange(36, 44),
+    );
+    expect(
+      find.descendant(of: row, matching: find.text('Current')),
+      findsOneWidget,
+    );
+    expect(find.byType(SurfaceCard), findsNothing);
+    expect(find.byType(StatusBadge), findsNothing);
     final searchTop = tester.getTopLeft(find.byKey(const Key('model-search')));
     final rowTop = tester.getTopLeft(row);
     expect(searchTop.dy, lessThan(rowTop.dy));

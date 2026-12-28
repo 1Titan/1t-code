@@ -2,18 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/domain.dart';
 import '../../../l10n.dart';
-import '../../shared/shared.dart';
 import '../../theme/theme.dart';
-import '_agent_card.dart';
+import '_agent_row.dart';
 import '_orch_common.dart';
-import '_selectable_card.dart';
+import '_orch_row.dart';
 
-const _waitingDiameter = 56.0;
-const _bannerRadius = 10.0;
-
-/// 主会话卡片：愿望摘要、权限模式与子代理数量，可点击回到主会话。
+/// 主会话行：标题「主会话」+ 权限模式 meta，第二行愿望截断；点击回到主会话。
 class MainSessionCard extends StatelessWidget {
-  /// 创建主会话卡片。
+  /// 创建主会话行。
   const MainSessionCard({
     super.key,
     required this.view,
@@ -30,6 +26,34 @@ class MainSessionCard extends StatelessWidget {
   /// 点击回调。
   final VoidCallback onTap;
 
+  String _permissionLabel() => tr('mode.${view.permissionMode.label}.name');
+
+  Widget _permission(AppTokens t, double contentWidth) {
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: contentWidth),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.shield_outlined, size: 12, color: t.textMuted),
+          SizedBox(width: t.space1),
+          Flexible(
+            child: Text(
+              _permissionLabel(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: orchTextStyle(
+                t,
+                fontSize: t.textMeta,
+                color: t.textMuted,
+                height: t.leadingCompact,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _wish(AppTokens t) {
     final wish = view.wish.trim();
     if (wish.isEmpty) {
@@ -37,12 +61,12 @@ class MainSessionCard extends StatelessWidget {
         tr('gui.orch.wish.placeholder'),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(
+        style: orchTextStyle(
+          t,
+          fontSize: t.textCode,
           color: t.textMuted,
-          fontSize: t.textMeta,
-          fontStyle: FontStyle.italic,
           height: t.leadingCompact,
-        ),
+        ).copyWith(fontStyle: FontStyle.italic),
       );
     }
     return Tooltip(
@@ -51,67 +75,53 @@ class MainSessionCard extends StatelessWidget {
         wish,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: t.text,
-          fontSize: t.textMeta,
-          height: t.leadingCompact,
-        ),
+        style: orchTextStyle(t, fontSize: t.textCode, height: t.leadingCompact),
       ),
     );
   }
 
-  Widget _permission(AppTokens t) {
-    return Wrap(
-      spacing: t.space2,
-      runSpacing: t.space1,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        StatusBadge(
-          label: view.permissionMode.label,
-          tone: BadgeTone.neutral,
-          icon: Icons.shield_outlined,
-          dense: true,
-        ),
-        Text(
-          tr(
-            'gui.orch.main.agent_count',
-            vars: {'count': '${view.agents.length}'},
-          ),
-          style: TextStyle(
-            color: t.textMuted,
-            fontSize: t.textMeta,
-            height: t.leadingCompact,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _titleRow(AppTokens t, String title) {
+  Widget _rowContent(AppTokens t, double contentWidth, String title) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: t.text,
-              fontSize: t.textBody,
-              fontWeight: t.weightSemibold,
-              height: t.leadingNormal,
-            ),
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(
+            Icons.chat_bubble_outline,
+            size: t.iconSm,
+            color: selected ? t.primary : t.textMuted,
           ),
         ),
-        if (selected) ...[
-          SizedBox(width: t.space2),
-          StatusBadge(
-            label: tr('gui.shared.current'),
-            tone: BadgeTone.info,
-            icon: Icons.check,
-            dense: true,
+        SizedBox(width: t.space2),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Wrap(
+                spacing: t.space2,
+                runSpacing: t.space1,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: orchTextStyle(
+                      t,
+                      fontSize: t.textBody,
+                      fontWeight: t.weightSemibold,
+                      height: t.leadingSnug,
+                    ),
+                  ),
+                  _permission(t, contentWidth),
+                ],
+              ),
+              SizedBox(height: t.space1),
+              _wish(t),
+            ],
           ),
-        ],
+        ),
       ],
     );
   }
@@ -120,32 +130,19 @@ class MainSessionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final title = tr('gui.orch.main.title');
-    return OrchSelectableCard(
+    return OrchRow(
       selected: selected,
       semanticLabel: title,
       onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _titleRow(t, title),
-          SizedBox(height: t.space2),
-          OrchLabeledRow(
-            label: tr('gui.orch.main.wish_label'),
-            child: _wish(t),
-          ),
-          SizedBox(height: t.space1),
-          OrchLabeledRow(
-            label: tr('gui.orch.main.permission_label'),
-            child: _permission(t),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) =>
+            _rowContent(t, constraints.maxWidth - t.iconSm - t.space2, title),
       ),
     );
   }
 }
 
-/// Orchestrator 已激活态的内容：部分失败汇总条 + 主会话卡片 + 子代理卡片列表。
+/// Orchestrator 已激活态的内容：部分失败汇总行 + 主会话行 + 子代理行列表。
 class OrchContent extends StatelessWidget {
   /// 创建已激活内容。
   const OrchContent({
@@ -182,13 +179,8 @@ class OrchContent extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: t.warningSubtle,
-          borderRadius: BorderRadius.circular(_bannerRadius),
-          border: Border.all(color: t.warning.withValues(alpha: 0.3)),
-        ),
+      child: Padding(
+        padding: EdgeInsets.only(bottom: t.space2),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -197,9 +189,10 @@ class OrchContent extends StatelessWidget {
             Expanded(
               child: Text(
                 summary,
-                style: TextStyle(
-                  color: t.warningText,
+                style: orchTextStyle(
+                  t,
                   fontSize: t.textMeta,
+                  color: t.warningText,
                   height: t.leadingCompact,
                 ),
               ),
@@ -211,44 +204,55 @@ class OrchContent extends StatelessWidget {
   }
 
   Widget _waitingDispatch(AppTokens t, bool reduceMotion) {
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: t.space3),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: _waitingDiameter,
-              height: _waitingDiameter,
-              decoration: BoxDecoration(
-                color: t.primarySubtle,
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: OrchBusyGlyph(
-                  color: t.primary,
-                  reduceMotion: reduceMotion,
-                  icon: Icons.hub_outlined,
-                ),
-              ),
-            ),
-            SizedBox(height: t.space3),
-            Text(
-              tr('gui.orch.waiting_dispatch'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: t.space3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: SizedBox(
+              width: 12,
+              height: 12,
+              child: OrchBusyGlyph(
                 color: t.textMuted,
-                fontSize: t.textMeta,
-                height: t.leadingNormal,
+                reduceMotion: reduceMotion,
+                icon: Icons.hub_outlined,
               ),
             ),
-          ],
-        ),
+          ),
+          SizedBox(width: t.space2),
+          Expanded(
+            child: Text(
+              tr('gui.orch.waiting_dispatch'),
+              style: orchTextStyle(
+                t,
+                fontSize: t.textMeta,
+                color: t.textMuted,
+                height: t.leadingCompact,
+              ),
+            ),
+          ),
+        ],
       ),
     );
+  }
+
+  List<Widget> _agentRows(bool reduceMotion) {
+    final rows = <Widget>[];
+    for (final card in view.agents) {
+      rows
+        ..add(const OrchDivider())
+        ..add(
+          AgentRowTile(
+            key: ValueKey('orch-agent-${card.agentId}'),
+            card: card,
+            selected: card.isSelected || view.selectedAgentId == card.agentId,
+            onTap: () => onSelectAgent(card.agentId),
+          ),
+        );
+    }
+    return rows;
   }
 
   @override
@@ -259,31 +263,18 @@ class OrchContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_hasPartialFailure) ...[
-          _batchBanner(t),
-          SizedBox(height: t.space2),
-        ],
+        if (_hasPartialFailure) _batchBanner(t),
         MainSessionCard(
           key: const ValueKey('orch-main-card'),
           view: view,
           selected: view.selectedAgentId == null,
           onTap: () => onSelectAgent(null),
         ),
-        SizedBox(height: t.space2),
-        if (view.agents.isEmpty)
-          _waitingDispatch(t, reduceMotion)
-        else
-          for (var i = 0; i < view.agents.length; i++) ...[
-            if (i > 0) SizedBox(height: t.space2),
-            AgentCardTile(
-              key: ValueKey('orch-agent-${view.agents[i].agentId}'),
-              card: view.agents[i],
-              selected:
-                  view.agents[i].isSelected ||
-                  view.selectedAgentId == view.agents[i].agentId,
-              onTap: () => onSelectAgent(view.agents[i].agentId),
-            ),
-          ],
+        if (view.agents.isEmpty) ...[
+          const OrchDivider(),
+          _waitingDispatch(t, reduceMotion),
+        ] else
+          ..._agentRows(reduceMotion),
       ],
     );
   }

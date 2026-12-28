@@ -78,7 +78,7 @@ class SidebarRail extends StatelessWidget {
       key: const Key('sidebar-rail'),
       decoration: BoxDecoration(
         color: t.sidebar,
-        border: Border(right: BorderSide(color: t.borderSubtle)),
+        border: Border(right: BorderSide(color: t.borderHairline)),
       ),
       child: SafeArea(
         right: false,

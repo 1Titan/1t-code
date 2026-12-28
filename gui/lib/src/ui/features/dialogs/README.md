@@ -2,7 +2,15 @@
 
 ## 职责
 
-实现 GUI 的模态弹层与首次运行引导：权限确认、askUser 提问（含子代理权限变体）、信息弹窗、模型选择、会话恢复，以及三步 Onboarding 页面。弹层统一使用本目录 `_dialog_shell.dart` 的 `DialogShell`（raised 卡片、r20、hairline、shadowLg、图标头部、右对齐按钮、Esc、Tab 闭环、关闭回焦触发元素，经 `ui/shared` 的 `showAppDialog` 展示），按钮与状态药丸复用 `ui/shared` 的 `AppButton` / `StatusBadge`，视觉只用 `context.tokens` 表达。
+实现 GUI 的模态弹层与首次运行引导：权限确认、askUser 提问（含子代理权限变体）、信息弹窗、模型选择、会话恢复，以及三步 Onboarding 页面。
+
+v3 视觉约定：
+
+- 弹层统一使用本目录 `_dialog_shell.dart` 的 `DialogShell`：`surfaceRaised` + `radiusXl`(20) + `shadowLg`（无描边，高对比主题为 `borderOverlay` 2px 且零阴影）；头部标题 18/26 w600 + 一行 meta 12 muted，图标 20 内联无圆底；底部按钮右对齐（`AppButton` medium 36 高 r10，每层 ≤1 个实心主按钮）；保留 Esc、Tab 闭环、`scopesRoute` 语义与 `showAppDialog` 回焦。
+- 弹层内部为行式列表（无嵌套 `SurfaceCard`/描边药丸）：行高 44–52、hover `rowHover`、选中/当前 `rowSelected` + 左 2px `primary` 竖条 + `gui.shared.current` 微标签，hairline 分隔；搜索/输入框 40 高 r8（`inputBg` / `inputBorder`，聚焦 2px `inputBorderFocus`）；空/错/加载态无卡。
+- 权限风险提示为左侧 2px 色条 + 图标 + 风险级别与 hint 文本；参数摘要为无边框折叠 + `codeBackground` 区块；队列序号为 meta 文本 `1 / N`。
+- 引导页 0 卡片：整页 `canvas`，顶部字标 + 跳过，底部版本 micro；单列居中 `maxWidth 560`（窄屏自适应单列）；步骤条细线 + 20px 数字圆点（当前 `primary`、完成对勾、未完成 `stepInactive`）；标题 24 w600 + 副标题 13 muted；Provider 为单选行列表（行高 52、radio + 名称/desc、hairline 分隔、选中 `rowSelected` + 左 2px 竖条、↑↓/Tab/Enter/Space）；输入框 40 高 r8；底部按钮右对齐（上一步 ghost + 下一步/完成唯一实心主按钮）。
+- 字体等宽统一 `AppTokens.fontMono.first` + `fontMono.skip(1)` fallback；数字使用 `AppTokens.tabularFeatures`；颜色只用 `context.tokens`。
 
 ## 边界
 
@@ -18,15 +26,15 @@
 - `model_picker_dialog.dart` → `ModelPickerDialog(loadModels, onSelect, currentModel)`
 - `resume_picker_dialog.dart` → `ResumePickerDialog(sessions, onSelect, onNew, onFork)`
 - `onboarding_screen.dart` → `OnboardingScreen(onSubmit, onSkip, checkCredential)`、`OnboardingDraft`、`OnboardingProvider`
-- `_dialog_common.dart`（私有辅助）→ `describeDialogError`、`dialogToneColors`、`dialogInputDecoration`、`DialogIconButton`、`DialogSkeleton`、`DialogErrorBanner`
-- `_dialog_shell.dart`（私有外壳）→ `DialogShell`（图标头部/队列槽位/`headerAction`/`footerLeading`/`maxWidth`/`scrollable`/`onEscape`）
-- `_permission_parts.dart`（`part of permission_dialog.dart`）→ 可折叠脱敏参数摘要 `_InputSummary`
+- `_dialog_common.dart`（私有辅助）→ 行/输入框常量（`kDialogRowRadius`、`kDialogRowHeight`、`kDialogFieldHeight`）、`describeDialogError`、`dialogToneColors`、`dialogInputDecoration`、`DialogIconButton`、`DialogSkeleton`、`DialogErrorBanner`
+- `_dialog_shell.dart`（私有外壳）→ `DialogShell`（内联图标头部/队列槽位/`headerAction`/`footerLeading`/`maxWidth`/`scrollable`/`onEscape`）
+- `_permission_parts.dart`（`part of permission_dialog.dart`）→ `_riskInfo`、Esc 提示、可折叠脱敏参数摘要 `_InputSummary`
 - `_onboarding_model.dart`（`part of onboarding_screen.dart`）→ `OnboardingProvider`、`OnboardingDraft` 与提供方映射辅助函数
-- `_onboarding_hero.dart`（`part of onboarding_screen.dart` 私有部件）→ 左侧 hero 面板（字标/标题/定位句/要点/版本）与数字圆点连线步骤条
-- `_onboarding_parts.dart`（`part of onboarding_screen.dart` 私有部件）→ 底部按钮、字段标签与错误、2×2 Provider 卡片、Key 显隐切换、凭据检测行
-- `_onboarding_steps.dart`（`part of onboarding_screen.dart` 私有扩展）→ 三步内容构建（Provider 网格、模型/Base URL、API Key）
-- `_model_parts.dart`（`part of model_picker_dialog.dart`）→ 模型选项行（44 高、r10、当前徽标）
-- `_resume_parts.dart`（`part of resume_picker_dialog.dart`）→ 会话行（标题、相对时间 tooltip 绝对时间、模型、事件数、当前徽标）
+- `_onboarding_hero.dart`（`part of onboarding_screen.dart` 私有部件）→ 顶部字标/跳过栏、版本 micro、细线数字步骤条
+- `_onboarding_parts.dart`（`part of onboarding_screen.dart` 私有部件）→ 右对齐底部按钮、字段标签与错误、Provider 单选行、Key 显隐切换、凭据检测行
+- `_onboarding_steps.dart`（`part of onboarding_screen.dart` 私有扩展）→ 三步内容构建（Provider 单选行列表、模型/Base URL、API Key）
+- `_model_parts.dart`（`part of model_picker_dialog.dart`）→ 模型选项行（48 高、hover/selected、当前微标签）、当前模型行与搜索/手动输入字段构建扩展
+- `_resume_parts.dart`（`part of resume_picker_dialog.dart`）→ 会话行（52 高、标题、相对时间 · 模型 · 事件数 meta、当前微标签）
 
 ## 运行与测试
 

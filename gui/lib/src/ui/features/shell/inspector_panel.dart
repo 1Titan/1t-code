@@ -6,8 +6,8 @@ import '../../shared/shared.dart';
 import '../../theme/theme.dart';
 import '../orchestrator/orchestrator_panel.dart';
 
-const double _inspectorTabRadius = 10;
 const double _inspectorButtonSize = 32;
+const double _inspectorHeaderHeight = 44;
 
 /// 右侧检查器：子代理 / 待办 / 用量三页签，使用 IndexedStack 保留滚动位置。
 class InspectorPanel extends StatelessWidget {
@@ -45,23 +45,23 @@ class InspectorPanel extends StatelessWidget {
         key: Key('inspector-tab-${tab.name}'),
         semanticLabel: _tabLabel(tab),
         selected: selected,
-        borderRadius: BorderRadius.circular(_inspectorTabRadius - 2),
+        borderRadius: BorderRadius.circular(t.radiusSm),
         onTap: () => controller.setInspectorTab(tab),
         child: AnimatedContainer(
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
               : t.durationFast,
           curve: t.easeStandard,
-          constraints: const BoxConstraints(minHeight: 30),
+          constraints: const BoxConstraints(minHeight: _inspectorButtonSize),
           alignment: Alignment.center,
-          padding: EdgeInsets.symmetric(
-            horizontal: t.space2,
-            vertical: t.space1,
-          ),
+          padding: EdgeInsets.symmetric(horizontal: t.space2),
           decoration: BoxDecoration(
-            color: selected ? t.surfaceRaised : t.surface.withValues(alpha: 0),
-            borderRadius: BorderRadius.circular(_inspectorTabRadius - 2),
-            boxShadow: selected ? [t.shadowSm] : null,
+            border: Border(
+              bottom: BorderSide(
+                color: selected ? t.primary : t.transparent,
+                width: 2,
+              ),
+            ),
           ),
           child: Text(
             _tabLabel(tab),
@@ -69,10 +69,10 @@ class InspectorPanel extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: selected ? t.primary : t.textMuted,
-              fontSize: t.textBody,
+              color: selected ? t.text : t.textMuted,
+              fontSize: t.textSm,
               fontWeight: selected ? t.weightSemibold : t.weightMedium,
-              height: t.lineHeightSm / t.textBody,
+              height: 1.4,
             ),
           ),
         ),
@@ -80,10 +80,10 @@ class InspectorPanel extends StatelessWidget {
     );
   }
 
-  Widget _header(AppTokens t) {
-    final Widget? action;
+  Widget _headerAction(AppTokens t) {
     if (onClose != null) {
-      action = FocusRing(
+      return FocusRing(
+        borderRadius: BorderRadius.circular(t.radiusSm),
         child: IconButton(
           key: const Key('inspector-close'),
           tooltip: tr('gui.shared.close'),
@@ -97,8 +97,10 @@ class InspectorPanel extends StatelessWidget {
           icon: Icon(Icons.close, size: 18, color: t.textMuted),
         ),
       );
-    } else if (onCollapse != null) {
-      action = FocusRing(
+    }
+    if (onCollapse != null) {
+      return FocusRing(
+        borderRadius: BorderRadius.circular(t.radiusSm),
         child: IconButton(
           key: const Key('inspector-collapse'),
           tooltip: tr('gui.shell.inspector.toggle'),
@@ -116,55 +118,54 @@ class InspectorPanel extends StatelessWidget {
           ),
         ),
       );
-    } else {
-      action = null;
     }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              tr('gui.shell.inspector.title'),
-              key: const Key('inspector-title'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: t.text,
-                fontSize: t.textSection,
-                fontWeight: t.weightSemibold,
-                height: t.lineHeightLg / t.textSection,
-              ),
-            ),
-          ),
-          ?action,
-        ],
-      ),
-    );
+    return const SizedBox.shrink();
   }
 
-  Widget _tabs(BuildContext context, AppTokens t, InspectorTab current) {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: t.space4),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 36),
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          color: t.surface,
-          borderRadius: BorderRadius.circular(_inspectorTabRadius),
-          border: Border.all(color: t.borderSubtle),
-        ),
+  Widget _header(AppTokens t) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: _inspectorHeaderHeight),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
         child: Row(
           children: [
-            for (final tab in InspectorTab.values)
-              _tab(context, t, tab, tab == current),
+            Expanded(
+              child: Text(
+                tr('gui.shell.inspector.title'),
+                key: const Key('inspector-title'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: t.textMuted,
+                  fontSize: t.textMeta,
+                  fontWeight: t.weightMedium,
+                  height: 1.4,
+                ),
+              ),
+            ),
+            _headerAction(t),
           ],
         ),
       ),
     );
   }
 
-  Widget _content(AppTokens t) {
+  Widget _tabs(BuildContext context, AppTokens t, InspectorTab current) {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: t.borderHairline)),
+      ),
+      padding: EdgeInsets.symmetric(horizontal: t.space2),
+      child: Row(
+        children: [
+          for (final tab in InspectorTab.values)
+            _tab(context, t, tab, tab == current),
+        ],
+      ),
+    );
+  }
+
+  Widget _content() {
     final chat = controller.chat;
     final orchestrator = controller.orchestrator;
     return IndexedStack(
@@ -199,8 +200,8 @@ class InspectorPanel extends StatelessWidget {
         return Container(
           key: const Key('inspector-panel'),
           decoration: BoxDecoration(
-            color: t.canvas,
-            border: Border(left: BorderSide(color: t.borderSubtle)),
+            color: t.panel,
+            border: Border(left: BorderSide(color: t.borderHairline)),
           ),
           child: SafeArea(
             left: false,
@@ -209,8 +210,7 @@ class InspectorPanel extends StatelessWidget {
               children: [
                 _header(t),
                 _tabs(context, t, controller.inspectorTab),
-                SizedBox(height: t.space2),
-                Expanded(child: _content(t)),
+                Expanded(child: _content()),
               ],
             ),
           ),

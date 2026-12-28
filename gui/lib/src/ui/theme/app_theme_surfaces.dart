@@ -1,7 +1,12 @@
 part of 'app_theme.dart';
 
+/// Content panel hairline: 1px `borderHairline` normal, 2px `border` in HC.
 BorderSide _panelSide(AppTokens t, bool hc) =>
     BorderSide(color: hc ? t.border : t.borderHairline, width: hc ? 2 : 1);
+
+/// Overlay edge: invisible normally (shadow only), 2px `borderOverlay` in HC.
+BorderSide _overlaySide(AppTokens t, bool hc) =>
+    hc ? BorderSide(color: t.borderOverlay, width: 2) : BorderSide.none;
 
 DialogThemeData _dialogTheme(AppTokens t, bool hc) {
   return DialogThemeData(
@@ -9,13 +14,13 @@ DialogThemeData _dialogTheme(AppTokens t, bool hc) {
     surfaceTintColor: t.surfaceRaised,
     shadowColor: t.shadowLg.color,
     elevation: hc ? 0 : 12,
-    barrierColor: t.overlay,
+    barrierColor: t.scrim,
     iconColor: t.textMuted,
     titleTextStyle: _titleStyle(t),
     contentTextStyle: _bodyStyle(t),
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(t.radiusLg),
-      side: _panelSide(t, hc),
+      borderRadius: BorderRadius.circular(t.radiusXl),
+      side: _overlaySide(t, hc),
     ),
   );
 }
@@ -24,7 +29,7 @@ CardThemeData _cardTheme(AppTokens t, bool hc) {
   return CardThemeData(
     color: t.surface,
     surfaceTintColor: _clear(t),
-    shadowColor: t.shadowSm.color,
+    shadowColor: _clear(t),
     elevation: 0,
     margin: EdgeInsets.zero,
     shape: RoundedRectangleBorder(
@@ -41,8 +46,8 @@ PopupMenuThemeData _popupMenuTheme(AppTokens t, bool hc) {
     shadowColor: t.shadowMd.color,
     elevation: hc ? 0 : 4,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(t.radiusMd),
-      side: _panelSide(t, hc),
+      borderRadius: BorderRadius.circular(t.radiusLg),
+      side: _overlaySide(t, hc),
     ),
     textStyle: _labelStyle(t),
     labelTextStyle: WidgetStatePropertyAll(_labelStyle(t)),
@@ -61,8 +66,8 @@ MenuThemeData _menuTheme(AppTokens t, bool hc) {
       padding: WidgetStatePropertyAll(EdgeInsets.all(t.space1)),
       shape: WidgetStatePropertyAll(
         RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(t.radiusMd),
-          side: _panelSide(t, hc),
+          borderRadius: BorderRadius.circular(t.radiusLg),
+          side: _overlaySide(t, hc),
         ),
       ),
     ),
@@ -80,8 +85,8 @@ SnackBarThemeData _snackBarTheme(AppTokens t, bool hc) {
     behavior: SnackBarBehavior.floating,
     insetPadding: EdgeInsets.all(t.space4),
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(t.radiusMd),
-      side: _panelSide(t, hc),
+      borderRadius: BorderRadius.circular(t.radiusLg),
+      side: _overlaySide(t, hc),
     ),
   );
 }
@@ -91,7 +96,7 @@ TooltipThemeData _tooltipTheme(AppTokens t, bool hc) {
     decoration: BoxDecoration(
       color: t.text,
       borderRadius: BorderRadius.circular(t.radiusSm),
-      border: Border.all(color: hc ? t.border : t.text, width: hc ? 2 : 1),
+      border: hc ? Border.all(color: t.border, width: 2) : null,
     ),
     textStyle: _metaStyle(t).copyWith(color: t.textInverse),
     padding: EdgeInsets.symmetric(horizontal: t.space2, vertical: t.space1),
@@ -103,13 +108,15 @@ TooltipThemeData _tooltipTheme(AppTokens t, bool hc) {
 ChipThemeData _chipTheme(AppTokens t, bool hc, Brightness brightness) {
   return ChipThemeData(
     backgroundColor: t.surface,
-    selectedColor: t.primarySubtle,
+    selectedColor: t.rowSelected,
     disabledColor: t.bgDisabled,
     checkmarkColor: t.primary,
     showCheckmark: true,
-    labelStyle: _labelStyle(t),
-    secondaryLabelStyle: _labelStyle(t),
-    side: BorderSide(color: t.border, width: hc ? 2 : 1),
+    labelStyle: _metaStyle(t),
+    secondaryLabelStyle: _metaStyle(t),
+    side: hc
+        ? BorderSide(color: t.border, width: 2)
+        : BorderSide(color: t.borderSubtle, width: 1),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(t.radiusFull),
     ),
@@ -122,8 +129,8 @@ ChipThemeData _chipTheme(AppTokens t, bool hc, Brightness brightness) {
 
 ListTileThemeData _listTileTheme(AppTokens t) {
   return ListTileThemeData(
-    tileColor: t.surface,
-    selectedTileColor: t.primarySubtle,
+    tileColor: _clear(t),
+    selectedTileColor: t.rowSelected,
     textColor: t.text,
     iconColor: t.textMuted,
     selectedColor: t.primary,
@@ -132,19 +139,15 @@ ListTileThemeData _listTileTheme(AppTokens t) {
     leadingAndTrailingTextStyle: _metaStyle(t).copyWith(color: t.textMuted),
     contentPadding: EdgeInsets.symmetric(horizontal: t.space3),
     horizontalTitleGap: t.space2,
-    minTileHeight: t.controlMd,
+    minTileHeight: t.rowStandard,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(t.radiusMd),
+      borderRadius: BorderRadius.circular(t.radiusSm),
     ),
   );
 }
 
 DividerThemeData _dividerTheme(AppTokens t, bool hc) {
-  return DividerThemeData(
-    color: hc ? t.border : t.borderSubtle,
-    thickness: hc ? 2 : 1,
-    space: 0,
-  );
+  return DividerThemeData(color: t.divider, thickness: hc ? 2 : 1, space: 0);
 }
 
 ScrollbarThemeData _scrollbarTheme(AppTokens t, bool hc) {
@@ -154,9 +157,9 @@ ScrollbarThemeData _scrollbarTheme(AppTokens t, bool hc) {
     thumbColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.dragged) ||
           states.contains(WidgetState.hovered)) {
-        return t.textMuted;
+        return t.scrollbarThumbHover;
       }
-      return t.border;
+      return t.scrollbarThumb;
     }),
     trackColor: WidgetStatePropertyAll(_clear(t)),
     trackBorderColor: WidgetStatePropertyAll(_clear(t)),

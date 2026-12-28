@@ -174,45 +174,21 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
     return KeyEventResult.handled;
   }
 
-  Widget _currentLine(AppTokens t) {
-    final current = widget.currentModel?.trim() ?? '';
-    if (current.isEmpty) return const SizedBox.shrink();
-    return Wrap(
-      spacing: t.space2,
-      runSpacing: t.space1,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text(
-          current,
-          style: TextStyle(
-            color: t.text,
-            fontSize: t.textCode,
-            fontFamily: AppTokens.fontMono.join(','),
-          ),
-        ),
-        StatusBadge(
-          label: tr('gui.shared.current'),
-          tone: BadgeTone.info,
-          icon: Icons.check,
-        ),
-      ],
-    );
-  }
-
   Widget _manualField(AppTokens t) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 44),
-      child: TextField(
-        key: const Key('model-manual-input'),
-        controller: _manualController,
-        autofocus: true,
-        onChanged: (_) => setState(() {}),
-        onSubmitted: (_) => _use(),
-        style: TextStyle(color: t.text, fontSize: t.textMd),
-        decoration: dialogInputDecoration(
-          t,
-          hintText: tr('gui.dialog.model.manualPlaceholder'),
-          prefixIcon: Icon(Icons.edit_outlined, size: t.iconSm),
+    return TextField(
+      key: const Key('model-manual-input'),
+      controller: _manualController,
+      autofocus: true,
+      onChanged: (_) => setState(() {}),
+      onSubmitted: (_) => _use(),
+      style: TextStyle(color: t.text, fontSize: t.textMd),
+      decoration: dialogInputDecoration(
+        t,
+        hintText: tr('gui.dialog.model.manualPlaceholder'),
+        prefixIcon: Icon(
+          Icons.edit_outlined,
+          size: t.iconSm,
+          color: t.textMuted,
         ),
       ),
     );
@@ -251,7 +227,7 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
             vars: {'error': _error ?? tr('gui.shared.error.unknown')},
           ),
         ),
-        SizedBox(height: t.space3),
+        SizedBox(height: t.space4),
         Align(
           alignment: Alignment.centerLeft,
           child: AppButton(
@@ -262,9 +238,9 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
             onPressed: _load,
           ),
         ),
-        SizedBox(height: t.space3),
+        SizedBox(height: t.space4),
         _manualField(t),
-        SizedBox(height: t.space2),
+        SizedBox(height: t.space3),
         _currentLine(t),
       ],
     );
@@ -286,9 +262,9 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
             height: t.leadingNormal,
           ),
         ),
-        SizedBox(height: t.space3),
+        SizedBox(height: t.space4),
         _manualField(t),
-        SizedBox(height: t.space2),
+        SizedBox(height: t.space3),
         _currentLine(t),
       ],
     );
@@ -306,13 +282,23 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
   }
 
   Widget _emptyHint(AppTokens t) {
-    return Text(
-      tr('gui.dialog.model.empty'),
-      style: TextStyle(
-        color: t.textMuted,
-        fontSize: t.textMd,
-        height: t.leadingNormal,
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: t.space3),
+      child: Text(
+        tr('gui.dialog.model.empty'),
+        style: TextStyle(
+          color: t.textMuted,
+          fontSize: t.textMd,
+          height: t.leadingNormal,
+        ),
       ),
+    );
+  }
+
+  Widget _separator(AppTokens t) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: t.space3),
+      child: SizedBox(height: 1, child: ColoredBox(color: t.divider)),
     );
   }
 
@@ -343,7 +329,7 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
                 shrinkWrap: false,
                 padding: EdgeInsets.zero,
                 itemCount: visible.length,
-                separatorBuilder: (_, _) => SizedBox(height: t.space1 / 2),
+                separatorBuilder: (_, _) => _separator(t),
                 itemBuilder: (context, i) {
                   final option = visible[i];
                   return _ModelRow(
@@ -371,9 +357,9 @@ class _ModelPickerDialogState extends State<ModelPickerDialog> {
       return DialogSkeleton(
         key: const Key('model-skeleton'),
         lines: 6,
-        lineHeight: 44,
-        gap: 2,
-        radius: 10,
+        lineHeight: _modelRowHeight,
+        gap: 1,
+        radius: 6,
       );
     }
     final Widget body;

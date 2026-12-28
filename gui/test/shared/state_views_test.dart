@@ -44,9 +44,7 @@ void main() {
     expect(find.byType(FractionallySizedBox), findsNWidgets(3));
   });
 
-  testWidgets('SurfaceCard 默认 14 圆角、hairline 描边、无阴影，selected/elevated 可切换', (
-    tester,
-  ) async {
+  testWidgets('SurfaceCard 默认平面：surface + hairline、圆角 14、无阴影', (tester) async {
     await tester.pumpWidget(
       wrapShared(
         const Column(
@@ -58,10 +56,24 @@ void main() {
               width: 200,
               child: SurfaceCard(
                 selected: true,
-                elevated: true,
+                bordered: false,
                 radius: 16,
                 child: Text('picked'),
               ),
+            ),
+            SizedBox(height: 8),
+            SizedBox(
+              width: 200,
+              child: SurfaceCard(
+                bordered: false,
+                elevated: true,
+                child: Text('floating'),
+              ),
+            ),
+            SizedBox(height: 8),
+            SizedBox(
+              width: 200,
+              child: SurfaceCard(bordered: false, child: Text('bare')),
             ),
           ],
         ),
@@ -76,19 +88,35 @@ void main() {
       return box.decoration as BoxDecoration;
     }
 
+    final t = AppTokens.light;
     final plain = decorationOf('plain');
-    expect(plain.color, AppTokens.light.surfaceRaised);
+    expect(plain.color, t.surface);
     expect(plain.borderRadius, BorderRadius.circular(14));
-    expect((plain.border! as Border).top.color, AppTokens.light.borderHairline);
+    expect((plain.border! as Border).top.color, t.borderHairline);
     expect(plain.boxShadow, isNull);
+
     final picked = decorationOf('picked');
-    expect(picked.color, AppTokens.light.primarySubtle);
+    expect(picked.color, t.rowSelected);
     expect(picked.borderRadius, BorderRadius.circular(16));
-    expect((picked.border! as Border).top.color, AppTokens.light.primary);
-    expect(picked.boxShadow, isNotEmpty);
+    expect((picked.border! as Border).top.color, t.primary);
+
+    final floating = decorationOf('floating');
+    expect(floating.border, isNull);
+    expect(floating.boxShadow, isNotEmpty);
+
+    final bare = decorationOf('bare');
+    expect(bare.border, isNull);
+    expect(bare.boxShadow, isNull);
   });
 
-  testWidgets('EmptyState 渲染图标、标题、说明与操作', (tester) async {
+  testWidgets('SurfaceCard 禁止 elevated 与 bordered 叠加', (tester) async {
+    expect(
+      () => SurfaceCard(elevated: true, child: const SizedBox()),
+      throwsAssertionError,
+    );
+  });
+
+  testWidgets('EmptyState 渲染线性图标、标题、说明与操作', (tester) async {
     var primary = 0;
     var secondary = 0;
     await tester.pumpWidget(
@@ -108,19 +136,42 @@ void main() {
     );
     expect(find.text(tr('gui.todos.empty.title')), findsOneWidget);
     expect(find.text(tr('gui.todos.empty.body')), findsOneWidget);
-    final iconBox = tester.getSize(
-      find
-          .ancestor(
-            of: find.byIcon(Icons.chat_bubble_outline),
-            matching: find.byType(Container),
-          )
-          .first,
-    );
-    expect(iconBox, const Size(56, 56));
+    final icon = tester.widget<Icon>(find.byIcon(Icons.chat_bubble_outline));
+    expect(icon.size, 24);
+    expect(icon.color, AppTokens.light.textMuted);
+    final title = tester.widget<Text>(find.text(tr('gui.todos.empty.title')));
+    expect(title.style!.fontSize, 18);
+    expect(title.style!.fontWeight, FontWeight.w600);
+    final body = tester.widget<Text>(find.text(tr('gui.todos.empty.body')));
+    expect(body.style!.fontSize, 13);
+    expect(body.style!.color, AppTokens.light.textMuted);
     await tester.tap(find.text('start'));
     await tester.tap(find.text('more'));
     expect(primary, 1);
     expect(secondary, 1);
+  });
+
+  testWidgets('LoadingState 骨架条使用 rowHover 与 radiusSm', (tester) async {
+    await tester.pumpWidget(
+      wrapShared(const LoadingState(delay: Duration.zero)),
+    );
+    await tester.pump(const Duration(milliseconds: 1));
+    final containers = tester.widgetList<Container>(
+      find.descendant(
+        of: find.byType(LoadingState),
+        matching: find.byType(Container),
+      ),
+    );
+    final bars = containers
+        .map((c) => c.decoration)
+        .whereType<BoxDecoration>()
+        .toList();
+    expect(bars, isNotEmpty);
+    for (final decoration in bars) {
+      expect(decoration.color, AppTokens.light.rowHover);
+      expect(decoration.borderRadius, BorderRadius.circular(6));
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('ErrorState 展示详情并触发重试与次操作', (tester) async {
@@ -144,6 +195,9 @@ void main() {
     expect(find.text(tr('gui.chat.error.title')), findsOneWidget);
     expect(find.text(tr('gui.shared.error.unknown')), findsOneWidget);
     expect(find.text('gateway timeout'), findsOneWidget);
+    final errorIcon = tester.widget<Icon>(find.byIcon(Icons.error_outline));
+    expect(errorIcon.size, 24);
+    expect(errorIcon.color, AppTokens.light.dangerText);
     await tester.tap(find.text(tr('gui.shared.retry')));
     await tester.tap(find.text('settings'));
     expect(retries, 1);

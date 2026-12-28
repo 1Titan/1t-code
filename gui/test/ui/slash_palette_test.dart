@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,7 +8,7 @@ import 'package:one_t_code_gui/src/ui/features/composer/slash_palette.dart';
 import 'package:one_t_code_gui/src/ui/theme/theme.dart';
 
 const Map<String, String> _messages = {
-  'gui.slash.empty': 'No matching commands',
+  'gui.slash.empty': 'No matching commands. Press Esc to close.',
   'gui.slash.source.builtin': 'Built-in',
   'gui.slash.source.custom': 'Custom',
   'gui.slash.source.skill': 'Skill',
@@ -40,6 +42,7 @@ Widget _wrap(
   Brightness brightness = Brightness.light,
   TextScaler textScaler = TextScaler.noScaling,
   bool disableAnimations = false,
+  bool highContrast = false,
 }) {
   return MaterialApp(
     theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
@@ -48,6 +51,7 @@ Widget _wrap(
         data: MediaQuery.of(context).copyWith(
           textScaler: textScaler,
           disableAnimations: disableAnimations,
+          highContrast: highContrast,
           size: const Size(800, 700),
         ),
         child: Scaffold(body: Center(child: child)),
@@ -118,6 +122,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Custom'), findsOneWidget);
     expect(find.text('Skill'), findsOneWidget);
+    expect(find.text('Built-in'), findsNothing, reason: '内置命令不显示来源标签');
     expect(find.byIcon(Icons.terminal), findsNWidgets(items.length));
     final icons = tester.widgetList<Icon>(find.byIcon(Icons.terminal));
     expect(
@@ -129,16 +134,20 @@ void main() {
       find.byKey(const ValueKey('slash-tile-model')),
     );
     final decoration = selectedBox.decoration! as BoxDecoration;
-    expect(decoration.color, AppTokens.light.primarySubtle);
+    expect(decoration.color, AppTokens.light.rowSelected);
     expect(decoration.border, isNull);
     final selectedBar = tester.widget<AnimatedContainer>(
       find.byKey(const ValueKey('slash-tile-bar-model')),
     );
-    expect(selectedBar.constraints?.maxWidth, 3);
+    expect(selectedBar.constraints?.maxWidth, 2);
     final plainBar = tester.widget<AnimatedContainer>(
       find.byKey(const ValueKey('slash-tile-bar-mode')),
     );
     expect(plainBar.constraints?.maxWidth, 0);
+    expect(
+      tester.getSize(find.byKey(const ValueKey('slash-tile-model'))).height,
+      40,
+    );
 
     final selectedSemantics = tester.getSemantics(
       find.byKey(const ValueKey('slash-tile-model')),
@@ -146,7 +155,7 @@ void main() {
     expect(
       selectedSemantics,
       matchesSemantics(
-        label: '/model Switch model Built-in',
+        label: '/model Switch model',
         isButton: true,
         isSelected: true,
         hasSelectedState: true,
@@ -179,9 +188,61 @@ void main() {
         ),
       ),
     );
-    expect(find.text('No matching commands'), findsOneWidget);
+    expect(
+      find.text('No matching commands. Press Esc to close.'),
+      findsOneWidget,
+    );
     expect(find.byIcon(Icons.search_off), findsOneWidget);
     handle.dispose();
+  });
+
+  testWidgets('浮层外观：surfaceRaised + shadowLg + 圆角 14，普通主题无描边', (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 420,
+          child: SlashPalette(
+            items: _mixedItems(),
+            highlightedIndex: 0,
+            onSelected: _noop,
+          ),
+        ),
+      ),
+    );
+    final palette = tester.widget<Container>(
+      find.byKey(const Key('slash-palette')),
+    );
+    final decoration = palette.decoration! as BoxDecoration;
+    expect(decoration.color, AppTokens.light.surfaceRaised);
+    expect(
+      decoration.borderRadius,
+      BorderRadius.circular(AppTokens.light.radiusLg),
+    );
+    expect(decoration.border, isNull);
+    expect(decoration.boxShadow, isNotNull);
+    expect(decoration.boxShadow!.single, AppTokens.light.shadowLg);
+  });
+
+  testWidgets('高对比主题：零阴影 + borderOverlay 边框', (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 420,
+          child: SlashPalette(
+            items: _mixedItems(),
+            highlightedIndex: 0,
+            onSelected: _noop,
+          ),
+        ),
+        highContrast: true,
+      ),
+    );
+    final palette = tester.widget<Container>(
+      find.byKey(const Key('slash-palette')),
+    );
+    final decoration = palette.decoration! as BoxDecoration;
+    expect(decoration.boxShadow, isNull);
+    expect(decoration.border, isNotNull);
   });
 
   testWidgets('列表项可被 Tab 聚焦并用 Enter 激活', (tester) async {
@@ -228,7 +289,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     final paletteSize = tester.getSize(find.byKey(const Key('slash-palette')));
-    expect(paletteSize.height, lessThanOrEqualTo(360));
+    expect(paletteSize.height, lessThanOrEqualTo(328));
     expect(find.byType(Scrollbar), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, -600));
     await tester.pumpAndSettle();
@@ -274,6 +335,46 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('/mode'), findsOneWidget);
   });
+
+  testWidgets('亮/暗主题面板文本与标签对比度达标', (tester) async {
+    for (final tokens in [AppTokens.light, AppTokens.dark]) {
+      expect(
+        _contrast(tokens.textMuted, tokens.surfaceRaised),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrast(tokens.text, tokens.rowSelected),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrast(tokens.badgeNeutralText, tokens.badgeNeutralBg),
+        greaterThanOrEqualTo(4.5),
+      );
+    }
+  });
+}
+
+double _luminance(Color color) {
+  final argb = color.toARGB32();
+  double channel(int value) {
+    final s = value / 255.0;
+    return s <= 0.04045
+        ? s / 12.92
+        : math.pow((s + 0.055) / 1.055, 2.4).toDouble();
+  }
+
+  final r = channel((argb >> 16) & 0xFF);
+  final g = channel((argb >> 8) & 0xFF);
+  final b = channel(argb & 0xFF);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+double _contrast(Color foreground, Color background) {
+  final a = _luminance(foreground);
+  final b = _luminance(background);
+  final hi = math.max(a, b);
+  final lo = math.min(a, b);
+  return (hi + 0.05) / (lo + 0.05);
 }
 
 void _noop(SlashPaletteItem item) {}

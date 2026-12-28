@@ -8,7 +8,6 @@ import 'status_badge.dart';
 
 const _dialogMaxWidth = 560.0;
 const _confirmMaxWidth = 440.0;
-const _iconSlotSize = 40.0;
 
 /// 以模态方式显示弹窗；关闭后焦点回到触发元素（元素已销毁时忽略）。
 Future<T?> showAppDialog<T>({
@@ -18,7 +17,7 @@ Future<T?> showAppDialog<T>({
   final trigger = FocusManager.instance.primaryFocus;
   final result = await showDialog<T>(
     context: context,
-    barrierColor: context.tokens.overlay,
+    barrierColor: context.tokens.scrim,
     barrierDismissible: false,
     builder: builder,
   );
@@ -58,7 +57,7 @@ class AppDialog extends StatefulWidget {
   /// 底部操作按钮行（按顺序从左到右）。
   final List<Widget> actions;
 
-  /// 可选头部图标（40px 圆形语气衬底）。
+  /// 可选头部内联图标（20px 线性图标，语气色，无圆形衬底）。
   final IconData? icon;
 
   /// 头部图标语气。
@@ -102,47 +101,41 @@ class _AppDialogState extends State<AppDialog> {
   }
 
   Widget _iconSlot(AppTokens t) {
-    final tone = widget.iconTone;
-    return Container(
-      width: _iconSlotSize,
-      height: _iconSlotSize,
-      decoration: BoxDecoration(
-        color: StatusBadge.backgroundFor(t, tone),
-        shape: BoxShape.circle,
-      ),
-      alignment: Alignment.center,
-      child: Icon(
-        widget.icon,
-        size: 20,
-        color: StatusBadge.foregroundFor(t, tone),
-      ),
+    return Icon(
+      widget.icon,
+      size: t.iconMd,
+      color: StatusBadge.foregroundFor(t, widget.iconTone),
     );
   }
+
+  TextStyle _titleStyle(AppTokens t) => TextStyle(
+    color: t.text,
+    fontFamily: AppTokens.fontText.first,
+    fontFamilyFallback: AppTokens.fontText.sublist(1),
+    fontSize: t.textTitle,
+    fontWeight: t.weightSemibold,
+    height: t.leadingCompact,
+    fontFeatures: AppTokens.tabularFeatures,
+  );
+
+  TextStyle _messageStyle(AppTokens t) => TextStyle(
+    color: t.textMuted,
+    fontFamily: AppTokens.fontText.first,
+    fontFamilyFallback: AppTokens.fontText.sublist(1),
+    fontSize: t.textCode,
+    height: t.leadingNormal,
+    fontFeatures: AppTokens.tabularFeatures,
+  );
 
   Widget _titles(AppTokens t) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          widget.title,
-          style: TextStyle(
-            color: t.text,
-            fontSize: t.textTitle,
-            fontWeight: t.weightSemibold,
-            height: t.leadingTight,
-          ),
-        ),
+        Text(widget.title, style: _titleStyle(t)),
         if (widget.message != null) ...[
           SizedBox(height: t.space1),
-          Text(
-            widget.message!,
-            style: TextStyle(
-              color: t.textMuted,
-              fontSize: t.textBody,
-              height: t.leadingNormal,
-            ),
-          ),
+          Text(widget.message!, style: _messageStyle(t)),
         ],
       ],
     );
@@ -160,7 +153,13 @@ class _AppDialogState extends State<AppDialog> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (widget.icon != null) ...[_iconSlot(t), SizedBox(width: t.space3)],
+        if (widget.icon != null) ...[
+          Padding(
+            padding: EdgeInsets.only(top: t.space1),
+            child: _iconSlot(t),
+          ),
+          SizedBox(width: t.space2),
+        ],
         Expanded(child: _titles(t)),
         if (trailing != null) ...[SizedBox(width: t.space2), trailing],
         if (close != null) ...[SizedBox(width: t.space1), close],
@@ -173,22 +172,21 @@ class _AppDialogState extends State<AppDialog> {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: t.surfaceRaised,
-        borderRadius: BorderRadius.circular(t.radiusLg),
-        border: Border.all(
-          color: t.borderHairline,
-          width: highContrast ? 2 : 1,
-        ),
+        borderRadius: BorderRadius.circular(t.radiusXl),
+        border: highContrast
+            ? Border.all(color: t.borderOverlay, width: 2)
+            : null,
         boxShadow: highContrast ? null : [t.shadowLg],
       ),
       child: Padding(
-        padding: EdgeInsets.all(t.space6),
+        padding: EdgeInsets.all(t.space5),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _header(t),
             if (widget.child != null) ...[
-              SizedBox(height: t.space5),
+              SizedBox(height: t.space4),
               Flexible(child: SingleChildScrollView(child: widget.child)),
             ],
             if (widget.actions.isNotEmpty) ...[
@@ -222,9 +220,9 @@ class _AppDialogState extends State<AppDialog> {
             explicitChildNodes: true,
             label: widget.title,
             child: Dialog(
-              backgroundColor: t.surface.withValues(alpha: 0),
-              surfaceTintColor: t.surface.withValues(alpha: 0),
-              shadowColor: t.surface.withValues(alpha: 0),
+              backgroundColor: t.transparent,
+              surfaceTintColor: t.transparent,
+              shadowColor: t.transparent,
               elevation: 0,
               insetPadding: EdgeInsets.all(t.space6),
               child: ConstrainedBox(

@@ -1,11 +1,10 @@
 part of 'orchestrator_panel.dart';
 
 const _dash = '—';
-const _groupCardRadius = 14.0;
-const _metricRadius = 10.0;
-const _labelColumnWidth = 96.0;
+const _costFontSize = 20.0;
+const _sectionGap = 20.0;
 
-/// StatsPanel 的内容体：分组卡片（模型与权限、Token 网格、费用、会话信息）。
+/// StatsPanel 的内容体：定义列表风格的分区（身份 / Token 用量 / 费用 / 会话）。
 class StatsContent extends StatelessWidget {
   /// 创建用量内容。
   const StatsContent({
@@ -34,17 +33,12 @@ class StatsContent extends StatelessWidget {
     final mode = tr('mode.${s.mode.label}.name');
     final level = tr('thinking.level.${s.thinkingLevel.name}');
     final desc = tr('thinking.desc.${s.thinkingLevel.name}');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
+    return _DefList(
       children: [
-        _KeyValueRow(label: tr('gui.stats.model'), value: _orDash(s.model)),
-        _KeyValueRow(
-          label: tr('gui.stats.provider'),
-          value: _orDash(s.provider),
-        ),
-        _KeyValueRow(label: tr('gui.stats.permission_mode'), value: mode),
-        _KeyValueRow(
+        _DefRow(label: tr('gui.stats.model'), value: _orDash(s.model)),
+        _DefRow(label: tr('gui.stats.provider'), value: _orDash(s.provider)),
+        _DefRow(label: tr('gui.stats.permission_mode'), value: mode),
+        _DefRow(
           label: tr('gui.stats.thinking_level'),
           value: level,
           hint: desc,
@@ -53,49 +47,30 @@ class StatsContent extends StatelessWidget {
     );
   }
 
-  Widget _tokenPair(
-    String leftLabel,
-    String leftValue,
-    String rightLabel,
-    String rightValue,
-  ) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: _MetricCard(label: leftLabel, value: leftValue),
-        ),
-        SizedBox(width: 8),
-        Expanded(
-          child: _MetricCard(label: rightLabel, value: rightValue),
-        ),
-      ],
-    );
-  }
-
   Widget _tokens(EngineSessionSnapshot s) {
     final usage = s.usage;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
+    return _DefList(
       children: [
-        _tokenPair(
-          tr('gui.stats.tokens.input'),
-          formatTokens(usage.inputTokens),
-          tr('gui.stats.tokens.output'),
-          formatTokens(usage.outputTokens),
+        _DefRow(
+          label: tr('gui.stats.tokens.input'),
+          value: formatTokens(usage.inputTokens),
         ),
-        SizedBox(height: 8),
-        _tokenPair(
-          tr('gui.stats.tokens.cache_read'),
-          formatTokens(usage.cacheReadTokens),
-          tr('gui.stats.tokens.cache_write'),
-          formatTokens(usage.cacheWriteTokens),
+        _DefRow(
+          label: tr('gui.stats.tokens.output'),
+          value: formatTokens(usage.outputTokens),
         ),
-        SizedBox(height: 8),
-        _TotalMetric(
+        _DefRow(
+          label: tr('gui.stats.tokens.cache_read'),
+          value: formatTokens(usage.cacheReadTokens),
+        ),
+        _DefRow(
+          label: tr('gui.stats.tokens.cache_write'),
+          value: formatTokens(usage.cacheWriteTokens),
+        ),
+        _DefRow(
           label: tr('gui.stats.tokens.total'),
           value: formatTokens(usage.total),
+          emphasized: true,
         ),
       ],
     );
@@ -110,7 +85,7 @@ class StatsContent extends StatelessWidget {
           formatCost(s.cost),
           style: orchMonoStyle(
             t,
-            fontSize: t.textTitle,
+            fontSize: _costFontSize,
             fontWeight: t.weightSemibold,
             height: t.leadingCompact,
           ),
@@ -118,9 +93,10 @@ class StatsContent extends StatelessWidget {
         SizedBox(height: t.space1),
         Text(
           tr('gui.stats.compactions', vars: {'count': '${s.compactionCount}'}),
-          style: TextStyle(
-            color: t.textMuted,
+          style: orchTextStyle(
+            t,
             fontSize: t.textMeta,
+            color: t.textMuted,
             height: t.leadingCompact,
           ),
         ),
@@ -130,19 +106,16 @@ class StatsContent extends StatelessWidget {
 
   Widget _session(EngineSessionSnapshot s) {
     final path = sessionPath?.trim() ?? '';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      spacing: 10,
+    return _DefList(
       children: [
-        _CopyField(
+        _CopyRow(
           fieldId: 'session_id',
           label: tr('gui.stats.session_id'),
           value: s.sessionId,
         ),
-        _CopyField(fieldId: 'cwd', label: tr('gui.stats.cwd'), value: s.cwd),
+        _CopyRow(fieldId: 'cwd', label: tr('gui.stats.cwd'), value: s.cwd),
         if (path.isNotEmpty)
-          _CopyField(
+          _CopyRow(
             fieldId: 'session_path',
             label: tr('gui.stats.session_path'),
             value: path,
@@ -174,16 +147,13 @@ class StatsContent extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          _GroupCard(
-            title: tr('gui.stats.group.identity'),
-            child: _identity(s),
-          ),
-          SizedBox(height: 12),
-          _GroupCard(title: tr('gui.stats.tokens'), child: _tokens(s)),
-          SizedBox(height: 12),
-          _GroupCard(title: tr('gui.stats.cost'), child: _cost(t, s)),
-          SizedBox(height: 12),
-          _GroupCard(title: tr('gui.stats.group.session'), child: _session(s)),
+          _Section(title: tr('gui.stats.group.identity'), child: _identity(s)),
+          const SizedBox(height: _sectionGap),
+          _Section(title: tr('gui.stats.tokens'), child: _tokens(s)),
+          const SizedBox(height: _sectionGap),
+          _Section(title: tr('gui.stats.cost'), child: _cost(t, s)),
+          const SizedBox(height: _sectionGap),
+          _Section(title: tr('gui.stats.group.session'), child: _session(s)),
         ],
       ),
     );
@@ -194,23 +164,7 @@ class StatsContent extends StatelessWidget {
     final t = context.tokens;
     return SingleChildScrollView(
       padding: EdgeInsets.all(t.space4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            tr('gui.stats.panel.title'),
-            style: TextStyle(
-              color: t.text,
-              fontSize: t.textSection,
-              fontWeight: t.weightSemibold,
-              height: t.leadingSnug,
-            ),
-          ),
-          SizedBox(height: t.space3),
-          _body(context, t),
-        ],
-      ),
+      child: _body(context, t),
     );
   }
 }

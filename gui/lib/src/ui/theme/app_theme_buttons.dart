@@ -19,7 +19,7 @@ ButtonStyle _filledButtonStyle(AppTokens t, bool highContrast) {
     ),
     minimumSize: WidgetStatePropertyAll(Size(0, t.controlMd)),
     padding: WidgetStatePropertyAll(
-      EdgeInsets.symmetric(horizontal: t.space4, vertical: t.space2),
+      EdgeInsets.symmetric(horizontal: t.space3, vertical: t.space1),
     ),
     textStyle: WidgetStatePropertyAll(_labelStyle(t)),
     animationDuration: t.durationFast,
@@ -32,7 +32,7 @@ ButtonStyle _outlinedButtonStyle(AppTokens t, bool highContrast) {
     backgroundColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) return t.bgDisabled;
       if (states.contains(WidgetState.pressed)) return t.overlayActive;
-      if (states.contains(WidgetState.hovered)) return t.overlayHover;
+      if (states.contains(WidgetState.hovered)) return t.rowHover;
       return t.surface;
     }),
     foregroundColor: WidgetStateProperty.resolveWith(
@@ -41,17 +41,20 @@ ButtonStyle _outlinedButtonStyle(AppTokens t, bool highContrast) {
     ),
     overlayColor: WidgetStatePropertyAll(_clear(t)),
     side: WidgetStateProperty.resolveWith((states) {
-      final color = states.contains(WidgetState.disabled)
-          ? t.borderSubtle
-          : t.border;
-      return BorderSide(color: color, width: highContrast ? 2 : 1);
+      if (highContrast) {
+        final color = states.contains(WidgetState.disabled)
+            ? t.borderSubtle
+            : t.border;
+        return BorderSide(color: color, width: 2);
+      }
+      return BorderSide(color: t.borderSubtle, width: 1);
     }),
     shape: WidgetStatePropertyAll(
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(t.radiusMd)),
     ),
     minimumSize: WidgetStatePropertyAll(Size(0, t.controlMd)),
     padding: WidgetStatePropertyAll(
-      EdgeInsets.symmetric(horizontal: t.space4, vertical: t.space2),
+      EdgeInsets.symmetric(horizontal: t.space3, vertical: t.space1),
     ),
     textStyle: WidgetStatePropertyAll(_labelStyle(t)),
     animationDuration: t.durationFast,
@@ -63,7 +66,7 @@ ButtonStyle _textButtonStyle(AppTokens t, bool highContrast) {
     backgroundColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) return t.bgDisabled;
       if (states.contains(WidgetState.pressed)) return t.overlayActive;
-      if (states.contains(WidgetState.hovered)) return t.overlayHover;
+      if (states.contains(WidgetState.hovered)) return t.rowHover;
       return _clear(t);
     }),
     foregroundColor: WidgetStateProperty.resolveWith(
@@ -76,7 +79,7 @@ ButtonStyle _textButtonStyle(AppTokens t, bool highContrast) {
     ),
     minimumSize: WidgetStatePropertyAll(Size(0, t.controlMd)),
     padding: WidgetStatePropertyAll(
-      EdgeInsets.symmetric(horizontal: t.space4, vertical: t.space2),
+      EdgeInsets.symmetric(horizontal: t.space3, vertical: t.space1),
     ),
     textStyle: WidgetStatePropertyAll(_labelStyle(t)),
     animationDuration: t.durationFast,
@@ -92,17 +95,17 @@ ButtonStyle _iconButtonStyle(AppTokens t, bool highContrast) {
       if (states.contains(WidgetState.disabled)) return t.textDisabled;
       if (states.contains(WidgetState.pressed)) return t.primaryActive;
       if (states.contains(WidgetState.selected)) return t.primary;
-      return t.text;
+      return t.textMuted;
     }),
     backgroundColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) return _clear(t);
       if (states.contains(WidgetState.pressed)) return t.overlayActive;
-      if (states.contains(WidgetState.selected)) return t.primarySubtle;
-      if (states.contains(WidgetState.hovered)) return t.overlayHover;
+      if (states.contains(WidgetState.selected)) return t.rowSelected;
+      if (states.contains(WidgetState.hovered)) return t.rowHover;
       return _clear(t);
     }),
     overlayColor: WidgetStatePropertyAll(_clear(t)),
-    side: WidgetStatePropertyAll(BorderSide(color: _clear(t))),
+    side: const WidgetStatePropertyAll(BorderSide.none),
     shape: WidgetStatePropertyAll(
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(t.radiusMd)),
     ),
@@ -114,9 +117,9 @@ ButtonStyle _segmentedButtonStyle(AppTokens t, bool highContrast) {
   return ButtonStyle(
     backgroundColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) return t.bgDisabled;
-      if (states.contains(WidgetState.selected)) return t.primarySubtle;
+      if (states.contains(WidgetState.selected)) return t.rowSelected;
       if (states.contains(WidgetState.pressed)) return t.overlayActive;
-      if (states.contains(WidgetState.hovered)) return t.overlayHover;
+      if (states.contains(WidgetState.hovered)) return t.rowHover;
       return t.surface;
     }),
     foregroundColor: WidgetStateProperty.resolveWith((states) {
@@ -126,9 +129,12 @@ ButtonStyle _segmentedButtonStyle(AppTokens t, bool highContrast) {
     }),
     overlayColor: WidgetStatePropertyAll(_clear(t)),
     side: WidgetStatePropertyAll(
-      BorderSide(color: t.border, width: highContrast ? 2 : 1),
+      highContrast ? BorderSide(color: t.border, width: 2) : BorderSide.none,
     ),
-    minimumSize: WidgetStatePropertyAll(Size(0, t.controlSm)),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(t.radiusMd)),
+    ),
+    minimumSize: WidgetStatePropertyAll(Size(0, t.controlMd)),
     padding: WidgetStatePropertyAll(
       EdgeInsets.symmetric(horizontal: t.space3, vertical: t.space1),
     ),
@@ -148,11 +154,11 @@ InputDecorationThemeData _inputTheme(AppTokens t, bool hc) {
   final base = hc ? 1.0 : 0.0;
   return InputDecorationThemeData(
     filled: true,
-    fillColor: t.surface,
+    fillColor: t.inputBg,
     isDense: true,
     contentPadding: EdgeInsets.symmetric(
       horizontal: t.space3,
-      vertical: t.space2,
+      vertical: t.space1,
     ),
     constraints: BoxConstraints(minHeight: t.controlMd),
     hintStyle: _bodyStyle(t).copyWith(color: t.textMuted),
@@ -161,9 +167,9 @@ InputDecorationThemeData _inputTheme(AppTokens t, bool hc) {
     helperStyle: _metaStyle(t).copyWith(color: t.textMuted),
     errorStyle: _metaStyle(t).copyWith(color: t.dangerText),
     errorMaxLines: 3,
-    border: _outlineBorder(t, t.border, 1 + base),
-    enabledBorder: _outlineBorder(t, t.border, 1 + base),
-    focusedBorder: _outlineBorder(t, t.focusRing, 2 + base),
+    border: _outlineBorder(t, t.inputBorder, 1 + base),
+    enabledBorder: _outlineBorder(t, t.inputBorder, 1 + base),
+    focusedBorder: _outlineBorder(t, t.inputBorderFocus, 2 + base),
     errorBorder: _outlineBorder(t, t.danger, 1 + base),
     focusedErrorBorder: _outlineBorder(t, t.danger, 2 + base),
     disabledBorder: _outlineBorder(t, t.borderSubtle, 1 + base),

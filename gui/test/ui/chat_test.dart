@@ -86,12 +86,14 @@ void main() {
       expect(
         decoration.borderRadius,
         const BorderRadius.only(
-          topLeft: Radius.circular(16),
-          topRight: Radius.circular(16),
-          bottomLeft: Radius.circular(16),
+          topLeft: Radius.circular(14),
+          topRight: Radius.circular(14),
+          bottomLeft: Radius.circular(14),
           bottomRight: Radius.circular(4),
         ),
       );
+      expect(decoration.border, isNull);
+      expect(decoration.boxShadow, isNull);
       final bubbleText = tester.widget<Text>(find.text('短问题'));
       expect(bubbleText.style?.color, AppTokens.light.chatUserText);
 
@@ -101,35 +103,44 @@ void main() {
       expect(bubbleRect.left, greaterThan(tileRect.left + 40));
     });
 
-    testWidgets('助手消息含 28px 头像、1t-code 名称与 assistantSurface 卡片', (
-      tester,
-    ) async {
+    testWidgets('助手消息：24px 字标头像、1t-code 名称、正文直接铺画布无卡片', (tester) async {
       await _pump(tester, MessageTile(item: AssistantItem(text: '回复正文')));
 
       expect(find.text('1t-code'), findsOneWidget);
       final avatar = find
-          .ancestor(
-            of: find.byIcon(Icons.auto_awesome),
-            matching: find.byType(Container),
-          )
+          .ancestor(of: find.text('1t'), matching: find.byType(Container))
           .first;
-      expect(tester.getSize(avatar), const Size(28, 28));
-
-      final card = tester.widget<Container>(
-        find
-            .ancestor(
-              of: find.byType(MarkdownView),
-              matching: find.byType(Container),
-            )
-            .first,
-      );
-      final decoration = card.decoration! as BoxDecoration;
-      expect(decoration.color, AppTokens.light.chatAssistantSurface);
+      expect(tester.getSize(avatar), const Size(24, 24));
+      final avatarDecoration = tester.widget<Container>(avatar).decoration!;
       expect(
-        (decoration.border! as Border).top.color,
-        AppTokens.light.borderHairline,
+        (avatarDecoration as BoxDecoration).color,
+        AppTokens.light.primarySubtle,
       );
-      expect(decoration.borderRadius, BorderRadius.circular(14));
+      expect(avatarDecoration.borderRadius, BorderRadius.circular(6));
+
+      // v3：助手正文不再使用 chatAssistantSurface 卡片/边框/阴影。
+      expect(find.byType(SurfaceCard), findsNothing);
+      for (final element
+          in find
+              .descendant(
+                of: find.byType(MessageTile),
+                matching: find.byType(Container),
+              )
+              .evaluate()) {
+        final decoration = (element.widget as Container).decoration;
+        if (decoration is BoxDecoration) {
+          expect(decoration.color, isNot(AppTokens.light.chatAssistantSurface));
+          expect(decoration.boxShadow, isNull);
+          expect(decoration.border, isNull);
+        }
+      }
+      expect(find.byType(MarkdownView), findsOneWidget);
+    });
+
+    testWidgets('助手正文列最大宽 660，超出画布时受限', (tester) async {
+      await _pump(tester, MessageTile(item: AssistantItem(text: '回复正文')));
+      final markdown = tester.getRect(find.byType(MarkdownView));
+      expect(markdown.width, lessThanOrEqualTo(660));
     });
 
     testWidgets('D-01 ToolItem 在 MessageTile 中渲染 ToolCard 五状态', (tester) async {
@@ -181,6 +192,21 @@ void main() {
       expect(find.text('gui.chat.error.title'), findsOneWidget);
       expect(find.text('网络连接失败，请检查网络后重试'), findsOneWidget);
       expect(find.text('gui.chat.error.retry'), findsOneWidget);
+      // v3：错误条目无红卡，只用左侧 danger 竖线 + 行内文案。
+      for (final element
+          in find
+              .descendant(
+                of: find.byType(MessageTile),
+                matching: find.byType(Container),
+              )
+              .evaluate()) {
+        final decoration = (element.widget as Container).decoration;
+        if (decoration is BoxDecoration) {
+          expect(decoration.color, isNot(AppTokens.light.dangerSubtle));
+          expect(decoration.boxShadow, isNull);
+        }
+      }
+      expect(find.byIcon(Icons.error_outline), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('chat-error-retry')));
       await tester.pump();

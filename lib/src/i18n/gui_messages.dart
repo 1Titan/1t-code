@@ -2,6 +2,7 @@
 /// 每个键 zh/en 成对且共享同一组 `{vars}` 占位符。
 const Map<String, Map<String, String>> kGuiMessages = {
   'gui.app.title': {'zh': '1t-code', 'en': '1t-code'},
+  'gui.app.bootError.title': {'zh': '启动失败', 'en': 'Startup failed'},
   'gui.shared.current': {'zh': '当前', 'en': 'Current'},
   'gui.shared.retry': {'zh': '重试', 'en': 'Retry'},
   'gui.shared.cancel': {'zh': '取消', 'en': 'Cancel'},
@@ -33,10 +34,10 @@ const Map<String, Map<String, String>> kGuiMessages = {
   'gui.shell.sessions': {'zh': '会话', 'en': 'Sessions'},
   'gui.shell.recentSessions': {'zh': '最近会话', 'en': 'Recent chats'},
   'gui.shell.untitledChat': {'zh': '新对话', 'en': 'New chat'},
-  'gui.shell.stats.tokens': {'zh': '{tokens} tokens', 'en': '{tokens} tokens'},
+  'gui.shell.stats.tokens': {'zh': '{tokens} Token', 'en': '{tokens} tokens'},
   'gui.shell.stats.tooltip': {
-    'zh': '用量 {tokens} tokens · 费用 {cost}',
-    'en': 'Usage {tokens} tokens · cost {cost}'
+    'zh': 'Token 用量：{tokens} · 估算费用：{cost}',
+    'en': 'Usage: {tokens} tokens · Estimated cost: {cost}'
   },
   'gui.shell.allSessions': {'zh': '全部会话…', 'en': 'All sessions…'},
   'gui.shell.todos': {'zh': '待办', 'en': 'To-dos'},
@@ -53,8 +54,8 @@ const Map<String, Map<String, String>> kGuiMessages = {
   'gui.shell.theme.dark': {'zh': '深色', 'en': 'Dark'},
   'gui.shell.connection.connected': {'zh': '已连接', 'en': 'Connected'},
   'gui.shell.connection.connecting': {'zh': '连接中…', 'en': 'Connecting…'},
-  'gui.shell.connection.disconnected': {'zh': '未连接', 'en': 'Disconnected'},
-  'gui.shell.connection.error': {'zh': '连接出错', 'en': 'Connection error'},
+  'gui.shell.connection.disconnected': {'zh': '未连接引擎', 'en': 'Not connected'},
+  'gui.shell.connection.error': {'zh': '连接失败', 'en': 'Connection failed'},
   'gui.shell.connection.mcpWarning': {
     'zh': '{count} 个 MCP 服务未连接',
     'en': '{count} MCP servers not connected'
@@ -85,6 +86,7 @@ const Map<String, Map<String, String>> kGuiMessages = {
     'zh': '模型列表部分加载失败 · 查看详情',
     'en': 'Some models failed to load · View details'
   },
+  'gui.shell.partialFailures.viewDetails': {'zh': '查看详情', 'en': 'View details'},
   'gui.confirm.newSession.title': {
     'zh': '放弃当前会话并新建？',
     'en': 'Discard current session and start new?'
@@ -144,9 +146,8 @@ const Map<String, Map<String, String>> kGuiMessages = {
   'gui.chat.streaming': {'zh': '正在生成…', 'en': 'Generating…'},
   'gui.chat.empty.title': {'zh': '开始新的对话', 'en': 'Start a new conversation'},
   'gui.chat.empty.body': {
-    'zh': '输入问题或粘贴代码，Enter 发送，Shift+Enter 换行',
-    'en':
-        'Ask a question or paste code. Enter to send, Shift+Enter for a new line'
+    'zh': '输入问题或粘贴代码，或从下方选择示例',
+    'en': 'Ask a question or paste code, or pick an example below'
   },
   'gui.chat.empty.chip1': {
     'zh': '解释代码库结构',
@@ -190,9 +191,9 @@ const Map<String, Map<String, String>> kGuiMessages = {
   'gui.chat.tool.newFile': {'zh': '新文件', 'en': 'New file'},
   'gui.chat.tool.diff.added': {'zh': '新增', 'en': 'Added'},
   'gui.chat.tool.diff.removed': {'zh': '删除', 'en': 'Removed'},
-  'gui.chat.error.title': {'zh': '出错了', 'en': 'Something went wrong'},
-  'gui.chat.error.retry': {'zh': '重试', 'en': 'Retry'},
-  'gui.chat.error.retrying': {'zh': '正在重试…', 'en': 'Retrying…'},
+  'gui.chat.error.title': {'zh': '回复中断', 'en': 'Reply interrupted'},
+  'gui.chat.error.retry': {'zh': '重新生成', 'en': 'Regenerate'},
+  'gui.chat.error.retrying': {'zh': '正在重新生成…', 'en': 'Regenerating…'},
   'gui.chat.cancelled': {'zh': '已取消当前任务', 'en': 'Current task cancelled'},
   'gui.chat.compacted': {
     'zh': '上下文已压缩：移除 {removed} 条历史消息，保留摘要',
@@ -216,16 +217,16 @@ const Map<String, Map<String, String>> kGuiMessages = {
   },
   'gui.chat.assistantDone': {'zh': '助手回复完成', 'en': 'Assistant reply complete'},
   'gui.chat.selection.copyHint': {
-    'zh': '可拖选文本后按 Ctrl+C 复制',
-    'en': 'Drag to select text and press Ctrl+C to copy'
+    'zh': '拖选文本，按 Ctrl+C 复制',
+    'en': 'Drag to select text, then press Ctrl+C to copy'
   },
   'gui.composer.placeholder': {
-    'zh': '输入消息，/ 查看命令',
-    'en': 'Type a message, / for commands'
+    'zh': '输入消息，输入 / 使用命令',
+    'en': 'Type a message, or type / for commands'
   },
   'gui.composer.placeholder.orchestrator': {
-    'zh': '输入你的愿望，/ 查看命令',
-    'en': 'Describe your wish, / for commands'
+    'zh': '输入任务愿望，输入 / 使用命令',
+    'en': 'Describe your wish, or type / for commands'
   },
   'gui.composer.disabled.hint': {
     'zh': '请先完成配置',
@@ -235,8 +236,8 @@ const Map<String, Map<String, String>> kGuiMessages = {
   'gui.composer.stop': {'zh': '停止', 'en': 'Stop'},
   'gui.composer.stopped': {'zh': '已停止生成', 'en': 'Generation stopped'},
   'gui.composer.thinkingChanged': {
-    'zh': '思考强度：{level} · {name}',
-    'en': 'Thinking level: {level} · {name}'
+    'zh': '思考强度：{name}',
+    'en': 'Thinking level: {name}'
   },
   'gui.composer.error.submitFailed': {
     'zh': '消息发送失败，请检查连接后重试',
@@ -260,7 +261,7 @@ const Map<String, Map<String, String>> kGuiMessages = {
     'en': 'A task is running. Try again when it finishes.'
   },
   'gui.composer.error.thinkingFailed': {
-    'zh': '思考强度切换失败，已恢复原挡位',
+    'zh': '思考强度切换失败，已恢复原强度',
     'en': 'Failed to change thinking level; restored the previous one'
   },
   'gui.composer.shortcut.send': {'zh': 'Enter 发送', 'en': 'Enter to send'},
@@ -268,17 +269,23 @@ const Map<String, Map<String, String>> kGuiMessages = {
     'zh': 'Shift+Enter 换行',
     'en': 'Shift+Enter for a new line'
   },
-  'gui.composer.shortcut.slash': {'zh': '/ 查看命令', 'en': '/ for commands'},
+  'gui.composer.shortcut.slash': {
+    'zh': '按 / 查看命令',
+    'en': 'Press / for commands'
+  },
   'gui.composer.shortcut.palette': {
-    'zh': 'Ctrl+K 打开命令面板',
-    'en': 'Ctrl+K to open the command palette'
+    'zh': 'Ctrl+K 命令面板',
+    'en': 'Ctrl+K for command palette'
   },
   'gui.composer.confirm.clear': {
     'zh': '清空 {count} 条消息？',
     'en': 'Clear {count} messages?'
   },
   'gui.composer.confirm.exit': {'zh': '退出 1t-code？', 'en': 'Quit 1t-code?'},
-  'gui.slash.empty': {'zh': '没有匹配的命令', 'en': 'No matching commands'},
+  'gui.slash.empty': {
+    'zh': '没有匹配的命令，按 Esc 关闭',
+    'en': 'No matching commands. Press Esc to close.'
+  },
   'gui.slash.source.builtin': {'zh': '内置', 'en': 'Built-in'},
   'gui.slash.source.custom': {'zh': '自定义', 'en': 'Custom'},
   'gui.slash.source.skill': {'zh': 'Skill', 'en': 'Skill'},
@@ -286,16 +293,16 @@ const Map<String, Map<String, String>> kGuiMessages = {
     'zh': '搜索命令、会话或模型…',
     'en': 'Search commands, sessions, or models…'
   },
-  'gui.palette.group.builtin': {'zh': '内置命令', 'en': 'Commands'},
+  'gui.palette.group.builtin': {'zh': '内置命令', 'en': 'Built-in commands'},
   'gui.palette.group.custom': {'zh': '自定义命令', 'en': 'Custom commands'},
   'gui.palette.group.sessions': {'zh': '会话', 'en': 'Sessions'},
   'gui.palette.group.models': {'zh': '模型', 'en': 'Models'},
-  'gui.palette.hint.navigate': {'zh': '↑↓ 选择', 'en': '↑↓ navigate'},
-  'gui.palette.hint.run': {'zh': 'Enter 执行', 'en': 'Enter run'},
-  'gui.palette.hint.close': {'zh': 'Esc 关闭', 'en': 'Esc close'},
+  'gui.palette.hint.navigate': {'zh': '↑↓ 选择', 'en': '↑↓ to navigate'},
+  'gui.palette.hint.run': {'zh': 'Enter 执行', 'en': 'Enter to run'},
+  'gui.palette.hint.close': {'zh': 'Esc 关闭', 'en': 'Esc to close'},
   'gui.thinking.label': {'zh': '思考强度', 'en': 'Thinking'},
   'gui.thinking.shortLabel': {'zh': '思考', 'en': 'Thinking'},
-  'gui.thinking.off': {'zh': '关闭', 'en': 'Off'},
+  'gui.thinking.off': {'zh': '不思考', 'en': 'Off'},
   'gui.thinking.low': {'zh': '低', 'en': 'Low'},
   'gui.thinking.medium': {'zh': '中', 'en': 'Medium'},
   'gui.thinking.high': {'zh': '高', 'en': 'High'},
@@ -311,7 +318,7 @@ const Map<String, Map<String, String>> kGuiMessages = {
   'gui.cmd.model': {'zh': '切换模型', 'en': 'Switch model'},
   'gui.cmd.model.usage': {'zh': '[名称]', 'en': '[name]'},
   'gui.cmd.thinking': {'zh': '调节思考强度', 'en': 'Adjust thinking level'},
-  'gui.cmd.thinking.usage': {'zh': '[挡位]', 'en': '[level]'},
+  'gui.cmd.thinking.usage': {'zh': '[强度]', 'en': '[level]'},
   'gui.cmd.resume': {'zh': '恢复历史会话', 'en': 'Resume a past session'},
   'gui.cmd.resume.usage': {'zh': '[关键词]', 'en': '[keyword]'},
   'gui.cmd.compact': {'zh': '压缩上下文', 'en': 'Compact context'},
@@ -319,13 +326,10 @@ const Map<String, Map<String, String>> kGuiMessages = {
   'gui.cmd.context': {'zh': '查看上下文占用', 'en': 'Show context usage'},
   'gui.cmd.cost': {'zh': '查看用量与费用', 'en': 'Show usage and cost'},
   'gui.cmd.todos': {'zh': '查看待办列表', 'en': 'Show the to-do list'},
-  'gui.cmd.skills': {'zh': '列出可用 skills', 'en': 'List available skills'},
+  'gui.cmd.skills': {'zh': '列出可用 Skills', 'en': 'List available Skills'},
   'gui.cmd.agents': {'zh': '列出子代理定义', 'en': 'List subagent definitions'},
   'gui.cmd.mcp': {'zh': '查看 MCP 服务器状态', 'en': 'Show MCP server status'},
-  'gui.cmd.doctor': {
-    'zh': '环境与能力自检',
-    'en': 'Environment and capability self-check'
-  },
+  'gui.cmd.doctor': {'zh': '环境诊断', 'en': 'Diagnostics'},
   'gui.cmd.permissions': {'zh': '查看权限规则', 'en': 'View permission rules'},
   'gui.cmd.orchestrator': {
     'zh': '多智能体许愿模式：/orchestrator <愿望>',
@@ -339,13 +343,17 @@ const Map<String, Map<String, String>> kGuiMessages = {
   'gui.dialog.common.copy': {'zh': '复制', 'en': 'Copy'},
   'gui.dialog.common.copied': {'zh': '已复制', 'en': 'Copied'},
   'gui.dialog.common.loading': {'zh': '正在加载…', 'en': 'Loading…'},
-  'gui.dialog.common.errorPrefix': {'zh': '出错：', 'en': 'Error: '},
+  'gui.dialog.common.errorPrefix': {'zh': '错误：', 'en': 'Error: '},
   'gui.dialog.common.current': {'zh': '当前', 'en': 'Current'},
   'gui.dialog.common.optional': {'zh': '可选', 'en': 'Optional'},
   'gui.dialog.permission.title': {'zh': '允许执行此操作？', 'en': 'Allow this action?'},
   'gui.dialog.permission.queue': {
     'zh': '{current} / {total}',
     'en': '{current} / {total}'
+  },
+  'gui.dialog.permission.queue.semantics': {
+    'zh': '权限请求 {current}，共 {total} 个',
+    'en': 'Permission request {current} of {total}'
   },
   'gui.dialog.permission.reason': {'zh': '原因', 'en': 'Reason'},
   'gui.dialog.permission.modelNote': {
@@ -376,15 +384,15 @@ const Map<String, Map<String, String>> kGuiMessages = {
   'gui.dialog.permission.allowOnce': {'zh': '允许一次', 'en': 'Allow once'},
   'gui.dialog.permission.allowAlways': {'zh': '始终允许', 'en': 'Always allow'},
   'gui.dialog.permission.allowAlwaysHint': {
-    'zh': '将写入项目 .1t-code/settings.local.json',
-    'en': 'Saves to project .1t-code/settings.local.json'
+    'zh': '选择后，此规则将保存到 .1t-code/settings.local.json',
+    'en': 'Saves this rule to .1t-code/settings.local.json'
   },
   'gui.dialog.permission.deny': {'zh': '拒绝', 'en': 'Deny'},
   'gui.dialog.permission.submitError': {
     'zh': '未能提交决定：{error}，请重试',
     'en': 'Could not submit your decision: {error}. Please try again.'
   },
-  'gui.dialog.question.title': {'zh': '需要你的选择', 'en': 'Your choice is needed'},
+  'gui.dialog.question.title': {'zh': '请选择处理方式', 'en': 'Choose how to proceed'},
   'gui.dialog.question.recommended': {'zh': '推荐', 'en': 'Recommended'},
   'gui.dialog.question.other': {'zh': '其他…', 'en': 'Other…'},
   'gui.dialog.question.customPlaceholder': {
@@ -392,12 +400,16 @@ const Map<String, Map<String, String>> kGuiMessages = {
     'en': 'Type your answer'
   },
   'gui.dialog.question.submit': {'zh': '提交选择', 'en': 'Submit choice'},
-  'gui.dialog.question.empty': {'zh': '没有可选项', 'en': 'No options available'},
+  'gui.dialog.question.empty': {
+    'zh': '没有可选项，请关闭后在输入框说明你的选择',
+    'en':
+        'No options. Close this dialog and describe your choice in the message box.'
+  },
   'gui.dialog.info.title.help': {'zh': '帮助', 'en': 'Help'},
   'gui.dialog.info.title.stats': {'zh': '会话统计', 'en': 'Session stats'},
   'gui.dialog.info.title.context': {'zh': '上下文占用', 'en': 'Context usage'},
   'gui.dialog.info.title.cost': {'zh': '用量与费用', 'en': 'Usage and cost'},
-  'gui.dialog.info.title.doctor': {'zh': '环境自检', 'en': 'Diagnostics'},
+  'gui.dialog.info.title.doctor': {'zh': '环境诊断', 'en': 'Diagnostics'},
   'gui.dialog.info.title.mcp': {'zh': 'MCP 服务器', 'en': 'MCP servers'},
   'gui.dialog.info.title.skills': {'zh': 'Skills', 'en': 'Skills'},
   'gui.dialog.info.title.agents': {'zh': '子代理', 'en': 'Agents'},
@@ -409,9 +421,9 @@ const Map<String, Map<String, String>> kGuiMessages = {
   },
   'gui.dialog.info.empty.skills': {
     'zh':
-        '未发现 skills（可放在 ~/.1t-code/skills、.1t-code/skills、.agent/skills、.claude/skills）',
+        '未发现 Skills（可放在 ~/.1t-code/skills、.1t-code/skills、.agent/skills、.claude/skills）',
     'en':
-        'No skills found (place them in ~/.1t-code/skills, .1t-code/skills, .agent/skills, or .claude/skills)'
+        'No Skills found (place them in ~/.1t-code/skills, .1t-code/skills, .agent/skills, or .claude/skills)'
   },
   'gui.dialog.info.empty.agents': {
     'zh': '未发现子代理定义（.1t-code/agents/*.md）',
@@ -435,8 +447,8 @@ const Map<String, Map<String, String>> kGuiMessages = {
         'Could not load models: {error}. You can enter a model name and use it directly.'
   },
   'gui.dialog.model.empty': {
-    'zh': '该提供方未返回模型',
-    'en': 'This provider returned no models'
+    'zh': '该提供方未返回模型，可在下方输入模型名',
+    'en': 'No models returned. Enter a model name below.'
   },
   'gui.dialog.model.switchFailed': {
     'zh': '切换模型失败：{error}',
@@ -466,20 +478,20 @@ const Map<String, Map<String, String>> kGuiMessages = {
   'gui.session.untitled': {'zh': '新对话', 'en': 'New chat'},
   'gui.onboarding.title': {'zh': '欢迎使用 1t-code', 'en': 'Welcome to 1t-code'},
   'gui.onboarding.tagline': {
-    'zh': '在桌面上与你的 coding agent 协作',
+    'zh': '在桌面上与编码代理协作',
     'en': 'Work with your coding agent on the desktop'
   },
   'gui.onboarding.point1': {
-    'zh': '多模型提供商，一键切换',
-    'en': 'Multiple model providers, one-click switching'
+    'zh': '多个模型提供商，随时切换',
+    'en': 'Multiple model providers, switch anytime'
   },
   'gui.onboarding.point2': {
     'zh': '本地工作区与会话持久化',
     'en': 'Local workspace with persistent sessions'
   },
   'gui.onboarding.point3': {
-    'zh': '多智能体 Orchestrator 协作',
-    'en': 'Multi-agent Orchestrator collaboration'
+    'zh': '使用 Orchestrator 进行多智能体协作',
+    'en': 'Collaborate with Orchestrator agents'
   },
   'gui.onboarding.skip': {'zh': '跳过', 'en': 'Skip'},
   'gui.onboarding.step.provider': {'zh': '选择提供方', 'en': 'Choose a provider'},
@@ -641,12 +653,23 @@ const Map<String, Map<String, String>> kGuiMessages = {
     'zh': '保存失败：{error}。请检查后重试。',
     'en': 'Failed to save: {error}. Check and try again.'
   },
+  'gui.permissionMode.default': {
+    'zh': '标准（每次确认）',
+    'en': 'Default (ask every time)'
+  },
+  'gui.permissionMode.acceptEdits': {'zh': '自动接受编辑', 'en': 'Accept edits'},
+  'gui.permissionMode.auto': {'zh': '低风险自动通过', 'en': 'Auto-approve low risk'},
+  'gui.permissionMode.plan': {'zh': '只读规划', 'en': 'Read-only planning'},
+  'gui.permissionMode.bypassPermissions': {
+    'zh': '绕过权限',
+    'en': 'Bypass permissions'
+  },
   'gui.orch.panel.title': {'zh': 'Orchestrator', 'en': 'Orchestrator'},
-  'gui.orch.badge.count': {'zh': '{count} 子代理', 'en': '{count} agents'},
+  'gui.orch.badge.count': {'zh': '{count} 个子代理', 'en': '{count} agents'},
   'gui.orch.main.title': {'zh': '主会话', 'en': 'Main session'},
   'gui.orch.main.wish_label': {'zh': '愿望', 'en': 'Wish'},
   'gui.orch.main.permission_label': {'zh': '权限', 'en': 'Permission'},
-  'gui.orch.main.agent_count': {'zh': '{count} 子代理', 'en': '{count} agents'},
+  'gui.orch.main.agent_count': {'zh': '{count} 个子代理', 'en': '{count} agents'},
   'gui.orch.wish.placeholder': {'zh': '等待输入愿望…', 'en': 'Waiting for a wish…'},
   'gui.orch.waiting_dispatch': {
     'zh': '等待主代理拆解并派发子代理…',
@@ -661,22 +684,20 @@ const Map<String, Map<String, String>> kGuiMessages = {
     'en':
         "The main agent splits your wish into parallel subtasks and shows each sub-agent's progress here"
   },
-  'gui.orch.empty.start': {
-    'zh': '用 Orchestrator 开始',
-    'en': 'Start with Orchestrator'
-  },
+  'gui.orch.empty.start': {'zh': '启动 Orchestrator', 'en': 'Start Orchestrator'},
   'gui.orch.empty.copyCommand': {'zh': '复制命令', 'en': 'Copy command'},
   'gui.orch.empty.enter_wish_hint': {
-    'zh': '用 /orchestrator <愿望> 开始',
-    'en': 'Start with /orchestrator <wish>'
+    'zh': '输入 /orchestrator <愿望> 开始',
+    'en': 'Type /orchestrator <wish> to start'
   },
   'gui.orch.exit': {'zh': '退出多智能体模式', 'en': 'Exit orchestrator'},
   'gui.orch.action.start': {
-    'zh': '用 Orchestrator 开始',
-    'en': 'Start with Orchestrator'
+    'zh': '启动 Orchestrator',
+    'en': 'Start Orchestrator'
   },
   'gui.orch.selected': {'zh': '已选中', 'en': 'Selected'},
   'gui.orch.tab.label': {'zh': '子代理', 'en': 'Agents'},
+  'gui.orch.tab.label.count': {'zh': '子代理，{count} 个', 'en': 'Agents, {count}'},
   'gui.orch.tabs.main': {'zh': '主会话', 'en': 'Main session'},
   'gui.orch.cycle_hint': {'zh': 'Ctrl+G 切换', 'en': 'Ctrl+G to switch'},
   'gui.orch.nudge_pending': {
@@ -698,17 +719,18 @@ const Map<String, Map<String, String>> kGuiMessages = {
     'zh': '子代理「{name}」请求权限',
     'en': 'Sub-agent "{name}" requests permission'
   },
-  'gui.orch.status.queued': {'zh': '排队等待派发', 'en': 'Queued for dispatch'},
+  'gui.orch.status.queued': {'zh': '排队中', 'en': 'Queued'},
   'gui.orch.status.working': {'zh': '运行中', 'en': 'Running'},
-  'gui.orch.status.done': {
-    'zh': '已完成，等待主代理验收',
-    'en': 'Done, awaiting main agent review'
+  'gui.orch.status.done': {'zh': '已完成', 'en': 'Done'},
+  'gui.orch.status.done.tooltip': {
+    'zh': '等待主代理验收',
+    'en': 'Awaiting main agent review'
   },
   'gui.orch.status.cancelled': {'zh': '已取消', 'en': 'Cancelled'},
-  'gui.orch.status.error_prefix': {'zh': '出错：', 'en': 'Error: '},
+  'gui.orch.status.error_prefix': {'zh': '错误：', 'en': 'Error: '},
   'gui.orch.status.waiting_permission': {
-    'zh': '等待权限确认：',
-    'en': 'Awaiting permission: '
+    'zh': '等待权限确认',
+    'en': 'Awaiting permission'
   },
   'gui.orch.activity.reading_task': {
     'zh': '读取任务提示词…',
@@ -735,7 +757,7 @@ const Map<String, Map<String, String>> kGuiMessages = {
     'en': '… {count} more agents'
   },
   'gui.orch.batch.summary': {
-    'zh': '{done} 完成 · {failed} 出错 · {cancelled} 取消',
+    'zh': '{done} 已完成 · {failed} 失败 · {cancelled} 已取消',
     'en': '{done} done · {failed} failed · {cancelled} cancelled'
   },
   'gui.orch.error.load_title': {
@@ -745,6 +767,10 @@ const Map<String, Map<String, String>> kGuiMessages = {
   'gui.orch.error.retry': {'zh': '重试', 'en': 'Retry'},
   'gui.todos.panel.title': {'zh': '待办', 'en': 'To-dos'},
   'gui.todos.progress': {'zh': '{done}/{total}', 'en': '{done}/{total}'},
+  'gui.todos.progress.semantics': {
+    'zh': '已完成 {done} 项，共 {total} 项',
+    'en': '{done} of {total} completed'
+  },
   'gui.todos.status.pending': {'zh': '待处理', 'en': 'Pending'},
   'gui.todos.status.in_progress': {'zh': '进行中', 'en': 'In progress'},
   'gui.todos.status.completed': {'zh': '已完成', 'en': 'Completed'},
@@ -762,10 +788,10 @@ const Map<String, Map<String, String>> kGuiMessages = {
   'gui.stats.model': {'zh': '模型', 'en': 'Model'},
   'gui.stats.provider': {'zh': '提供方', 'en': 'Provider'},
   'gui.stats.permission_mode': {'zh': '权限模式', 'en': 'Permission mode'},
-  'gui.stats.thinking_level': {'zh': '思考挡位', 'en': 'Thinking level'},
+  'gui.stats.thinking_level': {'zh': '思考强度', 'en': 'Thinking level'},
   'gui.stats.context': {'zh': '上下文', 'en': 'Context'},
   'gui.stats.context.value': {
-    'zh': '{used} / {window} tokens · {pct}%',
+    'zh': '{used} / {window} Token · {pct}%',
     'en': '{used} / {window} tokens · {pct}%'
   },
   'gui.stats.tokens': {'zh': 'Token 用量', 'en': 'Token usage'},
@@ -784,7 +810,7 @@ const Map<String, Map<String, String>> kGuiMessages = {
   'gui.stats.cwd': {'zh': '工作目录', 'en': 'Working directory'},
   'gui.stats.messages': {
     'zh': '消息 {messages} 条 · 工具调用 {tools} 次 · 事件 {events} 条',
-    'en': '{messages} messages · {tools} tool calls · {events} events'
+    'en': 'Messages: {messages} · Tool calls: {tools} · Events: {events}'
   },
   'gui.stats.age': {'zh': '已运行 {duration}', 'en': 'Running for {duration}'},
   'gui.stats.subagent_usage': {

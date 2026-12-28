@@ -3,8 +3,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:one_t_code_gui/src/l10n.dart';
 import 'package:one_t_code_gui/src/ui/shared/shared.dart';
+import 'package:one_t_code_gui/src/ui/theme/theme.dart';
 
 import 'test_helpers.dart';
+
+BoxDecoration? _dialogCard(WidgetTester tester, AppTokens t) {
+  final boxes = tester.widgetList<DecoratedBox>(
+    find.descendant(
+      of: find.byType(AppDialog),
+      matching: find.byType(DecoratedBox),
+    ),
+  );
+  for (final box in boxes) {
+    final d = box.decoration;
+    if (d is BoxDecoration &&
+        d.color == t.surfaceRaised &&
+        d.borderRadius == BorderRadius.circular(t.radiusXl)) {
+      return d;
+    }
+  }
+  return null;
+}
 
 Future<void> _pumpHost(
   WidgetTester tester, {
@@ -208,6 +227,69 @@ void main() {
     expect(find.text('body-content'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Info')), findsWidgets);
     handle.dispose();
+  });
+
+  testWidgets('AppDialog v3 浮层：圆角 20、仅阴影不描边、内联 20 图标', (tester) async {
+    final triggerNode = FocusNode();
+    addTearDown(triggerNode.dispose);
+    await _pumpHost(
+      tester,
+      triggerNode: triggerNode,
+      onOpen: (context) => showAppDialog<void>(
+        context: context,
+        builder: (_) => AppDialog(
+          title: 'Inspect',
+          icon: Icons.lock_outline,
+          iconTone: BadgeTone.warning,
+          actions: [
+            AppButton(
+              label: 'ok',
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final t = AppTokens.light;
+    final card = _dialogCard(tester, t);
+    expect(card, isNotNull);
+    expect(card!.border, isNull);
+    expect(card.boxShadow, [t.shadowLg]);
+    final icon = tester.widget<Icon>(find.byIcon(Icons.lock_outline));
+    expect(icon.size, 20);
+    expect(icon.color, t.warningText);
+    expect(
+      find.ancestor(
+        of: find.byIcon(Icons.lock_outline),
+        matching: find.byType(Container),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('AppDialog 高对比：borderOverlay 2px 描边且无阴影', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.highContrastLight(),
+        home: MediaQuery(
+          data: const MediaQueryData(highContrast: true),
+          child: AppDialog(
+            title: 'HC',
+            icon: Icons.warning_amber_rounded,
+            iconTone: BadgeTone.danger,
+          ),
+        ),
+      ),
+    );
+    final t = AppTokens.highContrastLight;
+    final card = _dialogCard(tester, t);
+    expect(card, isNotNull);
+    expect(card!.boxShadow, isNull);
+    final border = card.border! as Border;
+    expect(border.top.color, t.borderOverlay);
+    expect(border.top.width, 2);
   });
 
   for (final brightness in Brightness.values) {

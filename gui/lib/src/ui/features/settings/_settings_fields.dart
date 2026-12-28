@@ -35,13 +35,52 @@ class _FieldError extends StatelessWidget {
   }
 }
 
+/// 表单行容器：minHeight 56 + hover `rowHover`（无卡片、无描边）。
+class _HoverRow extends StatefulWidget {
+  const _HoverRow({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_HoverRow> createState() => _HoverRowState();
+}
+
+class _HoverRowState extends State<_HoverRow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: reduceMotion ? Duration.zero : t.durationFast,
+        curve: t.easeStandard,
+        constraints: const BoxConstraints(minHeight: _kRowMinHeight),
+        padding: EdgeInsets.symmetric(horizontal: t.space2, vertical: t.space3),
+        decoration: BoxDecoration(
+          color: _hovered ? t.rowHover : t.transparent,
+          borderRadius: BorderRadius.circular(t.radiusSm),
+        ),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(width: double.infinity, child: widget.child),
+        ),
+      ),
+    );
+  }
+}
+
 OutlineInputBorder _outline(AppTokens t, Color color, double width) =>
     OutlineInputBorder(
-      borderRadius: BorderRadius.circular(_kControlRadius),
+      borderRadius: BorderRadius.circular(t.radiusMd),
       borderSide: BorderSide(color: color, width: width),
     );
 
-/// 静态 label 在左、控件在右的表单行；窄宽时改为上下排布。
+/// 行式表单：label（14 w500 + 可选 desc 12 muted）在左、控件在右固定 320 列；
+/// 窄宽时改为上下排布。
 class _FormRow extends StatelessWidget {
   const _FormRow({
     required this.label,
@@ -60,7 +99,7 @@ class _FormRow extends StatelessWidget {
         color: t.text,
         fontSize: t.textBody,
         fontWeight: t.weightMedium,
-        height: t.leadingNormal,
+        height: t.leadingLabel,
       ),
     );
   }
@@ -89,7 +128,13 @@ class _FormRow extends StatelessWidget {
           children: [
             Expanded(child: _label(t)),
             SizedBox(width: t.space6),
-            SizedBox(width: _kInputWidth, child: control),
+            SizedBox(
+              width: _kControlWidth,
+              child: Padding(
+                padding: EdgeInsets.only(top: topAlign ? 2 : 0),
+                child: control,
+              ),
+            ),
           ],
         );
       },
@@ -118,7 +163,7 @@ class _SettingsInput extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final hasError = errorText != null;
-    final borderColor = hasError ? t.danger : t.borderSubtle;
+    final borderColor = hasError ? t.danger : t.inputBorder;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: _kInputMinHeight),
       child: TextField(
@@ -136,14 +181,14 @@ class _SettingsInput extends StatelessWidget {
         decoration: InputDecoration(
           isDense: true,
           filled: true,
-          fillColor: enabled ? t.surfaceRaised : t.bgDisabled,
+          fillColor: enabled ? t.inputBg : t.bgDisabled,
           contentPadding: EdgeInsets.symmetric(
             horizontal: t.space3,
             vertical: 10,
           ),
-          border: _outline(t, borderColor, hasError ? 1.5 : 1),
+          border: _outline(t, borderColor, 1),
           enabledBorder: _outline(t, borderColor, hasError ? 1.5 : 1),
-          focusedBorder: _outline(t, t.focusRing, 1.5),
+          focusedBorder: _outline(t, t.inputBorderFocus, 2),
           disabledBorder: _outline(t, t.borderSubtle, 1),
         ),
       ),
@@ -178,6 +223,7 @@ class _SettingsField extends StatelessWidget {
   Widget build(BuildContext context) {
     return _FormRow(
       label: label,
+      topAlign: minLines != null && minLines! > 1,
       control: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

@@ -6,6 +6,7 @@ import 'package:one_t_code_gui/src/domain/domain.dart';
 import 'package:one_t_code_gui/src/ui/features/chat/chat_view.dart';
 import 'package:one_t_code_gui/src/ui/features/chat/thinking_panel.dart';
 import 'package:one_t_code_gui/src/ui/shared/shared.dart';
+import 'package:one_t_code_gui/src/ui/theme/theme.dart';
 
 import '../support/support.dart';
 
@@ -58,7 +59,7 @@ Future<void> _emitMany(
 }
 
 void main() {
-  testWidgets('空状态显示 hero 与 4 张示例卡片，点击回填 composer', (tester) async {
+  testWidgets('空状态为行式建议列表（无卡片），点击回填 composer', (tester) async {
     final c = _createChat();
     final suggestions = <String>[];
     await _pumpView(
@@ -69,10 +70,26 @@ void main() {
     expect(find.text('gui.chat.empty.title'), findsWidgets);
     expect(find.text('gui.chat.empty.body'), findsOneWidget);
     expect(find.byType(ActionChip), findsNothing);
+    // v3：去掉 2×2 卡片与 60px 圆底大图标。
+    expect(find.byType(SurfaceCard), findsNothing);
+    expect(find.byType(CircleAvatar), findsNothing);
+    final title = tester.widget<Text>(find.text('gui.chat.empty.title').first);
+    expect(title.style?.fontSize, 24);
+    expect(title.style?.fontWeight, FontWeight.w600);
     for (var i = 1; i <= 4; i++) {
       expect(find.text('gui.chat.empty.chip$i'), findsOneWidget);
-      expect(find.byKey(Key('chat-suggestion-$i')), findsOneWidget);
+      final row = find.byKey(Key('chat-suggestion-$i'));
+      expect(row, findsOneWidget);
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(40));
     }
+    expect(
+      find.descendant(
+        of: find.byType(ChatView),
+        matching: find.byType(FocusableAction),
+      ),
+      findsNWidgets(4),
+    );
+    expect(find.text('↵'), findsNWidgets(4));
 
     await tester.tap(find.byKey(const Key('chat-suggestion-2')));
     await tester.pump();
@@ -80,6 +97,33 @@ void main() {
     await tester.tap(find.text('gui.chat.empty.chip4'));
     await tester.pump();
     expect(suggestions, ['gui.chat.empty.chip2', 'gui.chat.empty.chip4']);
+  });
+
+  testWidgets('助手消息直接铺画布：无 SurfaceCard、无 chatAssistantSurface', (tester) async {
+    final c = _createChat();
+    await _pumpView(tester, ChatView(controller: c.chat));
+    c.binding.emitAll([
+      EventFixtures.userMessage('问题', seq: 1),
+      EventFixtures.assistantDelta('## 回答\n\n正文段落。', seq: 2),
+    ]);
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(SurfaceCard), findsNothing);
+    for (final element
+        in find
+            .descendant(
+              of: find.byKey(const Key('chat-list')),
+              matching: find.byType(Container),
+            )
+            .evaluate()) {
+      final decoration = (element.widget as Container).decoration;
+      if (decoration is BoxDecoration) {
+        expect(decoration.color, isNot(AppTokens.light.chatAssistantSurface));
+      }
+    }
+    final markdown = tester.getRect(find.byType(MarkdownView));
+    expect(markdown.width, lessThanOrEqualTo(660));
   });
 
   testWidgets('D-01 ChatView 渲染 ToolCard：流式占位、运行、进度与完成', (tester) async {

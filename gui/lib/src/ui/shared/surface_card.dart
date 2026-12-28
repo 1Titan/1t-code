@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
 
-/// 表面卡片：默认 `surfaceRaised` + `borderHairline` + 14 圆角，无阴影。
+/// 平面表面容器：默认 `surface` 底 + `borderHairline`、无阴影，圆角 `radiusLg`(14)。
 ///
-/// [selected] 时改用 `primarySubtle` 底与 1px `primary` 描边（高对比 2px）；
-/// [elevated] 为 true 时才叠加轻阴影（高对比主题无阴影）。
+/// [selected] 时改用 `rowSelected` 底与 `primary` 描边（高对比 2px）。
+/// [elevated] 仅用于浮层且必须 `bordered: false`（断言禁止描边与阴影叠加），
+/// 高对比主题无阴影。
 class SurfaceCard extends StatelessWidget {
   /// 创建表面卡片。
   const SurfaceCard({
@@ -14,8 +15,9 @@ class SurfaceCard extends StatelessWidget {
     this.padding,
     this.selected = false,
     this.elevated = false,
+    this.bordered = true,
     this.radius,
-  });
+  }) : assert(!(elevated && bordered), 'elevated 与 bordered 不可同时为 true');
 
   /// 卡片内容。
   final Widget child;
@@ -26,34 +28,43 @@ class SurfaceCard extends StatelessWidget {
   /// 是否选中（附带 `Semantics(selected: true)`）。
   final bool selected;
 
-  /// 是否添加轻阴影（`shadowSm`）。
+  /// 是否添加浮层阴影（`shadowSm`，仅 `bordered: false` 时生效）。
   final bool elevated;
 
-  /// 圆角；默认 `radiusMd`（14），设置卡片可传 16。
+  /// 是否绘制 1px `borderHairline` 描边（选中态始终绘制 `primary` 描边）。
+  final bool bordered;
+
+  /// 圆角；默认 `radiusLg`(14)。
   final double? radius;
+
+  Widget _content(AppTokens t) =>
+      Padding(padding: padding ?? EdgeInsets.all(t.space4), child: child);
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final highContrast = MediaQuery.highContrastOf(context);
-    final borderWidth = highContrast ? 2.0 : 1.0;
+    final edge = highContrast ? 2.0 : 1.0;
+    final Border? border;
+    if (selected) {
+      border = Border.all(color: t.primary, width: edge);
+    } else if (bordered) {
+      border = Border.all(color: t.borderHairline, width: highContrast ? 2 : 1);
+    } else {
+      border = null;
+    }
+    final showShadow = elevated && !selected && !highContrast;
     return Semantics(
       container: true,
       selected: selected,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: selected ? t.primarySubtle : t.surfaceRaised,
-          borderRadius: BorderRadius.circular(radius ?? t.radiusMd),
-          border: Border.all(
-            color: selected ? t.primary : t.borderHairline,
-            width: borderWidth,
-          ),
-          boxShadow: elevated && !highContrast ? [t.shadowSm] : null,
+          color: selected ? t.rowSelected : t.surface,
+          borderRadius: BorderRadius.circular(radius ?? t.radiusLg),
+          border: border,
+          boxShadow: showShadow ? [t.shadowSm] : null,
         ),
-        child: Padding(
-          padding: padding ?? EdgeInsets.all(t.space4),
-          child: child,
-        ),
+        child: _content(t),
       ),
     );
   }

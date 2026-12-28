@@ -1,10 +1,12 @@
+import 'dart:io';
+
 import 'package:one_t_code/src/i18n/gui_messages.dart';
 import 'package:one_t_code/src/i18n/i18n.dart';
 import 'package:test/test.dart';
 
 /// `gui/docs/design/a11y-i18n.md` §3 登记的完整 GUI key 清单（按模块展开 `{}`）。
 const Map<String, List<String>> _designKeys = {
-  'gui.app': ['title'],
+  'gui.app': ['title', 'bootError.title'],
   'gui.shared': [
     'current',
     'retry',
@@ -58,6 +60,7 @@ const Map<String, List<String>> _designKeys = {
     'loading.sessions',
     'partialFailures.mcp',
     'partialFailures.models',
+    'partialFailures.viewDetails',
   ],
   'gui.confirm': [
     'newSession.title',
@@ -206,6 +209,7 @@ const Map<String, List<String>> _designKeys = {
     'common.optional',
     'permission.title',
     'permission.queue',
+    'permission.queue.semantics',
     'permission.reason',
     'permission.modelNote',
     'permission.risk.low',
@@ -362,6 +366,7 @@ const Map<String, List<String>> _designKeys = {
     'action.start',
     'selected',
     'tab.label',
+    'tab.label.count',
     'tabs.main',
     'cycle_hint',
     'nudge_pending',
@@ -373,6 +378,7 @@ const Map<String, List<String>> _designKeys = {
     'status.queued',
     'status.working',
     'status.done',
+    'status.done.tooltip',
     'status.cancelled',
     'status.error_prefix',
     'status.waiting_permission',
@@ -395,6 +401,7 @@ const Map<String, List<String>> _designKeys = {
   'gui.todos': [
     'panel.title',
     'progress',
+    'progress.semantics',
     'status.pending',
     'status.in_progress',
     'status.completed',
@@ -434,6 +441,13 @@ const Map<String, List<String>> _designKeys = {
     'error.title',
     'error.retry',
   ],
+  'gui.permissionMode': [
+    'default',
+    'acceptEdits',
+    'auto',
+    'plan',
+    'bypassPermissions',
+  ],
 };
 
 List<String> _expectedKeys() => [
@@ -453,7 +467,8 @@ void main() {
   test('设计稿清单 key 无重复且全部登记在 kGuiMessages', () {
     final expected = _expectedKeys();
     expect(expected.toSet().length, expected.length, reason: '清单内存在重复 key');
-    expect(expected.length, 405);
+    // 405 条设计稿清单 + 1 条设置页外观分组说明 + v3 新增 11 条（语义/提示/权限模式/启动失败）。
+    expect(expected.length, 417);
     expect(_designKeys.keys.every((ns) => ns.startsWith('gui.')), isTrue);
 
     final actual = kGuiMessages.keys.toSet();
@@ -488,6 +503,84 @@ void main() {
       expect(entry['en']!.contains('!'), isFalse, reason: '$key en 含感叹号');
       expect(entry['zh']!.contains('！'), isFalse, reason: '$key zh 含感叹号');
     }
+  });
+
+  test('标点与排版规则：省略号、快捷键、中文标点与禁用词', () {
+    final asciiPunct = RegExp(r'[,;!?]');
+    for (final key in _expectedKeys()) {
+      final entry = kGuiMessages[key]!;
+      final zh = entry['zh']!;
+      final en = entry['en']!;
+      expect(zh.contains('...'), isFalse, reason: '$key zh 使用了 ASCII 省略号');
+      expect(en.contains('...'), isFalse, reason: '$key en 使用了 ASCII 省略号');
+      expect(zh.contains('， '), isFalse, reason: '$key zh 全角逗号后多空格');
+      expect(asciiPunct.hasMatch(zh), isFalse, reason: '$key zh 混入半角标点: $zh');
+      for (final text in [zh, en]) {
+        expect(text.contains('Ctrl +'), isFalse,
+            reason: '$key 快捷键写法应为 Ctrl+K: $text');
+        expect(text.contains('ctrl+'), isFalse,
+            reason: '$key 快捷键首字母应大写: $text');
+      }
+      for (final banned in const ['一键', '挡位', '出错了', '极速', '秒开', '极致']) {
+        expect(zh.contains(banned), isFalse,
+            reason: '$key zh 含禁用词「$banned」: $zh');
+      }
+    }
+  });
+
+  test('gui/lib 引用的所有静态 gui.* key 均已登记', () {
+    final dir = Directory('gui/lib');
+    if (!dir.existsSync()) return;
+    final literal = RegExp(r"'gui\.[A-Za-z0-9_.]+'");
+    final missing = <String>{};
+    for (final entity in dir.listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      final source = entity.readAsStringSync();
+      for (final match in literal.allMatches(source)) {
+        final key = match.group(0)!.substring(1, match.group(0)!.length - 1);
+        if (!kGuiMessages.containsKey(key)) missing.add(key);
+      }
+    }
+    expect(missing, isEmpty, reason: 'gui/lib 引用了未登记的 key: $missing');
+  });
+
+  test('v3 文案 Top10 关键值（zh/en 成对）', () {
+    I18n.setOverride('zh');
+    expect(tr('gui.chat.empty.body'), '输入问题或粘贴代码，或从下方选择示例');
+    expect(tr('gui.composer.placeholder'), '输入消息，输入 / 使用命令');
+    expect(tr('gui.composer.shortcut.palette'), 'Ctrl+K 命令面板');
+    expect(tr('gui.thinking.off'), '不思考');
+    expect(tr('gui.chat.error.title'), '回复中断');
+    expect(tr('gui.chat.error.retry'), '重新生成');
+    expect(tr('gui.orch.status.queued'), '排队中');
+    expect(tr('gui.orch.status.done'), '已完成');
+    expect(tr('gui.orch.status.waiting_permission'), '等待权限确认');
+    expect(tr('gui.orch.badge.count', vars: {'count': '3'}), '3 个子代理');
+    expect(tr('gui.shell.connection.disconnected'), '未连接引擎');
+    expect(tr('gui.shell.connection.error'), '连接失败');
+    expect(tr('gui.onboarding.point1'), '多个模型提供商，随时切换');
+    expect(tr('gui.slash.empty'), '没有匹配的命令，按 Esc 关闭');
+    expect(tr('gui.settings.permissionMode'), '权限模式');
+    expect(tr('gui.permissionMode.default'), '标准（每次确认）');
+
+    I18n.setOverride('en');
+    expect(tr('gui.chat.empty.body'),
+        'Ask a question or paste code, or pick an example below');
+    expect(tr('gui.composer.placeholder'),
+        'Type a message, or type / for commands');
+    expect(tr('gui.composer.shortcut.palette'), 'Ctrl+K for command palette');
+    expect(tr('gui.palette.group.builtin'), 'Built-in commands');
+    expect(tr('gui.palette.hint.run'), 'Enter to run');
+    expect(tr('gui.slash.empty'), 'No matching commands. Press Esc to close.');
+    expect(tr('gui.chat.error.title'), 'Reply interrupted');
+    expect(tr('gui.chat.error.retry'), 'Regenerate');
+    expect(tr('gui.orch.status.queued'), 'Queued');
+    expect(tr('gui.orch.status.done'), 'Done');
+    expect(tr('gui.orch.status.waiting_permission'), 'Awaiting permission');
+    expect(tr('gui.orch.badge.count', vars: {'count': '3'}), '3 agents');
+    expect(tr('gui.shell.connection.disconnected'), 'Not connected');
+    expect(tr('gui.shell.connection.error'), 'Connection failed');
+    expect(tr('gui.permissionMode.default'), 'Default (ask every time)');
   });
 
   test('zh 与 en 的 {vars} 占位符集合一致', () {

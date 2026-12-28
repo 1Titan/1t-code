@@ -13,10 +13,10 @@ import 'message_tile.dart';
 import 'thinking_panel.dart';
 
 const double _followThreshold = 48;
-const double _maxContentWidth = 820;
-const double _maxEmptyWidth = 620;
-const double _radiusCard = 14;
-const double _emptyUpShift = 0.38;
+const double _maxContentWidth = 720;
+const double _maxEmptyWidth = 560;
+const double _emptyUpShift = 0.45;
+const double _markerSize = 28;
 
 const List<({String key, IconData icon})> _suggestions = [
   (key: 'gui.chat.empty.chip1', icon: Icons.account_tree_outlined),
@@ -25,7 +25,7 @@ const List<({String key, IconData icon})> _suggestions = [
   (key: 'gui.chat.empty.chip4', icon: Icons.science_outlined),
 ];
 
-/// 对话区：滚动列表、自动贴底、跳到最新、键盘滚动与空状态示例卡片。
+/// 对话区：滚动列表、自动贴底、跳到最新、键盘滚动与行式空状态建议。
 class ChatView extends StatefulWidget {
   /// 创建对话区。
   const ChatView({
@@ -173,9 +173,9 @@ class _ChatViewState extends State<ChatView> {
   };
 
   double _gapFor(TranscriptItem item) => switch (item) {
-    UserItem() || AssistantItem() => 24,
-    ToolItem() || ThinkingItem() => 12,
-    InfoItem() => 10,
+    UserItem() || AssistantItem() => 28,
+    ToolItem() || ThinkingItem() => 8,
+    InfoItem() => 12,
     ErrorItem() => 16,
   };
 
@@ -219,8 +219,6 @@ class _ChatViewState extends State<ChatView> {
         if (items.isEmpty) {
           return _EmptyState(onSuggestion: widget.onSuggestion);
         }
-        final t = context.tokens;
-        final shadow = MediaQuery.highContrastOf(context) ? null : t.shadowMd;
         return Stack(
           children: [
             Positioned.fill(
@@ -228,23 +226,17 @@ class _ChatViewState extends State<ChatView> {
             ),
             if (!_atBottom)
               Positioned(
-                left: t.space4,
-                right: t.space4,
-                bottom: t.space4,
+                left: context.tokens.space4,
+                right: context.tokens.space4,
+                bottom: context.tokens.space4,
                 child: Center(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(t.radiusMd),
-                      boxShadow: shadow == null ? null : [shadow],
-                    ),
-                    child: AppButton(
-                      key: const Key('chat-jump-to-latest'),
-                      label: tr('gui.chat.jumpToLatest'),
-                      icon: Icons.arrow_downward,
-                      variant: AppButtonVariant.secondary,
-                      size: AppButtonSize.small,
-                      onPressed: _jumpToLatest,
-                    ),
+                  child: AppButton(
+                    key: const Key('chat-jump-to-latest'),
+                    label: tr('gui.chat.jumpToLatest'),
+                    icon: Icons.arrow_downward,
+                    variant: AppButtonVariant.secondary,
+                    size: AppButtonSize.small,
+                    onPressed: _jumpToLatest,
                   ),
                 ),
               ),
@@ -275,65 +267,51 @@ class _ChatViewState extends State<ChatView> {
   }
 }
 
-class _SuggestionCard extends StatefulWidget {
-  const _SuggestionCard(this.label, this.icon, this.onTap, {super.key});
+class _SuggestionRow extends StatelessWidget {
+  const _SuggestionRow({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    super.key,
+  });
 
   final String label;
   final IconData icon;
   final VoidCallback onTap;
 
   @override
-  State<_SuggestionCard> createState() => _SuggestionCardState();
-}
-
-class _SuggestionCardState extends State<_SuggestionCard> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final lift = _hovered && !reduceMotion ? -2.0 : 0.0;
-    final shadow = MediaQuery.highContrastOf(context)
-        ? null
-        : (_hovered ? t.shadowMd : t.shadowSm);
     return FocusableAction(
-      onTap: widget.onTap,
-      semanticLabel: widget.label,
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: AnimatedContainer(
-          duration: reduceMotion ? Duration.zero : t.durationFast,
-          curve: t.easeStandard,
-          transform: Matrix4.translationValues(0, lift, 0),
-          constraints: const BoxConstraints(minHeight: 64),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: _hovered
-                ? Color.alphaBlend(t.overlayHover, t.surface)
-                : t.surface,
-            borderRadius: BorderRadius.circular(_radiusCard),
-            border: Border.all(color: _hovered ? t.primary : t.borderSubtle),
-            boxShadow: shadow == null ? null : [shadow],
-          ),
+      onTap: onTap,
+      semanticLabel: label,
+      borderRadius: BorderRadius.circular(t.radiusSm),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: t.space10),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: t.space3),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 16,
-                backgroundColor: t.primarySubtle,
-                child: Icon(widget.icon, size: t.iconSm, color: t.primary),
-              ),
-              const SizedBox(width: 10),
+              Icon(icon, size: t.iconSm, color: t.textMuted),
+              SizedBox(width: t.space3),
               Expanded(
                 child: Text(
-                  widget.label,
+                  label,
                   style: TextStyle(
                     color: t.text,
                     fontSize: t.textBody,
-                    fontWeight: t.weightMedium,
-                    height: t.leadingNormal,
+                    fontWeight: t.weightRegular,
+                    height: t.lineHeightBody / t.textBody,
                   ),
+                ),
+              ),
+              SizedBox(width: t.space2),
+              Text(
+                '↵',
+                style: TextStyle(
+                  color: t.textMuted,
+                  fontSize: t.textMeta,
+                  height: t.leadingTight,
                 ),
               ),
             ],
@@ -349,25 +327,46 @@ class _EmptyState extends StatelessWidget {
 
   final ValueChanged<String>? onSuggestion;
 
-  Widget _hero(AppTokens t, String title) {
+  Widget _marker(AppTokens t) {
+    return Container(
+      width: _markerSize,
+      height: _markerSize,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: t.primarySubtle,
+        borderRadius: BorderRadius.circular(t.radiusSm),
+      ),
+      child: Text(
+        '1t',
+        style: TextStyle(
+          // 字标用更深主色（primaryActive）：浅色主题在 primarySubtle 底上
+          // 对比度由 4.20 提升到 6.4:1，满足 12px 文本 4.5:1 要求。
+          color: t.primaryActive,
+          fontSize: t.textMeta,
+          fontWeight: t.weightSemibold,
+          fontFamily: AppTokens.fontMono.first,
+          fontFamilyFallback: AppTokens.fallbackMono,
+          height: 1,
+        ),
+      ),
+    );
+  }
+
+  Widget _hero(AppTokens t) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        CircleAvatar(
-          radius: 30,
-          backgroundColor: t.heroSurface,
-          child: Icon(Icons.chat_bubble_outline, size: 30, color: t.primary),
-        ),
+        _marker(t),
         SizedBox(height: t.space4),
         Text(
-          title,
+          tr('gui.chat.empty.title'),
           textAlign: TextAlign.center,
           style: TextStyle(
             color: t.text,
-            fontSize: t.textDisplay,
-            fontWeight: t.weightBold,
-            height: t.leadingTight,
-            letterSpacing: -0.4,
+            fontSize: 24,
+            fontWeight: t.weightSemibold,
+            height: 32 / 24,
+            letterSpacing: -0.2,
           ),
         ),
         SizedBox(height: t.space2),
@@ -376,10 +375,31 @@ class _EmptyState extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(
             color: t.textMuted,
-            fontSize: t.textBody,
+            fontSize: t.textSm,
             height: t.leadingNormal,
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _suggestionList(AppTokens t) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < _suggestions.length; i++) ...[
+          if (i > 0)
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: t.space3),
+              child: Container(height: 1, color: t.divider),
+            ),
+          _SuggestionRow(
+            label: tr(_suggestions[i].key),
+            icon: _suggestions[i].icon,
+            onTap: () => onSuggestion?.call(tr(_suggestions[i].key)),
+            key: Key('chat-suggestion-${i + 1}'),
+          ),
+        ],
       ],
     );
   }
@@ -396,7 +416,6 @@ class _EmptyState extends StatelessWidget {
           final availW = math.max(0.0, constraints.maxWidth - t.space12);
           final availH = math.max(0.0, constraints.maxHeight - t.space12);
           final width = math.min(availW, _maxEmptyWidth);
-          final cardWidth = width >= 520 ? (width - t.space3) / 2 : width;
           return SingleChildScrollView(
             padding: EdgeInsets.all(t.space6),
             child: ConstrainedBox(
@@ -408,25 +427,9 @@ class _EmptyState extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _hero(t, title),
+                      _hero(t),
                       SizedBox(height: t.space7),
-                      Wrap(
-                        spacing: t.space3,
-                        runSpacing: t.space3,
-                        children: [
-                          for (var i = 0; i < _suggestions.length; i++)
-                            SizedBox(
-                              width: cardWidth,
-                              child: _SuggestionCard(
-                                tr(_suggestions[i].key),
-                                _suggestions[i].icon,
-                                () =>
-                                    onSuggestion?.call(tr(_suggestions[i].key)),
-                                key: Key('chat-suggestion-${i + 1}'),
-                              ),
-                            ),
-                        ],
-                      ),
+                      _suggestionList(t),
                     ],
                   ),
                 ),

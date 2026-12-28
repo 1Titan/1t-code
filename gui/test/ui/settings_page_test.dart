@@ -58,6 +58,11 @@ const Map<String, String> _shortMessages = {
   'gui.settings.searchUrl': 'Search URL',
   'gui.shared.close': 'Close',
   'gui.shared.retry': 'Retry',
+  'gui.permissionMode.default': 'Default (ask every time)',
+  'gui.permissionMode.acceptEdits': 'Accept edits',
+  'gui.permissionMode.auto': 'Auto-approve low risk',
+  'gui.permissionMode.plan': 'Read-only planning',
+  'gui.permissionMode.bypassPermissions': 'Bypass permissions',
   'mode.default.name': 'default',
   'mode.acceptEdits.name': 'acceptEdits',
   'mode.auto.name': 'auto',
@@ -157,9 +162,17 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+double _contrast(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  final hi = la > lb ? la : lb;
+  final lo = la > lb ? lb : la;
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 void main() {
   group('加载与空态', () {
-    testWidgets('设置未加载时显示 LoadingState，加载后渲染表单', (tester) async {
+    testWidgets('设置未加载时显示 LoadingState，加载后渲染表单且无保存栏', (tester) async {
       final gateway = FakeEngineGateway();
       final controller = AppController(gateway: gateway, cwd: '/work');
       addTearDown(controller.dispose);
@@ -174,7 +187,10 @@ void main() {
       await controller.initialize();
       await tester.pumpAndSettle();
       expect(find.byType(LoadingState), findsNothing);
-      expect(find.byKey(const Key('settings-save')), findsOneWidget);
+      expect(find.byKey(const Key('settings-field-provider')), findsOneWidget);
+      // 无未保存更改时不显示保存栏。
+      expect(find.byKey(const Key('settings-save')), findsNothing);
+      expect(find.byKey(const Key('settings-discard')), findsNothing);
     });
 
     testWidgets('加载失败显示 ErrorState，重试后加载成功', (tester) async {
@@ -193,10 +209,10 @@ void main() {
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(find.byType(ErrorState), findsNothing);
-      expect(find.byKey(const Key('settings-save')), findsOneWidget);
+      expect(find.byKey(const Key('settings-field-provider')), findsOneWidget);
     });
 
-    testWidgets('加载成功渲染分组字段、只读路径与当前值', (tester) async {
+    testWidgets('加载成功渲染分组字段、只读路径与当前值（定义列表）', (tester) async {
       final settings = EventFixtures.defaultSettings().copyWith(
         provider: 'openai',
         model: 'gpt-5-codex',
@@ -218,9 +234,46 @@ void main() {
           .map((widget) => widget.data)
           .toList();
       expect(paths, contains('/home/u/.1t-code/settings.json'));
+      // 版本号在「关于」定义列表，不在页头。
+      expect(find.text('v0.3.0'), findsOneWidget);
+      expect(find.text('1t-code'), findsOneWidget);
+    });
+  });
+
+  group('v3 去卡片布局', () {
+    testWidgets('设置页 0 卡片：内容区不用 SurfaceCard/Card 包裹分组', (tester) async {
+      await _pumpLoaded(tester);
+      expect(find.byType(SurfaceCard), findsNothing);
+      expect(find.byType(Card), findsNothing);
+      // 分区标题与说明直接铺在 canvas 上。
+      final title = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const Key('settings-scroll')),
+          matching: find.text('Model and provider'),
+        ),
+      );
+      expect(title.style?.fontSize, 15);
+      expect(title.style?.fontWeight, FontWeight.w600);
+      final desc = tester.widget<Text>(
+        find.text('Provider, model, and API key'),
+      );
+      expect(desc.style?.fontSize, 12);
+      expect(desc.style?.color, isNotNull);
+      // 行间用 1px divider 分隔。
+      final dividers = tester.widgetList<Divider>(
+        find.descendant(
+          of: find.byKey(const Key('settings-scroll')),
+          matching: find.byType(Divider),
+        ),
+      );
+      expect(dividers, isNotEmpty);
+      for (final divider in dividers) {
+        expect(divider.thickness, 1);
+        expect(divider.height, 1);
+      }
     });
 
-    testWidgets('设置页为两栏布局：左侧 200px 分组导航 + 右侧内容卡片', (tester) async {
+    testWidgets('两栏布局：左侧 200px 导航顶部对齐 + 右侧 maxWidth 720 内容列', (tester) async {
       await _pumpLoaded(tester);
       for (final id in const [
         'appearance',
@@ -234,7 +287,20 @@ void main() {
       }
       final nav = find.byKey(const Key('settings-nav-appearance'));
       final scroll = find.byKey(const Key('settings-scroll'));
+      final navSize = tester.getSize(nav);
+      expect(navSize.height, 36);
+      expect(navSize.width, closeTo(176, 1));
       expect(tester.getTopLeft(nav).dx, lessThan(tester.getTopLeft(scroll).dx));
+      // 导航与内容首组标题顶部对齐（距顶 24）。
+      expect(
+        tester.getTopLeft(nav).dy - tester.getTopLeft(scroll).dy,
+        closeTo(24, 2),
+      );
+      // 内容列 maxWidth 720（表单行宽 ≤ 720）。
+      expect(
+        tester.getSize(find.byKey(const Key('settings-field-model'))).width,
+        lessThanOrEqualTo(720),
+      );
       expect(find.text('Appearance'), findsWidgets);
       expect(find.text('Model and provider'), findsWidgets);
       expect(find.text('Provider, model, and API key'), findsOneWidget);
@@ -242,6 +308,78 @@ void main() {
         find.text('Configure models, appearance, and permissions'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('行式表单：label 左、320 输入框右、行高 ≥56、聚焦 2px 输入边框', (tester) async {
+      await _pumpLoaded(tester);
+      final row = find.byKey(const Key('settings-field-provider'));
+      final label = find.text('Provider');
+      final textField = find.descendant(
+        of: row,
+        matching: find.byType(TextField),
+      );
+      final hoverRow = find
+          .ancestor(of: row, matching: find.byType(AnimatedContainer))
+          .first;
+      expect(tester.getSize(hoverRow).height, greaterThanOrEqualTo(56));
+      expect(tester.getSize(textField).width, 320);
+      final labelCenter = tester.getCenter(label);
+      final fieldCenter = tester.getCenter(textField);
+      // 同一行：垂直中心近似对齐，label 在输入框左侧。
+      expect((labelCenter.dy - fieldCenter.dy).abs(), lessThan(8));
+      expect(labelCenter.dx, lessThan(fieldCenter.dx));
+
+      final t = tester.element(row).tokens;
+      final decoration = tester.widget<TextField>(textField).decoration!;
+      expect(decoration.filled, isTrue);
+      expect(decoration.fillColor, t.inputBg);
+      final enabled = decoration.enabledBorder! as OutlineInputBorder;
+      expect(enabled.borderSide.color, t.inputBorder);
+      final focused = decoration.focusedBorder! as OutlineInputBorder;
+      expect(focused.borderSide.color, t.inputBorderFocus);
+      expect(focused.borderSide.width, 2);
+    });
+
+    testWidgets('分段控件扁平：无外框，选中项 rowSelected 底且无描边', (tester) async {
+      await _pumpLoaded(tester);
+      final t = tester.element(find.byType(SettingsPage)).tokens;
+      final box = tester.widget<AnimatedContainer>(
+        find.descendant(
+          of: find.byKey(const Key('settings-theme-auto')),
+          matching: find.byType(AnimatedContainer),
+        ),
+      );
+      final decoration = box.decoration! as BoxDecoration;
+      expect(decoration.color, t.rowSelected);
+      expect(decoration.border, isNull);
+      expect(box.constraints?.minHeight ?? box.constraints?.maxHeight, 32);
+    });
+
+    testWidgets('权限模式为单选行列表：本地化名称、无整行描边、选中态', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pumpLoaded(tester);
+      final bypass = find.byKey(
+        const Key('settings-permission-bypassPermissions'),
+      );
+      expect(find.text('Default (ask every time)'), findsOneWidget);
+      expect(find.text('default'), findsNothing);
+      await _tapVisible(tester, bypass);
+      expect(find.text('High risk'), findsOneWidget);
+      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+      expect(find.text('Allow all'), findsOneWidget);
+      expect(find.text('Confirm each time'), findsOneWidget);
+      expect(
+        tester.getSemantics(bypass),
+        isSemantics(label: 'Bypass permissions', isSelected: true),
+      );
+      final t = tester.element(find.byType(SettingsPage)).tokens;
+      final box = tester.widget<AnimatedContainer>(
+        find.descendant(of: bypass, matching: find.byType(AnimatedContainer)),
+      );
+      final decoration = box.decoration! as BoxDecoration;
+      expect(decoration.color, t.rowSelected);
+      expect(decoration.border, isNull);
+      handle.dispose();
     });
 
     testWidgets('点击分组导航切换选中并滚动到对应分组', (tester) async {
@@ -311,6 +449,13 @@ void main() {
       expect(nav, findsOneWidget);
       final scroll = find.byKey(const Key('settings-scroll'));
       expect(tester.getTopLeft(nav).dy, lessThan(tester.getTopLeft(scroll).dy));
+      // chip 高 32、无描边。
+      expect(tester.getSize(nav).height, 32);
+      final chipBox = tester.widget<Container>(
+        find.descendant(of: nav, matching: find.byType(Container)).first,
+      );
+      final decoration = chipBox.decoration! as BoxDecoration;
+      expect(decoration.border, isNull);
       await tester.tap(nav);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -320,29 +465,29 @@ void main() {
       );
     });
 
-    testWidgets('选择 bypassPermissions 时显示高风险提示、选项说明与选中态', (tester) async {
-      final handle = tester.ensureSemantics();
-      await _pumpLoaded(tester);
-      final bypass = find.byKey(
-        const Key('settings-permission-bypassPermissions'),
-      );
-      await _tapVisible(tester, bypass);
-      expect(find.text('High risk'), findsOneWidget);
-      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
-      expect(find.text('Allow all'), findsOneWidget);
-      expect(find.text('Confirm each time'), findsOneWidget);
+    testWidgets('宽度 =900 时保持两栏布局', (tester) async {
+      await _pumpLoaded(tester, size: const Size(900, 800));
+      final nav = find.byKey(const Key('settings-nav-appearance'));
+      final scroll = find.byKey(const Key('settings-scroll'));
+      expect(tester.getTopLeft(nav).dx, lessThan(tester.getTopLeft(scroll).dx));
       expect(
-        tester.getSemantics(bypass),
-        isSemantics(label: 'bypassPermissions', isSelected: true),
+        tester.getTopLeft(nav).dy,
+        closeTo(tester.getTopLeft(scroll).dy + 24, 2),
       );
-      handle.dispose();
     });
+  });
 
-    testWidgets('未保存更改显示提示徽标，放弃后消失', (tester) async {
+  group('保存栏（仅 dirty 时出现）', () {
+    testWidgets('未保存更改出现保存栏与提示，放弃后保存栏消失', (tester) async {
       await _pumpLoaded(tester);
+      expect(find.byKey(const Key('settings-save')), findsNothing);
+      expect(find.byKey(const Key('settings-discard')), findsNothing);
       expect(find.text('Unsaved changes'), findsNothing);
+
       await tester.enterText(_field('model'), 'dirty-model');
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('settings-save')), findsOneWidget);
+      expect(find.byKey(const Key('settings-discard')), findsOneWidget);
       expect(find.text('Unsaved changes'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('settings-discard')));
@@ -354,7 +499,41 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('settings-save')), findsNothing);
       expect(find.text('Unsaved changes'), findsNothing);
+    });
+
+    testWidgets('保存栏 sticky 底栏：surface 底 + 顶部 1px hairline、无阴影', (
+      tester,
+    ) async {
+      await _pumpLoaded(tester);
+      await tester.enterText(_field('model'), 'dirty-model');
+      await tester.pumpAndSettle();
+      final t = tester.element(find.byType(SettingsPage)).tokens;
+      final bar = find.ancestor(
+        of: find.byKey(const Key('settings-save')),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).color == t.surface &&
+              (w.decoration as BoxDecoration).border != null,
+        ),
+      );
+      expect(bar, findsOneWidget);
+      final decoration =
+          tester.widget<DecoratedBox>(bar.first).decoration as BoxDecoration;
+      expect(decoration.boxShadow, isNull);
+      final border = decoration.border! as Border;
+      expect(border.top.width, 1);
+      expect(border.top.color, t.borderHairline);
+      // 位于页面底部：按钮中心在滚动区下方。
+      expect(
+        tester.getCenter(find.byKey(const Key('settings-save'))).dy,
+        greaterThan(
+          tester.getBottomLeft(find.byKey(const Key('settings-scroll'))).dy - 1,
+        ),
+      );
     });
   });
 
@@ -366,6 +545,7 @@ void main() {
       await tester.enterText(_field('compactThreshold'), '2');
       await tester.pump();
 
+      expect(find.byKey(const Key('settings-save')), findsOneWidget);
       await tester.tap(find.byKey(const Key('settings-save')));
       await tester.pumpAndSettle();
 
@@ -396,6 +576,7 @@ void main() {
     testWidgets('必填字段为空时提示 fieldRequired，修改后错误清除', (tester) async {
       await _pumpLoaded(tester);
       await tester.enterText(_field('model'), '   ');
+      await tester.pump();
       await tester.tap(find.byKey(const Key('settings-save')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('settings-error-model')), findsOneWidget);
@@ -412,7 +593,7 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('settings-error-baseUrl')), findsNothing);
 
-      await tester.tap(find.byKey(const Key('settings-field-model')));
+      await tester.tap(_field('model'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('settings-error-baseUrl')), findsOneWidget);
       expect(find.text('gui.settings.fieldUrl'), findsOneWidget);
@@ -421,6 +602,7 @@ void main() {
     testWidgets('关闭自动压缩后阈值错误清除且阈值输入禁用', (tester) async {
       await _pumpLoaded(tester);
       await tester.enterText(_field('compactThreshold'), '2');
+      await tester.pump();
       await tester.tap(find.byKey(const Key('settings-save')));
       await tester.pumpAndSettle();
       expect(
@@ -447,7 +629,7 @@ void main() {
   });
 
   group('保存', () {
-    testWidgets('保存成功写盘并显示 SnackBar 反馈', (tester) async {
+    testWidgets('保存成功写盘、显示 SnackBar 且保存栏消失', (tester) async {
       final loaded = await _pumpLoaded(tester);
       await tester.enterText(_field('model'), 'gpt-new');
       await tester.pump();
@@ -458,6 +640,7 @@ void main() {
       expect(loaded.gateway.settings.model, 'gpt-new');
       expect(find.byType(SnackBar), findsOneWidget);
       expect(find.text('Saved'), findsOneWidget);
+      expect(find.byKey(const Key('settings-save')), findsNothing);
       expect(_fieldText(tester, 'model'), 'gpt-new');
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
@@ -478,6 +661,8 @@ void main() {
       expect(find.text('gui.settings.saveFailed'), findsOneWidget);
       expect(find.byIcon(Icons.error_outline), findsWidgets);
       expect(_fieldText(tester, 'model'), 'kept-model');
+      // 保存失败仍 dirty：保存栏保留。
+      expect(find.byKey(const Key('settings-save')), findsOneWidget);
 
       loaded.gateway.clearFailure('saveSettings');
       await tester.tap(
@@ -489,6 +674,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('settings-save-error')), findsNothing);
       expect(loaded.gateway.settings.model, 'kept-model');
+      expect(find.byKey(const Key('settings-save')), findsNothing);
       expect(
         loaded.gateway.calls.where((c) => c == 'saveSettings'),
         hasLength(2),
@@ -507,6 +693,7 @@ void main() {
       expect(find.byKey(const Key('settings-advanced-toggle')), findsNothing);
       await tester.enterText(_field('searchUrl'), 'bad');
       await tester.enterText(_field('updateUrl'), 'bad');
+      await tester.pump();
       await tester.tap(find.byKey(const Key('settings-save')));
       await tester.pumpAndSettle();
       expect(loaded.gateway.calls, isNot(contains('saveSettings')));
@@ -528,6 +715,8 @@ void main() {
         tester.getSemantics(find.byKey(const Key('settings-theme-dark'))),
         isSemantics(label: 'Dark', isSelected: true, isButton: true),
       );
+      // 主题即时生效，不产生未保存更改，不出现保存栏。
+      expect(find.byKey(const Key('settings-save')), findsNothing);
       handle.dispose();
     });
 
@@ -561,6 +750,7 @@ void main() {
 
       expect(loaded.gateway.calls, contains('saveLanguage:en'));
       expect(loaded.controller.language, AppLanguage.en);
+      expect(find.byKey(const Key('settings-save')), findsNothing);
     });
   });
 
@@ -569,6 +759,7 @@ void main() {
       final loaded = await _pumpLoaded(tester);
       await tester.enterText(_field('model'), 'edited-model');
       await tester.pump();
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('settings-discard')));
       await tester.pumpAndSettle();
@@ -588,15 +779,16 @@ void main() {
       expect(loaded.gateway.calls, isNot(contains('saveSettings')));
     });
 
-    testWidgets('继续编辑保留输入；无改动时放弃按钮禁用', (tester) async {
+    testWidgets('继续编辑保留输入；无改动时不显示放弃按钮', (tester) async {
       await _pumpLoaded(tester);
-      final initialButton = tester.widget<AppButton>(
-        find.byKey(const Key('settings-discard')),
-      );
-      expect(initialButton.onPressed, isNull);
+      expect(find.byKey(const Key('settings-discard')), findsNothing);
 
       await tester.enterText(_field('model'), 'keep-me');
-      await tester.pump();
+      await tester.pumpAndSettle();
+      final discard = tester.widget<AppButton>(
+        find.byKey(const Key('settings-discard')),
+      );
+      expect(discard.onPressed, isNotNull);
       await tester.tap(find.byKey(const Key('settings-discard')));
       await tester.pumpAndSettle();
       await tester.tap(
@@ -613,7 +805,7 @@ void main() {
       var backs = 0;
       await _pumpLoaded(tester, onBack: () => backs++);
       await tester.enterText(_field('model'), 'dirty');
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('settings-back')));
       await tester.pumpAndSettle();
@@ -647,6 +839,8 @@ void main() {
   group('无障碍与自适应', () {
     testWidgets('Tab 键可遍历到保存按钮，顺序与视觉一致', (tester) async {
       await _pumpLoaded(tester);
+      await tester.enterText(_field('model'), 'tab-model');
+      await tester.pumpAndSettle();
       var reachedField = false;
       var reachedSave = false;
       for (var i = 0; i < 80 && !reachedSave; i++) {
@@ -669,10 +863,6 @@ void main() {
       final handle = tester.ensureSemantics();
       await _pumpLoaded(tester);
       expect(
-        tester.getSemantics(find.byKey(const Key('settings-save'))),
-        isSemantics(label: 'Save changes', isButton: true),
-      );
-      expect(
         tester.getSemantics(find.byKey(const Key('settings-theme-auto'))),
         isSemantics(label: 'Follow system', isSelected: true),
       );
@@ -680,26 +870,44 @@ void main() {
         tester.getSemantics(find.byKey(const Key('settings-theme-light'))),
         isSemantics(label: 'Light', isSelected: false),
       );
+      await tester.enterText(_field('model'), 'semantics-model');
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.byKey(const Key('settings-save'))),
+        isSemantics(label: 'Save changes', isButton: true),
+      );
       handle.dispose();
     });
 
-    testWidgets('亮/暗双主题下渲染正常并应用对应令牌', (tester) async {
+    testWidgets('亮/暗双主题下渲染正常并应用对应令牌与对比度', (tester) async {
       for (final mode in [AppThemeMode.light, AppThemeMode.dark]) {
         await _pumpLoaded(tester, themeMode: mode);
         expect(tester.takeException(), isNull);
         final theme = Theme.of(tester.element(find.byType(SettingsPage)));
-        final tokens = theme.extension<AppTokens>();
-        expect(tokens, isNotNull);
+        final t = theme.extension<AppTokens>();
+        expect(t, isNotNull);
         expect(
           theme.brightness,
           mode == AppThemeMode.dark ? Brightness.dark : Brightness.light,
         );
         final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-        expect(scaffold.backgroundColor, tokens!.bg);
+        expect(scaffold.backgroundColor, t!.canvas);
+        // 对比度：正文/辅助文本 ≥4.5，控件边框与焦点 ≥3。
+        expect(_contrast(t.text, t.canvas), greaterThanOrEqualTo(4.5));
+        expect(_contrast(t.textMuted, t.canvas), greaterThanOrEqualTo(4.5));
+        expect(_contrast(t.text, t.rowSelected), greaterThanOrEqualTo(4.5));
+        expect(_contrast(t.text, t.surface), greaterThanOrEqualTo(4.5));
+        expect(_contrast(t.inputBorder, t.inputBg), greaterThanOrEqualTo(3));
+        expect(
+          _contrast(t.inputBorderFocus, t.inputBg),
+          greaterThanOrEqualTo(3),
+        );
+        expect(_contrast(t.primaryOn, t.primary), greaterThanOrEqualTo(4.5));
+        expect(_contrast(t.warningText, t.surface), greaterThanOrEqualTo(4.5));
       }
     });
 
-    testWidgets('textScaler 2.0 窄窗口下可滚动且不溢出', (tester) async {
+    testWidgets('textScaler 2.0 窄窗口（含 dirty 保存栏）下可滚动且不溢出', (tester) async {
       for (final mode in [AppThemeMode.light, AppThemeMode.dark]) {
         await _pumpLoaded(
           tester,
@@ -722,6 +930,15 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+
+        await tester.enterText(_field('model'), 'scaled-model');
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('settings-save')), findsOneWidget);
+        expect(find.text('Unsaved changes'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(const SizedBox.shrink());
       }
     });
   });

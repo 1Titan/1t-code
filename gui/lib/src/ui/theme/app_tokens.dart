@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 part 'app_tokens_themes.dart';
+part 'app_tokens_v3.dart';
+part 'app_tokens_lerp.dart';
+part 'app_tokens_motion.dart';
 
-/// Semantic design tokens for the 1t-code desktop GUI (Studio Ink v2).
+/// Semantic design tokens for the 1t-code desktop GUI (Studio Ink v3).
 ///
 /// This library is the single place that holds final color values. Component
 /// and feature code reads tokens through `context.tokens` and never references
@@ -67,6 +70,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     required this.codeBorder,
     required this.heroSurface,
     required this.stepInactive,
+    required this.v3,
     required this.shadowSm,
     required this.shadowMd,
     required this.shadowLg,
@@ -94,7 +98,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// Interactive control border (>=3:1).
   final Color border;
 
-  /// v2 1px decorative panel / card / dialog hairline.
+  /// 1px decorative panel / dialog hairline.
   final Color borderHairline;
   final Color borderSubtle;
   final Color focusRing;
@@ -138,30 +142,75 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final Color codeBorder;
   final Color heroSurface;
   final Color stepInactive;
+  final AppTokensV3 v3;
   final BoxShadow shadowSm;
   final BoxShadow shadowMd;
   final BoxShadow shadowLg;
+
+  /// Studio Ink v3 semantic color group (20 fields from tokens.md §3.1).
+  Color get panel => v3.panel;
+  Color get panelHeader => v3.panelHeader;
+  Color get rowHover => v3.rowHover;
+  Color get rowSelected => v3.rowSelected;
+  Color get bubbleAssist => v3.bubbleAssist;
+  Color get codeInlineBg => v3.codeInlineBg;
+  Color get divider => v3.divider;
+  Color get scrim => v3.scrim;
+  Color get badgeNeutralBg => v3.badgeNeutralBg;
+  Color get badgeNeutralText => v3.badgeNeutralText;
+  Color get kbdBg => v3.kbdBg;
+  Color get kbdBorder => v3.kbdBorder;
+  Color get scrollbarThumb => v3.scrollbarThumb;
+  Color get scrollbarThumbHover => v3.scrollbarThumbHover;
+  Color get toolbarBg => v3.toolbarBg;
+  Color get inputBg => v3.inputBg;
+  Color get inputBorder => v3.inputBorder;
+  Color get inputBorderFocus => v3.inputBorderFocus;
+  Color get borderOverlay => v3.borderOverlay;
+  Color get transparent => v3.transparent;
 
   /// State aliases from `a11y-i18n.md` §2 mapped onto semantic tokens.
   Color get primaryWeak => primarySubtle;
   Color get dangerWeak => dangerSubtle;
   Color get disabledBg => bgDisabled;
   Color get disabledText => textDisabled;
-  Color get surfaceHover => overlayHover;
+  Color get surfaceHover => rowHover;
   Color get surfaceActive => overlayActive;
   Color get borderStrong => border;
 
-  /// Font family stacks (v2: Segoe UI Variable Display, Chinese fallback
-  /// Microsoft YaHei UI; mono Cascadia Code / Consolas).
-  static const List<String> fontSans = [
+  /// Font family stacks (tokens.md §4.4 v3).
+  ///
+  /// `fontFamily` only accepts a single family; always pair `.first` with
+  /// `fontFamilyFallback: stack.sublist(1)`. `fontSans` is a legacy alias of
+  /// [fontText].
+  static const List<String> fontDisplay = [
     'Segoe UI Variable Display',
     'Segoe UI',
     'Microsoft YaHei UI',
   ];
+  static const List<String> fontText = [
+    'Segoe UI Variable Text',
+    'Segoe UI',
+    'Microsoft YaHei UI',
+  ];
+  static const List<String> fontSans = fontText;
   static const List<String> fontMono = [
     'Cascadia Code',
     'Consolas',
     'Microsoft YaHei UI',
+  ];
+
+  /// Fallback-only slices of the family stacks.
+  static const List<String> fallbackDisplay = [
+    'Segoe UI',
+    'Microsoft YaHei UI',
+  ];
+  static const List<String> fallbackText = ['Segoe UI', 'Microsoft YaHei UI'];
+  static const List<String> fallbackMono = ['Consolas', 'Microsoft YaHei UI'];
+
+  /// Tabular figures for numeric UI (counters, durations, tokens, costs).
+  static const List<FontFeature> tabularFeatures = [
+    FontFeature.tabularFigures(),
   ];
 
   double get space1 => 4;
@@ -179,40 +228,54 @@ class AppTokens extends ThemeExtension<AppTokens> {
   double get space13 => 52;
   double get space14 => 56;
 
-  double get radiusSm => 8;
-  double get radiusMd => 14;
-  double get radiusLg => 20;
+  /// Radii: 6 / 10 / 14 / 20 / full (tokens.md §4.3 v3).
+  double get radiusSm => 6;
+  double get radiusMd => 10;
+  double get radiusLg => 14;
+  double get radiusXl => 20;
   double get radiusFull => 9999;
 
-  /// Semantic type scale sizes (tokens.md §4.4).
+  /// Semantic type scale sizes (tokens.md §4.4 v3).
+  double get textMicro => 11;
   double get textMeta => 12;
   double get textCode => 13;
   double get textBody => 14;
   double get textSection => 15;
-  double get textTitle => 20;
-  double get textDisplay => 30;
+  double get textTitle => 18;
+  double get textDisplay => 26;
 
-  /// Legacy size aliases mapped onto the v2 scale.
+  /// Legacy size aliases mapped onto the v3 scale.
   double get textXs => 12;
   double get textSm => 13;
   double get textMd => 14;
   double get textLg => 15;
-  double get textXl => 20;
-  double get text2xl => 30;
-  double get text3xl => 36;
+  double get textXl => 18;
+  double get text2xl => 26;
+  double get text3xl => 26;
 
-  /// Line heights paired with the v2 type scale.
+  /// Semantic line heights paired with the v3 type scale.
+  double get lineHeightMicro => 15;
+  double get lineHeightMeta => 17;
+  double get lineHeightCode => 20;
+  double get lineHeightBody => 22;
+  double get lineHeightSection => 22;
+  double get lineHeightTitle => 26;
+  double get lineHeightDisplay => 34;
+
+  /// Legacy line heights mapped onto the v3 scale.
   double get lineHeightXs => 17;
   double get lineHeightSm => 20;
   double get lineHeightMd => 22;
   double get lineHeightLg => 22;
-  double get lineHeightXl => 28;
-  double get lineHeight2xl => 38;
-  double get lineHeight3xl => 44;
+  double get lineHeightXl => 26;
+  double get lineHeight2xl => 34;
+  double get lineHeight3xl => 34;
 
-  double get leadingTight => 1.27;
-  double get leadingCompact => 1.40;
+  double get leadingTight => 1.31;
+  double get leadingCompact => 1.44;
+  double get leadingLabel => 1.43;
   double get leadingDense => 1.42;
+  double get leadingMicro => 1.36;
   double get leadingSnug => 1.47;
   double get leadingCode => 1.54;
   double get leadingNormal => 1.57;
@@ -221,36 +284,26 @@ class AppTokens extends ThemeExtension<AppTokens> {
   FontWeight get weightRegular => FontWeight.w400;
   FontWeight get weightMedium => FontWeight.w500;
   FontWeight get weightSemibold => FontWeight.w600;
+
+  /// Retained for compatibility; v3 UI titles cap at w600.
   FontWeight get weightBold => FontWeight.w700;
 
   double get focusRingWidth => 2;
   double get focusRingOffset => 2;
 
-  Duration get durationFast => const Duration(milliseconds: 150);
-  Duration get durationBase => const Duration(milliseconds: 200);
-  Duration get durationSlow => const Duration(milliseconds: 300);
-
-  Cubic get easeStandard => const Cubic(0.2, 0, 0, 1);
-  Cubic get easeEmphasized => const Cubic(0.05, 0.7, 0.1, 1);
-
-  double get breakpointSm => 600;
-  double get breakpointMd => 900;
-  double get breakpointLg => 1200;
-  double get breakpointXl => 1600;
-
-  double get controlSm => 32;
-  double get controlMd => 40;
-  double get controlLg => 48;
+  double get controlSm => 28;
+  double get controlMd => 32;
+  double get controlLg => 40;
+  double get rowCompact => 28;
+  double get rowStandard => 36;
+  double get rowComfortable => 48;
+  double get hitMin => 40;
+  double get kbdHeight => 18;
+  double get contentMaxWidth => 760;
 
   double get iconSm => 16;
   double get iconMd => 20;
   double get iconLg => 24;
-
-  double get zBase => 0;
-  double get zDropdown => 1000;
-  double get zSticky => 1100;
-  double get zModal => 1300;
-  double get zToast => 1400;
 
   static const AppTokens light = _lightTokens;
   static const AppTokens dark = _darkTokens;
@@ -316,162 +369,80 @@ class AppTokens extends ThemeExtension<AppTokens> {
     Color? codeBorder,
     Color? heroSurface,
     Color? stepInactive,
+    AppTokensV3? v3,
     BoxShadow? shadowSm,
     BoxShadow? shadowMd,
     BoxShadow? shadowLg,
   }) {
-    return AppTokens(
-      bg: bg ?? this.bg,
-      canvas: canvas ?? this.canvas,
-      sidebar: sidebar ?? this.sidebar,
-      sidebarText: sidebarText ?? this.sidebarText,
-      sidebarTextMuted: sidebarTextMuted ?? this.sidebarTextMuted,
-      sidebarActive: sidebarActive ?? this.sidebarActive,
-      surface: surface ?? this.surface,
-      surfaceRaised: surfaceRaised ?? this.surfaceRaised,
-      text: text ?? this.text,
-      textMuted: textMuted ?? this.textMuted,
-      textDisabled: textDisabled ?? this.textDisabled,
-      textInverse: textInverse ?? this.textInverse,
-      bgDisabled: bgDisabled ?? this.bgDisabled,
-      border: border ?? this.border,
-      borderHairline: borderHairline ?? this.borderHairline,
-      borderSubtle: borderSubtle ?? this.borderSubtle,
-      focusRing: focusRing ?? this.focusRing,
-      selection: selection ?? this.selection,
-      primary: primary ?? this.primary,
-      primaryHover: primaryHover ?? this.primaryHover,
-      primaryActive: primaryActive ?? this.primaryActive,
-      primaryOn: primaryOn ?? this.primaryOn,
-      primarySubtle: primarySubtle ?? this.primarySubtle,
-      success: success ?? this.success,
-      successHover: successHover ?? this.successHover,
-      successActive: successActive ?? this.successActive,
-      successSubtle: successSubtle ?? this.successSubtle,
-      successText: successText ?? this.successText,
-      successOn: successOn ?? this.successOn,
-      warning: warning ?? this.warning,
-      warningHover: warningHover ?? this.warningHover,
-      warningActive: warningActive ?? this.warningActive,
-      warningSubtle: warningSubtle ?? this.warningSubtle,
-      warningText: warningText ?? this.warningText,
-      warningOn: warningOn ?? this.warningOn,
-      danger: danger ?? this.danger,
-      dangerHover: dangerHover ?? this.dangerHover,
-      dangerActive: dangerActive ?? this.dangerActive,
-      dangerSubtle: dangerSubtle ?? this.dangerSubtle,
-      dangerText: dangerText ?? this.dangerText,
-      dangerOn: dangerOn ?? this.dangerOn,
-      info: info ?? this.info,
-      infoHover: infoHover ?? this.infoHover,
-      infoActive: infoActive ?? this.infoActive,
-      infoSubtle: infoSubtle ?? this.infoSubtle,
-      infoText: infoText ?? this.infoText,
-      infoOn: infoOn ?? this.infoOn,
-      overlay: overlay ?? this.overlay,
-      overlayHover: overlayHover ?? this.overlayHover,
-      overlayActive: overlayActive ?? this.overlayActive,
-      chatUserBubble: chatUserBubble ?? this.chatUserBubble,
-      chatUserText: chatUserText ?? this.chatUserText,
-      chatAssistantSurface: chatAssistantSurface ?? this.chatAssistantSurface,
-      codeBackground: codeBackground ?? this.codeBackground,
-      codeBorder: codeBorder ?? this.codeBorder,
-      heroSurface: heroSurface ?? this.heroSurface,
-      stepInactive: stepInactive ?? this.stepInactive,
-      shadowSm: shadowSm ?? this.shadowSm,
-      shadowMd: shadowMd ?? this.shadowMd,
-      shadowLg: shadowLg ?? this.shadowLg,
+    return _copyTokens(
+      this,
+      bg: bg,
+      canvas: canvas,
+      sidebar: sidebar,
+      sidebarText: sidebarText,
+      sidebarTextMuted: sidebarTextMuted,
+      sidebarActive: sidebarActive,
+      surface: surface,
+      surfaceRaised: surfaceRaised,
+      text: text,
+      textMuted: textMuted,
+      textDisabled: textDisabled,
+      textInverse: textInverse,
+      bgDisabled: bgDisabled,
+      border: border,
+      borderHairline: borderHairline,
+      borderSubtle: borderSubtle,
+      focusRing: focusRing,
+      selection: selection,
+      primary: primary,
+      primaryHover: primaryHover,
+      primaryActive: primaryActive,
+      primaryOn: primaryOn,
+      primarySubtle: primarySubtle,
+      success: success,
+      successHover: successHover,
+      successActive: successActive,
+      successSubtle: successSubtle,
+      successText: successText,
+      successOn: successOn,
+      warning: warning,
+      warningHover: warningHover,
+      warningActive: warningActive,
+      warningSubtle: warningSubtle,
+      warningText: warningText,
+      warningOn: warningOn,
+      danger: danger,
+      dangerHover: dangerHover,
+      dangerActive: dangerActive,
+      dangerSubtle: dangerSubtle,
+      dangerText: dangerText,
+      dangerOn: dangerOn,
+      info: info,
+      infoHover: infoHover,
+      infoActive: infoActive,
+      infoSubtle: infoSubtle,
+      infoText: infoText,
+      infoOn: infoOn,
+      overlay: overlay,
+      overlayHover: overlayHover,
+      overlayActive: overlayActive,
+      chatUserBubble: chatUserBubble,
+      chatUserText: chatUserText,
+      chatAssistantSurface: chatAssistantSurface,
+      codeBackground: codeBackground,
+      codeBorder: codeBorder,
+      heroSurface: heroSurface,
+      stepInactive: stepInactive,
+      v3: v3,
+      shadowSm: shadowSm,
+      shadowMd: shadowMd,
+      shadowLg: shadowLg,
     );
   }
 
   @override
   AppTokens lerp(covariant AppTokens? other, double t) {
-    if (other == null) {
-      return this;
-    }
-    return _lerpColors(this, other, t).copyWith(
-      shadowSm: _lerpShadow(shadowSm, other.shadowSm, t),
-      shadowMd: _lerpShadow(shadowMd, other.shadowMd, t),
-      shadowLg: _lerpShadow(shadowLg, other.shadowLg, t),
-    );
-  }
-}
-
-Color _lerpColor(Color a, Color b, double t) => Color.lerp(a, b, t)!;
-
-BoxShadow _lerpShadow(BoxShadow a, BoxShadow b, double t) =>
-    BoxShadow.lerp(a, b, t)!;
-
-AppTokens _lerpColors(AppTokens a, AppTokens b, double t) {
-  Color l(Color x, Color y) => _lerpColor(x, y, t);
-  return a.copyWith(
-    bg: l(a.bg, b.bg),
-    canvas: l(a.canvas, b.canvas),
-    sidebar: l(a.sidebar, b.sidebar),
-    sidebarText: l(a.sidebarText, b.sidebarText),
-    sidebarTextMuted: l(a.sidebarTextMuted, b.sidebarTextMuted),
-    sidebarActive: l(a.sidebarActive, b.sidebarActive),
-    surface: l(a.surface, b.surface),
-    surfaceRaised: l(a.surfaceRaised, b.surfaceRaised),
-    text: l(a.text, b.text),
-    textMuted: l(a.textMuted, b.textMuted),
-    textDisabled: l(a.textDisabled, b.textDisabled),
-    textInverse: l(a.textInverse, b.textInverse),
-    bgDisabled: l(a.bgDisabled, b.bgDisabled),
-    border: l(a.border, b.border),
-    borderHairline: l(a.borderHairline, b.borderHairline),
-    borderSubtle: l(a.borderSubtle, b.borderSubtle),
-    focusRing: l(a.focusRing, b.focusRing),
-    selection: l(a.selection, b.selection),
-    primary: l(a.primary, b.primary),
-    primaryHover: l(a.primaryHover, b.primaryHover),
-    primaryActive: l(a.primaryActive, b.primaryActive),
-    primaryOn: l(a.primaryOn, b.primaryOn),
-    primarySubtle: l(a.primarySubtle, b.primarySubtle),
-    success: l(a.success, b.success),
-    successHover: l(a.successHover, b.successHover),
-    successActive: l(a.successActive, b.successActive),
-    successSubtle: l(a.successSubtle, b.successSubtle),
-    successText: l(a.successText, b.successText),
-    successOn: l(a.successOn, b.successOn),
-    warning: l(a.warning, b.warning),
-    warningHover: l(a.warningHover, b.warningHover),
-    warningActive: l(a.warningActive, b.warningActive),
-    warningSubtle: l(a.warningSubtle, b.warningSubtle),
-    warningText: l(a.warningText, b.warningText),
-    warningOn: l(a.warningOn, b.warningOn),
-    danger: l(a.danger, b.danger),
-    dangerHover: l(a.dangerHover, b.dangerHover),
-    dangerActive: l(a.dangerActive, b.dangerActive),
-    dangerSubtle: l(a.dangerSubtle, b.dangerSubtle),
-    dangerText: l(a.dangerText, b.dangerText),
-    dangerOn: l(a.dangerOn, b.dangerOn),
-    info: l(a.info, b.info),
-    infoHover: l(a.infoHover, b.infoHover),
-    infoActive: l(a.infoActive, b.infoActive),
-    infoSubtle: l(a.infoSubtle, b.infoSubtle),
-    infoText: l(a.infoText, b.infoText),
-    infoOn: l(a.infoOn, b.infoOn),
-    overlay: l(a.overlay, b.overlay),
-    overlayHover: l(a.overlayHover, b.overlayHover),
-    overlayActive: l(a.overlayActive, b.overlayActive),
-    chatUserBubble: l(a.chatUserBubble, b.chatUserBubble),
-    chatUserText: l(a.chatUserText, b.chatUserText),
-    chatAssistantSurface: l(a.chatAssistantSurface, b.chatAssistantSurface),
-    codeBackground: l(a.codeBackground, b.codeBackground),
-    codeBorder: l(a.codeBorder, b.codeBorder),
-    heroSurface: l(a.heroSurface, b.heroSurface),
-    stepInactive: l(a.stepInactive, b.stepInactive),
-  );
-}
-
-/// Reads the active [AppTokens] from the nearest [Theme].
-extension AppTokensContext on BuildContext {
-  AppTokens get tokens {
-    final theme = Theme.of(this);
-    return theme.extension<AppTokens>() ??
-        (theme.brightness == Brightness.dark
-            ? AppTokens.dark
-            : AppTokens.light);
+    if (other == null) return this;
+    return _lerpTokens(this, other, t);
   }
 }

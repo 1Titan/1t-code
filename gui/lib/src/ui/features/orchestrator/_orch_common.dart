@@ -3,15 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n.dart';
 import '../../theme/theme.dart';
 
-const _labelColumnWidth = 56.0;
-
 /// 将形如 `gui.*` 的 key 翻译为界面文案；普通文本原样返回。
 String orchLocalize(String raw) {
   if (raw.isEmpty) return raw;
   return tr(raw);
 }
 
-/// 等宽数字文本样式（mono + tabular figures）。
+/// 等宽数字文本样式（mono + fallback + tabular figures）。
 TextStyle orchMonoStyle(
   AppTokens t, {
   Color? color,
@@ -23,46 +21,27 @@ TextStyle orchMonoStyle(
   fontSize: fontSize ?? t.textMeta,
   fontWeight: fontWeight,
   fontFamily: AppTokens.fontMono.first,
-  fontFamilyFallback: AppTokens.fontMono.skip(1).toList(),
+  fontFamilyFallback: AppTokens.fallbackMono,
   height: height ?? t.leadingCompact,
-  fontFeatures: const [FontFeature.tabularFigures()],
+  fontFeatures: AppTokens.tabularFeatures,
 );
 
-/// 行内「弱化标签 + 内容」行：标签列宽 56，内容自适应换行。
-class OrchLabeledRow extends StatelessWidget {
-  /// 创建标签行。
-  const OrchLabeledRow({super.key, required this.label, required this.child});
-
-  /// 左侧标签文案。
-  final String label;
-
-  /// 右侧内容。
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: _labelColumnWidth,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: t.textMuted,
-              fontSize: t.textMeta,
-              fontWeight: t.weightMedium,
-              height: t.leadingCompact,
-            ),
-          ),
-        ),
-        SizedBox(width: t.space2),
-        Expanded(child: child),
-      ],
-    );
-  }
-}
+/// 文本样式快捷构造：正文字族 + tabular figures，字号/字重/颜色显式传入。
+TextStyle orchTextStyle(
+  AppTokens t, {
+  required double fontSize,
+  Color? color,
+  FontWeight? fontWeight,
+  double? height,
+}) => TextStyle(
+  color: color ?? t.text,
+  fontFamily: AppTokens.fontText.first,
+  fontFamilyFallback: AppTokens.fallbackText,
+  fontSize: fontSize,
+  fontWeight: fontWeight,
+  height: height ?? t.leadingCompact,
+  fontFeatures: AppTokens.tabularFeatures,
+);
 
 /// 小型行内 spinner；减少动画时改为静态图标。
 class OrchBusyGlyph extends StatelessWidget {

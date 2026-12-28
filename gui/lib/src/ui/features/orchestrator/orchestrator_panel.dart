@@ -13,9 +13,9 @@ import '_orch_content.dart';
 import '_todos_view.dart';
 
 part '_stats_view.dart';
-part '_stats_cards.dart';
+part '_stats_rows.dart';
 
-/// Orchestrator 面板：标题与数量徽章、主会话卡片、子代理卡片列表及空/加载/错误态。
+/// Orchestrator 面板：数量 meta、退出按钮、主会话行、子代理行列表及空/加载/错误态。
 class OrchestratorPanel extends StatelessWidget {
   /// 创建 Orchestrator 面板。
   const OrchestratorPanel({
@@ -32,13 +32,13 @@ class OrchestratorPanel extends StatelessWidget {
   /// Orchestrator 当前视图。
   final OrchestratorView view;
 
-  /// 选中卡片回调；`null` 表示主会话。
+  /// 选中行回调；`null` 表示主会话。
   final ValueChanged<String?> onSelectAgent;
 
   /// 退出多智能体模式回调；为空时不显示退出按钮。
   final VoidCallback? onExit;
 
-  /// 保留的旧回调（v2 空态不再渲染大按钮，仅复制命令药丸）。
+  /// 保留的旧回调（空态仅展示命令 chip，不渲染大按钮）。
   final VoidCallback? onStartWish;
 
   /// 启动/加载失败消息（i18n key 或纯文本）。
@@ -61,21 +61,24 @@ class OrchestratorPanel extends StatelessWidget {
             children: [
               Text(
                 tr('gui.orch.panel.title'),
-                style: TextStyle(
+                style: orchTextStyle(
+                  t,
+                  fontSize: t.textMeta,
+                  fontWeight: t.weightMedium,
                   color: t.textMuted,
-                  fontSize: t.textCode,
-                  fontWeight: t.weightSemibold,
-                  letterSpacing: 0.4,
-                  height: t.leadingCode,
+                  height: t.leadingCompact,
                 ),
               ),
-              StatusBadge(
-                label: tr(
+              Text(
+                tr(
                   'gui.orch.badge.count',
                   vars: {'count': '${view.agents.length}'},
                 ),
-                tone: BadgeTone.info,
-                icon: Icons.hub_outlined,
+                style: orchMonoStyle(
+                  t,
+                  fontSize: t.textMeta,
+                  color: t.textMuted,
+                ),
               ),
             ],
           ),
@@ -89,26 +92,6 @@ class OrchestratorPanel extends StatelessWidget {
             onPressed: onExit,
           ),
       ],
-    );
-  }
-
-  Widget _emptyState(AppTokens t) {
-    return EmptyState(
-      icon: Icons.hub_outlined,
-      title: tr('gui.orch.empty.title'),
-      body: tr('gui.orch.empty.body'),
-      primaryAction: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const _CopyCommandPill(),
-          SizedBox(height: t.space2),
-          StatusBadge(
-            label: view.permissionMode.label,
-            tone: BadgeTone.neutral,
-            icon: Icons.shield_outlined,
-          ),
-        ],
-      ),
     );
   }
 
@@ -127,7 +110,7 @@ class OrchestratorPanel extends StatelessWidget {
         onRetry: onRetry,
       );
     }
-    if (!view.active) return _emptyState(t);
+    if (!view.active) return const _OrchEmpty();
     return OrchContent(view: view, onSelectAgent: onSelectAgent);
   }
 
@@ -149,7 +132,46 @@ class OrchestratorPanel extends StatelessWidget {
   }
 }
 
-/// 代码样式命令药丸：`/orchestrator <愿望>` + 复制按钮。
+/// 空态：左对齐 20px 线性图标 + 15 w600 标题 + 13 muted 说明 + 命令 chip。
+class _OrchEmpty extends StatelessWidget {
+  const _OrchEmpty();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.hub_outlined, size: t.iconMd, color: t.textMuted),
+        SizedBox(height: t.space3),
+        Text(
+          tr('gui.orch.empty.title'),
+          style: orchTextStyle(
+            t,
+            fontSize: t.textSection,
+            fontWeight: t.weightSemibold,
+            height: t.leadingSnug,
+          ),
+        ),
+        SizedBox(height: t.space1),
+        Text(
+          tr('gui.orch.empty.body'),
+          style: orchTextStyle(
+            t,
+            fontSize: t.textCode,
+            color: t.textMuted,
+            height: t.leadingNormal,
+          ),
+        ),
+        SizedBox(height: t.space4),
+        const _CopyCommandPill(),
+      ],
+    );
+  }
+}
+
+/// 行内代码式命令 chip：`/orchestrator <愿望>` + 28×28 复制图标按钮。
 class _CopyCommandPill extends StatefulWidget {
   const _CopyCommandPill();
 
@@ -197,12 +219,15 @@ class _CopyCommandPillState extends State<_CopyCommandPill> {
         borderRadius: BorderRadius.circular(t.radiusSm),
         onTap: _copy,
         child: ExcludeSemantics(
-          child: Padding(
-            padding: EdgeInsets.all(6),
-            child: Icon(
-              _copied ? Icons.check : Icons.copy,
-              size: 14,
-              color: _copied ? t.successText : t.textMuted,
+          child: SizedBox(
+            width: 28,
+            height: 28,
+            child: Center(
+              child: Icon(
+                _copied ? Icons.check : Icons.copy,
+                size: 14,
+                color: _copied ? t.successText : t.textMuted,
+              ),
             ),
           ),
         ),
@@ -220,9 +245,8 @@ class _CopyCommandPillState extends State<_CopyCommandPill> {
       key: const Key('orch-empty-command'),
       padding: EdgeInsets.fromLTRB(10, 4, 4, 4),
       decoration: BoxDecoration(
-        color: t.codeBackground,
+        color: t.codeInlineBg,
         borderRadius: BorderRadius.circular(t.radiusSm),
-        border: Border.all(color: t.codeBorder),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -230,6 +254,8 @@ class _CopyCommandPillState extends State<_CopyCommandPill> {
           Flexible(
             child: Text(
               _command,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: orchMonoStyle(
                 t,
                 fontSize: t.textCode,
@@ -246,7 +272,7 @@ class _CopyCommandPillState extends State<_CopyCommandPill> {
   }
 }
 
-/// 待办面板：进度徽章/进度条 + 三态列表（pending / in_progress / completed）。
+/// 待办面板：进度行/细进度条 + 三态行列表（或加载/错误/空态）。
 class TodosPanel extends StatelessWidget {
   /// 创建待办面板。
   const TodosPanel({
@@ -280,7 +306,7 @@ class TodosPanel extends StatelessWidget {
   }
 }
 
-/// 用量面板：模型/提供方/权限/思考挡位、token 与费用、压缩次数、可复制的会话信息。
+/// 用量面板：定义列表风格的模型/权限/Token/费用/会话信息。
 class StatsPanel extends StatelessWidget {
   /// 创建用量面板。
   const StatsPanel({

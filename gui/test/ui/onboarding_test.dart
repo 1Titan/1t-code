@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:one_t_code_gui/src/infrastructure/engine_gateway.dart';
 import 'package:one_t_code_gui/src/l10n.dart';
 import 'package:one_t_code_gui/src/ui/features/dialogs/onboarding_screen.dart';
+import 'package:one_t_code_gui/src/ui/shared/shared.dart';
 import 'package:one_t_code_gui/src/ui/theme/theme.dart';
 
 const Map<String, String> _templates = {
@@ -373,34 +374,67 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('wide layout shows hero panel and 2x2 provider cards', (
+  testWidgets('single column, zero cards, 52px provider rows at all widths', (
     tester,
   ) async {
-    await _pumpOnboarding(
-      tester,
-      onSubmit: (draft) async {},
-      size: const Size(1200, 860),
-    );
-    expect(find.text('Work with your coding agent'), findsOneWidget);
-    expect(find.text('Point one'), findsOneWidget);
-    expect(find.text('Point two'), findsOneWidget);
-    expect(find.text('Point three'), findsOneWidget);
-    expect(find.text('v0.3.0'), findsOneWidget);
-    expect(find.text('Claude models'), findsOneWidget);
+    for (final size in const [Size(1200, 860), Size(700, 800)]) {
+      await _pumpOnboarding(tester, onSubmit: (draft) async {}, size: size);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SurfaceCard), findsNothing);
+      expect(
+        find.byWidgetPredicate((w) {
+          if (w is! DecoratedBox) return false;
+          final d = w.decoration;
+          return d is BoxDecoration && (d.boxShadow?.isNotEmpty ?? false);
+        }),
+        findsNothing,
+      );
+      expect(find.text('Work with your coding agent'), findsOneWidget);
+      expect(find.text('Welcome'), findsOneWidget);
+      expect(find.text('Point one'), findsNothing);
+      expect(find.text('Point two'), findsNothing);
+      expect(find.text('Point three'), findsNothing);
+      expect(find.text('v0.3.0'), findsOneWidget);
+      expect(find.text('Claude models'), findsOneWidget);
 
-    Rect rect(String key) =>
-        tester.getRect(find.byKey(ValueKey('onboarding-provider-$key')));
-    final anthropic = rect('anthropic');
-    final openai = rect('openai');
-    final compatible = rect('compatible');
-    final mock = rect('mock');
-    expect(anthropic.top, moreOrLessEquals(openai.top, epsilon: 1));
-    expect(compatible.top, moreOrLessEquals(mock.top, epsilon: 1));
-    expect(compatible.top, greaterThan(anthropic.bottom));
-    expect(anthropic.right, lessThanOrEqualTo(openai.left));
+      final title = tester.widget<Text>(find.text('Welcome'));
+      expect(title.style?.fontSize, 24);
+      expect(title.style?.fontWeight, FontWeight.w600);
+
+      Rect rect(String key) =>
+          tester.getRect(find.byKey(ValueKey('onboarding-provider-$key')));
+      final anthropic = rect('anthropic');
+      final openai = rect('openai');
+      final compatible = rect('compatible');
+      final mock = rect('mock');
+      for (final row in [anthropic, openai, compatible, mock]) {
+        expect(row.height, greaterThanOrEqualTo(52));
+        expect(row.width, lessThanOrEqualTo(560));
+      }
+      expect(anthropic.left, moreOrLessEquals(openai.left, epsilon: 1));
+      expect(openai.left, moreOrLessEquals(compatible.left, epsilon: 1));
+      expect(compatible.left, moreOrLessEquals(mock.left, epsilon: 1));
+      expect(openai.top, greaterThanOrEqualTo(anthropic.bottom - 1));
+      expect(compatible.top, greaterThanOrEqualTo(openai.bottom - 1));
+      expect(mock.top, greaterThanOrEqualTo(compatible.bottom - 1));
+
+      final skip = tester.getRect(find.byKey(const Key('onboarding-skip')));
+      expect(skip.top, lessThan(60));
+      // 窄屏不塌成两列：所有行仍同宽单列。
+      if (size.width < 960) {
+        expect(anthropic.width, greaterThan(size.width * 0.6));
+      }
+    }
   });
 
-  testWidgets('provider cards support arrow keys, Tab and Enter/Space', (
+  testWidgets('meets text contrast guideline in light theme', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pumpOnboarding(tester, onSubmit: (draft) async {});
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    handle.dispose();
+  });
+
+  testWidgets('provider rows support arrow keys, Tab and Enter/Space', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();

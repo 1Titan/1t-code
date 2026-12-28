@@ -12,6 +12,7 @@ import 'slash_palette.dart';
 import 'thinking_selector.dart';
 
 part '_composer_views.dart';
+part '_composer_widgets.dart';
 
 /// 聊天页底部输入区：多行输入、斜杠命令面板、思考强度、发送/停止与内联错误。
 ///
@@ -206,6 +207,12 @@ class _ComposerBarState extends State<ComposerBar> {
       return;
     }
     _setText('/');
+    _focusNode.requestFocus();
+  }
+
+  /// 工具栏「＋ /」触发：直接填入 `/` 打开斜杠面板并聚焦输入框。
+  void _openSlashPalette() {
+    if (!_controller.text.startsWith('/')) _setText('/');
     _focusNode.requestFocus();
   }
 

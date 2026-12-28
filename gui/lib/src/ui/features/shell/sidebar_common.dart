@@ -70,7 +70,24 @@ AppThemeMode sidebarNextTheme(AppThemeMode mode) => switch (mode) {
 void cycleSidebarTheme(AppController controller) =>
     controller.setThemeMode(sidebarNextTheme(controller.themeMode));
 
-/// 连接状态徽章的文案 key、语气与图标。
+/// 权限模式的本地化显示名（优先 `gui.permissionMode.*`，缺失时回退旧 `mode.*.name`）。
+String permissionModeLabel(PermissionModeOption mode) {
+  final key = 'gui.permissionMode.${mode.label}';
+  final translated = tr(key);
+  return translated == key ? tr('mode.${mode.label}.name') : translated;
+}
+
+/// 权限模式的短标签：去掉括号内的说明（如「标准（每次确认）」→「标准」）。
+String permissionModeShortLabel(PermissionModeOption mode) {
+  final full = permissionModeLabel(mode);
+  final stripped = full.replaceFirst(RegExp(r'\s*[（(].*$'), '').trim();
+  if (stripped.isNotEmpty) return stripped;
+  final index = full.indexOf('·');
+  final short = index < 0 ? full : full.substring(0, index);
+  return short.trim().isEmpty ? full : short.trim();
+}
+
+/// 连接状态徽章的文案 key、语气与图标（图标形状区分状态，不只靠颜色）。
 (String, BadgeTone, IconData) sidebarConnection(ChatController chat) {
   if (chat.partialFailures.isNotEmpty) {
     return (
@@ -84,6 +101,14 @@ void cycleSidebarTheme(AppController controller) =>
       'gui.shell.connection.connected',
       BadgeTone.success,
       Icons.cloud_done_outlined,
+    );
+  }
+  final status = chat.connectionStatus?.trim() ?? '';
+  if (status.isNotEmpty) {
+    return (
+      'gui.shell.connection.error',
+      BadgeTone.danger,
+      Icons.cloud_off_outlined,
     );
   }
   return (

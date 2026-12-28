@@ -175,12 +175,12 @@ void main() {
       const actual = [
         'skip-to-main',
         'new-session-btn',
+        'sidebar-session-search',
+        'all-sessions-btn',
         'session-item-session-1',
         'session-item-session-2',
         'nav-todos',
         'nav-stats',
-        'sidebar-session-search',
-        'all-sessions-btn',
         'nav-settings',
         'theme-option-system',
         'theme-option-light',
@@ -197,10 +197,14 @@ void main() {
         'chat-suggestion-4',
         'composer-input',
         'thinking-dropdown',
-        'main-content',
+        'composer-hints',
         'inspector-collapse',
+        'inspector-tab-agents',
+        'inspector-tab-todos',
+        'inspector-tab-stats',
+        'orch-empty-copy',
       ];
-      expect(order.sublist(0, 26), actual);
+      expect(order.sublist(0, 30), actual);
       expect(order[30], 'skip-to-main', reason: 'Tab 循环回到首个可聚焦元素');
 
       // 设计顺序（shell.md §3）：跳转链接 → 侧栏 → 顶栏 → transcript → composer → inspector。
@@ -212,8 +216,9 @@ void main() {
         lessThan(inspectorAgent),
         reason: 'composer 输入框应早于 inspector 页签',
       );
-      // main-content 是跳转链接的落点容器，保留在 Tab 序列中。
-      expect(order, contains('main-content'));
+      // main-content 是跳转链接落点容器（skipTraversal），不占用 Tab 序列；
+      // 由「Skip to main content 激活后焦点移到 main-content」用例验证聚焦行为。
+      expect(order, isNot(contains('main-content')));
     });
 
     testWidgets('有消息时 transcript 内的可聚焦项也在 Tab 序列中', (tester) async {

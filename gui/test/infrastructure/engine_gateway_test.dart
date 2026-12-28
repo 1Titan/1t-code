@@ -87,7 +87,7 @@ void main() {
       gateway.setLanguage(AppLanguage.zh);
       expect(
         gateway.translate('gui.orch.badge.count', vars: {'count': '3'}),
-        '3 子代理',
+        '3 个子代理',
       );
       expect(gateway.translate('missing.key'), 'missing.key');
       gateway.setLanguage(AppLanguage.system);

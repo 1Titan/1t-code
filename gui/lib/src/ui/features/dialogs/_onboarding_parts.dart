@@ -22,12 +22,13 @@ class _OnboardingFooter extends StatelessWidget {
       alignment: WrapAlignment.end,
       spacing: t.space2,
       runSpacing: t.space2,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (step > 0)
           AppButton(
             key: const Key('onboarding-back'),
             label: tr('gui.onboarding.back'),
-            variant: AppButtonVariant.secondary,
+            variant: AppButtonVariant.ghost,
             onPressed: onBack,
           ),
         if (step < 2)
@@ -65,18 +66,15 @@ class _LabeledField extends StatelessWidget {
           label,
           style: TextStyle(
             color: t.text,
-            fontSize: t.textMd,
+            fontSize: t.textCode,
             fontWeight: t.weightMedium,
             height: t.leadingNormal,
           ),
         ),
         SizedBox(height: 6),
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: field,
-        ),
+        field,
         if (error != null) ...[
-          SizedBox(height: t.space1),
+          SizedBox(height: t.space2),
           _FieldError(message: error!),
         ],
       ],
@@ -84,12 +82,12 @@ class _LabeledField extends StatelessWidget {
   }
 }
 
-class _ProviderCard extends StatelessWidget {
-  const _ProviderCard({
+/// 提供方单选行：r8 行底、选中 `rowSelected` + 左 2px primary 竖条、无卡片。
+class _ProviderRow extends StatelessWidget {
+  const _ProviderRow({
     super.key,
     required this.name,
     required this.description,
-    required this.icon,
     required this.selected,
     required this.autofocus,
     required this.focusNode,
@@ -99,7 +97,6 @@ class _ProviderCard extends StatelessWidget {
 
   final String name;
   final String description;
-  final IconData icon;
   final bool selected;
   final bool autofocus;
   final FocusNode focusNode;
@@ -119,68 +116,76 @@ class _ProviderCard extends StatelessWidget {
     return onKeyEvent(node, event);
   }
 
-  Widget _titleRow(AppTokens t) {
+  Widget _bar(AppTokens t) {
+    return Positioned(
+      left: 0,
+      top: 8,
+      bottom: 8,
+      width: 2,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: t.primary,
+          borderRadius: BorderRadius.circular(1),
+        ),
+      ),
+    );
+  }
+
+  Widget _rowContent(AppTokens t) {
     return Row(
       children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: t.primarySubtle,
-            shape: BoxShape.circle,
-          ),
-          alignment: Alignment.center,
-          child: Icon(icon, size: t.iconSm, color: t.primary),
+        Icon(
+          selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+          size: t.iconSm,
+          color: selected ? t.primary : t.textMuted,
         ),
-        SizedBox(width: t.space2),
+        SizedBox(width: t.space3),
         Expanded(
-          child: Text(
-            name,
-            style: TextStyle(
-              color: t.text,
-              fontSize: t.textMd,
-              fontWeight: t.weightSemibold,
-              height: t.leadingNormal,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                name,
+                style: TextStyle(
+                  color: t.text,
+                  fontSize: t.textMd,
+                  fontWeight: t.weightSemibold,
+                  height: t.leadingTight,
+                ),
+              ),
+              SizedBox(height: 2),
+              Text(
+                description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: t.textMuted,
+                  fontSize: t.textMeta,
+                  height: t.lineHeightMeta / t.textMeta,
+                ),
+              ),
+            ],
           ),
         ),
-        if (selected)
-          Padding(
-            padding: EdgeInsets.only(left: t.space1),
-            child: Icon(Icons.check_circle, size: t.iconSm, color: t.primary),
-          ),
       ],
     );
   }
 
-  Widget _card(AppTokens t, bool highContrast, BuildContext context) {
-    return AnimatedContainer(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : t.durationFast,
-      curve: t.easeStandard,
-      constraints: const BoxConstraints(minHeight: 92),
-      padding: EdgeInsets.all(t.space3),
+  Widget _surface(AppTokens t, BorderRadius radius) {
+    return Ink(
       decoration: BoxDecoration(
-        color: selected ? t.primarySubtle : t.surface,
-        borderRadius: BorderRadius.circular(t.radiusMd),
-        border: Border.all(
-          color: selected ? t.primary : t.borderSubtle,
-          width: selected ? 1.5 : 1,
-        ),
-        boxShadow: highContrast ? null : [t.shadowSm],
+        color: selected ? t.rowSelected : t.transparent,
+        borderRadius: radius,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          _titleRow(t),
-          SizedBox(height: t.space2),
-          Text(
-            description,
-            style: TextStyle(
-              color: t.textMuted,
-              fontSize: t.textXs,
-              height: t.leadingTight,
+          if (selected) _bar(t),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: t.space3, vertical: 6),
+              child: _rowContent(t),
             ),
           ),
         ],
@@ -191,7 +196,7 @@ class _ProviderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final highContrast = MediaQuery.highContrastOf(context);
+    final radius = BorderRadius.circular(kDialogRowRadius);
     return Semantics(
       container: true,
       selected: selected,
@@ -204,17 +209,18 @@ class _ProviderCard extends StatelessWidget {
         autofocus: autofocus,
         onKeyEvent: _handleKey,
         child: FocusRing(
+          borderRadius: radius,
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
               onTap: onTap,
               canRequestFocus: false,
               excludeFromSemantics: true,
-              borderRadius: BorderRadius.circular(t.radiusMd),
-              hoverColor: t.overlayHover,
+              borderRadius: radius,
+              hoverColor: t.rowHover,
               splashFactory: NoSplash.splashFactory,
-              focusColor: t.surface.withValues(alpha: 0),
-              child: _card(t, highContrast, context),
+              focusColor: t.transparent,
+              child: _surface(t, radius),
             ),
           ),
         ),
@@ -279,9 +285,13 @@ class _KeyVisibilityToggle extends StatelessWidget {
         child: IconButton(
           key: const Key('onboarding-key-toggle'),
           onPressed: onPressed,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+          iconSize: 18,
+          color: t.textMuted,
           icon: Icon(
             obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-            size: t.iconMd,
+            size: 18,
           ),
         ),
       ),
@@ -297,31 +307,35 @@ class _DetectedRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: t.successSubtle,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: t.success.withValues(alpha: 0.3)),
-      ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: t.space3, vertical: t.space2),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.check_circle, size: t.iconSm, color: t.successText),
-            SizedBox(width: t.space2),
-            Expanded(
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(width: 2, child: ColoredBox(color: t.success)),
+          SizedBox(width: t.space3),
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: t.space1),
+            child: Icon(
+              Icons.check_circle_outline,
+              size: t.iconSm,
+              color: t.successText,
+            ),
+          ),
+          SizedBox(width: t.space2),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: t.space1),
               child: Text(
                 message,
                 style: TextStyle(
                   color: t.successText,
                   fontSize: t.textCode,
-                  height: t.leadingTight,
+                  height: t.leadingNormal,
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

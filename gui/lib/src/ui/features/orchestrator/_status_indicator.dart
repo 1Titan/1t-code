@@ -6,7 +6,9 @@ import '../../shared/shared.dart';
 import '../../theme/theme.dart';
 import '_orch_common.dart';
 
-/// 子代理状态的本地化短标签。
+final _trailingColon = RegExp(r'[:：]\s*$');
+
+/// 子代理状态的本地化短标签（2–4 字，错误取 `error_prefix` 去掉冒号）。
 String orchStatusLabel(AgentStatus status) {
   switch (status) {
     case AgentStatus.queued:
@@ -18,7 +20,9 @@ String orchStatusLabel(AgentStatus status) {
     case AgentStatus.done:
       return tr('gui.orch.status.done');
     case AgentStatus.error:
-      return tr('gui.orch.status.error_prefix');
+      final raw = tr('gui.orch.status.error_prefix');
+      final trimmed = raw.replaceAll(_trailingColon, '').trim();
+      return trimmed.isEmpty ? raw : trimmed;
     case AgentStatus.cancelled:
       return tr('gui.orch.status.cancelled');
   }
@@ -48,7 +52,7 @@ BadgeTone orchStatusBadgeTone(AgentStatus status) {
   }
 }
 
-/// 状态对应的活动文案颜色。
+/// 状态对应的图标/强调色。
 Color orchStatusColor(AppTokens t, AgentStatus status) {
   switch (status) {
     case AgentStatus.working:
@@ -83,21 +87,17 @@ IconData orchStatusIcon(AgentStatus status) {
   }
 }
 
-/// 状态指示药丸：图标（运行中为 spinner）+ 状态文字 + 耗时，语气色淡底深字。
-class AgentStatusIndicator extends StatelessWidget {
-  /// 创建状态指示。
-  const AgentStatusIndicator({
+/// 轻量状态徽标：图标形状 + 短标签（`StatusBadge` 弱底，无描边）。
+class AgentStatusBadge extends StatelessWidget {
+  /// 创建状态徽标。
+  const AgentStatusBadge({
     super.key,
     required this.status,
-    required this.durationMs,
     required this.reduceMotion,
   });
 
   /// 子代理状态。
   final AgentStatus status;
-
-  /// 耗时（毫秒）；未知或排队时为 null。
-  final int? durationMs;
 
   /// 是否减少动画。
   final bool reduceMotion;
@@ -106,22 +106,45 @@ class AgentStatusIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final tone = orchStatusBadgeTone(status);
+    final fg = StatusBadge.foregroundFor(t, tone);
+    final bg = StatusBadge.backgroundFor(t, tone);
     final showSpinner = status == AgentStatus.working && !reduceMotion;
-    final spinner = showSpinner
+    final glyph = showSpinner
         ? SizedBox(
             width: 12,
             height: 12,
-            child: OrchBusyGlyph(
-              color: StatusBadge.foregroundFor(t, tone),
-              reduceMotion: false,
-            ),
+            child: OrchBusyGlyph(color: fg, reduceMotion: false),
           )
-        : null;
-    return StatusBadge(
-      label: orchStatusSummary(status, durationMs),
-      tone: tone,
-      icon: showSpinner ? null : orchStatusIcon(status),
-      leading: spinner,
+        : Icon(orchStatusIcon(status), size: 12, color: fg);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(t.radiusFull),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ExcludeSemantics(child: glyph),
+            SizedBox(width: t.space1),
+            Flexible(
+              child: Text(
+                orchStatusLabel(status),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: orchTextStyle(
+                  t,
+                  fontSize: t.textMeta,
+                  fontWeight: t.weightMedium,
+                  color: fg,
+                  height: t.leadingCompact,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

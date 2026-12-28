@@ -23,7 +23,7 @@ const Map<String, String> _messages = {
       'Failed to send the message. Check your connection and try again.',
   'gui.composer.error.unknownCommand':
       'Unknown command /{name}. Type /help to see available commands.',
-  'gui.slash.empty': 'No matching commands',
+  'gui.slash.empty': 'No matching commands. Press Esc to close.',
   'gui.slash.source.builtin': 'Built-in',
   'gui.slash.source.custom': 'Custom',
   'gui.slash.source.skill': 'Skill',
@@ -152,7 +152,10 @@ void main() {
     expect(find.text('Custom'), findsNothing);
 
     await _type(tester, '/zzz');
-    expect(find.text('No matching commands'), findsOneWidget);
+    expect(
+      find.text('No matching commands. Press Esc to close.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('选中自定义命令后提交展开后的内容并清空输入框', (tester) async {

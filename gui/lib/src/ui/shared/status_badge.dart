@@ -8,8 +8,12 @@ enum BadgeTone { neutral, info, success, warning, danger }
 
 const _badgeHeight = 22.0;
 const _badgeDenseHeight = 18.0;
+const _badgeIconSize = 12.0;
 
-/// 状态徽标：图标 + 文字 + 弱底色三重编码，可选点击动作。
+/// 状态徽标：图标 + 文字 + 弱底色三重编码，无描边，可选点击动作。
+///
+/// v3：中性用 `badgeNeutralBg` / `badgeNeutralText`，状态语气用 `*Subtle` 底 +
+/// `*Text` 前景，药丸圆角 `radiusFull`，字阶 micro 11/15 w500。
 class StatusBadge extends StatelessWidget {
   /// 创建状态徽标。
   const StatusBadge({
@@ -37,14 +41,14 @@ class StatusBadge extends StatelessWidget {
   /// 点击回调；为空时徽标为纯展示。
   final VoidCallback? onTap;
 
-  /// 紧凑尺寸（卡片内小号）：padding `h6 v1`。
+  /// 紧凑尺寸：最小高度 18、padding `h6 v1`。
   final bool dense;
 
   /// 语气弱底色。
   static Color backgroundFor(AppTokens t, BadgeTone tone) {
     switch (tone) {
       case BadgeTone.neutral:
-        return t.overlayHover;
+        return t.badgeNeutralBg;
       case BadgeTone.info:
         return t.infoSubtle;
       case BadgeTone.success:
@@ -56,11 +60,11 @@ class StatusBadge extends StatelessWidget {
     }
   }
 
-  /// 语气前景色（深字）。
+  /// 语气前景色。
   static Color foregroundFor(AppTokens t, BadgeTone tone) {
     switch (tone) {
       case BadgeTone.neutral:
-        return t.text;
+        return t.badgeNeutralText;
       case BadgeTone.info:
         return t.infoText;
       case BadgeTone.success:
@@ -72,37 +76,29 @@ class StatusBadge extends StatelessWidget {
     }
   }
 
-  /// 语气边框色。
-  static Color borderFor(AppTokens t, BadgeTone tone) {
-    switch (tone) {
-      case BadgeTone.neutral:
-        return t.borderSubtle;
-      case BadgeTone.info:
-        return t.info.withValues(alpha: 0.25);
-      case BadgeTone.success:
-        return t.success.withValues(alpha: 0.25);
-      case BadgeTone.warning:
-        return t.warning.withValues(alpha: 0.25);
-      case BadgeTone.danger:
-        return t.danger.withValues(alpha: 0.25);
-    }
-  }
+  /// 兼容旧调用：v3 徽标无描边，返回 `transparent`。
+  static Color borderFor(AppTokens t, BadgeTone tone) => t.transparent;
 
   Widget _content(AppTokens t, Color fg) {
     final text = Text(
       label,
       style: TextStyle(
         color: fg,
-        fontSize: t.textMeta,
+        fontFamily: AppTokens.fontText.first,
+        fontFamilyFallback: AppTokens.fontText.sublist(1),
+        fontSize: t.textMicro,
         fontWeight: t.weightMedium,
-        height: t.leadingCompact,
+        height: t.leadingMicro,
+        fontFeatures: AppTokens.tabularFeatures,
       ),
     );
     final children = <Widget>[];
     if (leading != null) {
-      children.add(SizedBox(width: 12, height: 12, child: leading));
+      children.add(
+        SizedBox(width: _badgeIconSize, height: _badgeIconSize, child: leading),
+      );
     } else if (icon != null) {
-      children.add(Icon(icon, size: t.textMeta, color: fg));
+      children.add(Icon(icon, size: _badgeIconSize, color: fg));
     }
     if (children.isNotEmpty) children.add(SizedBox(width: t.space1));
     children.add(Flexible(child: text));
@@ -114,7 +110,6 @@ class StatusBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: backgroundFor(t, tone),
         borderRadius: BorderRadius.circular(t.radiusFull),
-        border: Border.all(color: borderFor(t, tone)),
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(

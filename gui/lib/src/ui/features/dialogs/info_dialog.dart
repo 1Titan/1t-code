@@ -90,6 +90,24 @@ class _InfoDialogState extends State<InfoDialog> {
     );
   }
 
+  TextStyle _headingStyle(AppTokens t) => TextStyle(
+    color: t.textMuted,
+    fontFamily: AppTokens.fontText.first,
+    fontFamilyFallback: AppTokens.fontText.sublist(1),
+    fontSize: t.textMeta,
+    fontWeight: t.weightSemibold,
+    letterSpacing: 0.04,
+    height: t.lineHeightMeta / t.textMeta,
+  );
+
+  TextStyle _monoStyle(AppTokens t, {Color? color}) => TextStyle(
+    color: color ?? t.text,
+    fontFamily: AppTokens.fontMono.first,
+    fontFamilyFallback: AppTokens.fontMono.skip(1).toList(),
+    fontSize: t.textCode,
+    height: t.leadingCode,
+  );
+
   Widget _section(AppTokens t, InfoSection section) {
     final heading = section.heading?.trim() ?? '';
     return Padding(
@@ -100,29 +118,18 @@ class _InfoDialogState extends State<InfoDialog> {
           if (heading.isNotEmpty) ...[
             Semantics(
               header: true,
-              child: Text(
-                heading,
-                style: TextStyle(
-                  color: t.textMuted,
-                  fontSize: t.textXs,
-                  fontWeight: t.weightSemibold,
-                  letterSpacing: 0.04,
-                  height: t.leadingTight,
-                ),
-              ),
+              child: Text(heading, style: _headingStyle(t)),
             ),
-            SizedBox(height: t.space2),
+            SizedBox(height: t.space1),
           ],
           for (final line in section.lines)
             Padding(
-              padding: EdgeInsets.only(bottom: t.space1),
+              padding: EdgeInsets.only(bottom: 2),
               child: SelectableText(
                 line.trim().isEmpty ? '—' : line,
-                style: TextStyle(
-                  color: t.text,
-                  fontSize: t.textCode,
-                  fontFamily: AppTokens.fontMono.join(','),
-                  height: t.leadingCode,
+                style: _monoStyle(
+                  t,
+                  color: line.trim().isEmpty ? t.textMuted : null,
                 ),
               ),
             ),
@@ -135,10 +142,7 @@ class _InfoDialogState extends State<InfoDialog> {
     if (_isEmpty()) {
       final key = _emptyKey;
       if (key == null) {
-        return Text(
-          '—',
-          style: TextStyle(color: t.textMuted, fontSize: t.textMd),
-        );
+        return Text('—', style: _monoStyle(t, color: t.textMuted));
       }
       return EmptyState(icon: Icons.inbox_outlined, title: tr(key));
     }

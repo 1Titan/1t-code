@@ -50,12 +50,12 @@ Widget _wrap(
 void main() {
   setUp(_bindMessages);
 
-  testWidgets('胶囊显示当前挡位，点击打开菜单，选择新挡位回调且当前挡位不回调', (tester) async {
+  testWidgets('扁平按钮显示当前挡位，点击打开菜单，选择新挡位回调且当前挡位不回调', (tester) async {
     final calls = <ThinkingOption>[];
     await tester.pumpWidget(
       _wrap(ThinkingSelector(value: ThinkingOption.off, onSelected: calls.add)),
     );
-    expect(find.text('Thinking: Off'), findsOneWidget);
+    expect(find.text('Thinking · Off'), findsOneWidget);
     expect(
       find.byTooltip('No extended thinking; answer directly'),
       findsOneWidget,
@@ -110,7 +110,7 @@ void main() {
     final pill = tester.getSemantics(
       find.byKey(const Key('thinking-dropdown')),
     );
-    expect(pill.label, 'Thinking: Medium');
+    expect(pill.label, 'Thinking · Medium');
     await tester.tap(find.byKey(const Key('thinking-dropdown')));
     await tester.pumpAndSettle();
     final selected = tester.getSemantics(find.text('Medium'));
@@ -118,6 +118,32 @@ void main() {
     final other = tester.getSemantics(find.text('Low'));
     expect(other, isSemantics(isSelected: false));
     handle.dispose();
+  });
+
+  testWidgets('默认无描边无底，hover 使用 rowHover 与按钮圆角', (tester) async {
+    await tester.pumpWidget(
+      _wrap(ThinkingSelector(value: ThinkingOption.medium, onSelected: _noop)),
+    );
+    final pill = find.byKey(const Key('thinking-dropdown'));
+    final material = tester.widget<Material>(
+      find.descendant(of: pill, matching: find.byType(Material)).first,
+    );
+    expect(material.type, MaterialType.transparency);
+    expect(material.shape, isNull);
+    final ink = tester.widget<InkWell>(
+      find.descendant(of: pill, matching: find.byType(InkWell)).first,
+    );
+    expect(ink.hoverColor, AppTokens.light.rowHover);
+    expect(ink.borderRadius, BorderRadius.circular(AppTokens.light.radiusMd));
+    final bordered = tester
+        .widgetList<DecoratedBox>(
+          find.descendant(of: pill, matching: find.byType(DecoratedBox)),
+        )
+        .where((box) {
+          final decoration = box.decoration;
+          return decoration is BoxDecoration && decoration.border != null;
+        });
+    expect(bordered, isEmpty, reason: '思考按钮不应有描边');
   });
 
   testWidgets('禁用态不打开菜单不触发回调，加载态显示进度并拦截点击', (tester) async {

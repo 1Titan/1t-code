@@ -182,10 +182,7 @@ void main() {
       'user:你好，请介绍一下自己',
       'assistant:$reply',
     ]);
-    expect(
-      _inChat(find.text('第一段流式回复内容，用于验证中间状态。')),
-      findsOneWidget,
-    );
+    expect(_inChat(find.text('第一段流式回复内容，用于验证中间状态。')), findsOneWidget);
     expect(_inChat(find.text('第二段最终回复内容。')), findsOneWidget);
     expect(find.byKey(const Key('markdown-streaming-cursor')), findsNothing);
     expect(find.text(I18n.t('gui.chat.streaming')), findsNothing);

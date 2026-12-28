@@ -14,8 +14,9 @@ import '../support/support.dart';
 /// 截图统一视口尺寸（逻辑像素，dpr 1）。
 const Size kScreenshotSize = Size(1280, 860);
 
-/// 相对测试文件的 golden 输出目录（`gui/docs/screenshots/before/golden`）。
-const String kGoldenDir = '../../docs/screenshots/before/golden/';
+/// 相对测试文件的 golden 输出目录（`gui/docs/screenshots/after/v3/golden`）。
+/// 改版前基线保留在 `docs/screenshots/before/golden/`，不再写入。
+const String kGoldenDir = '../../docs/screenshots/after/v3/golden/';
 
 /// 截图测试默认隔离：仅在 `--update-goldens` 或 `SCREENSHOTS=1` 时运行，
 /// 避免常规 `flutter test` 因设计改版导致 golden 对比失败。
@@ -27,10 +28,11 @@ bool get screenshotsEnabled =>
 Future<void> loadScreenshotFonts() async {
   TestWidgetsFlutterBinding.ensureInitialized();
   final materialFonts = _findMaterialFontsDir();
+  var roboto = <String>[];
   if (materialFonts != null) {
     final dir = materialFonts;
     await _loadFamily('MaterialIcons', ['$dir/materialicons-regular.otf']);
-    final roboto = [
+    roboto = [
       '$dir/roboto-regular.ttf',
       '$dir/roboto-medium.ttf',
       '$dir/roboto-bold.ttf',
@@ -39,32 +41,66 @@ Future<void> loadScreenshotFonts() async {
     await _loadFamily('Inter', roboto);
   }
   final cjkFiles = _findCjkFontFiles();
-  if (cjkFiles != null) {
+  final segoe = _existing(const ['C:/Windows/Fonts/segoeui.ttf']);
+  final segoeVar = _existing(const ['C:/Windows/Fonts/SegUIVar.ttf']);
+  // Studio Ink v3 字体栈：Segoe UI Variable Display/Text → Segoe UI →
+  // Microsoft YaHei UI。注意 flutter_tester 每个 family 只取第一个已加载字体
+  // 文件做字形查找，因此「每个 family 只放一个用途的字体」：拉丁族放拉丁
+  // 字体、Microsoft YaHei UI 只放中文字体（Deng.ttf），中文由
+  // fontFamilyFallback 链命中。
+  final latinSans = segoeVar.isNotEmpty ? segoeVar : roboto;
+  final latinFallback = segoe.isNotEmpty
+      ? segoe
+      : (segoeVar.isNotEmpty ? segoeVar : roboto);
+  if (latinSans.isNotEmpty) {
     for (final family in const [
-      'Segoe UI',
+      'Segoe UI Variable Display',
+      'Segoe UI Variable Text',
       'Segoe UI Variable',
+    ]) {
+      await _loadFamily(family, latinSans);
+    }
+  }
+  if (latinFallback.isNotEmpty) {
+    await _loadFamily('Segoe UI', latinFallback);
+  }
+  // 注意：msyh.ttc 为 TTC 集合，flutter_tester 的 FontLoader 加载后无字形
+  // （全部变方块），因此统一使用单文件 TTF 中文字体（Deng.ttf 等）。
+  final cjk = cjkFiles;
+  if (cjk != null) {
+    for (final family in const [
       'Microsoft YaHei UI',
       'PingFang SC',
       'system-ui',
       'sans-serif',
     ]) {
-      await _loadFamily(family, cjkFiles);
+      await _loadFamily(family, cjk);
     }
   }
-  final monoFiles = _findMonoFontFiles();
-  if (monoFiles != null) {
-    final combined = [...monoFiles, ...?cjkFiles];
-    for (final family in const [
-      'monospace',
-      'Consolas',
-      'Cascadia Code',
-      'Cascadia Mono',
-      'JetBrains Mono',
-    ]) {
-      await _loadFamily(family, combined);
+  final cascadia = _existing(const ['C:/Windows/Fonts/CascadiaCode.ttf']);
+  final cascadiaMono = _existing(const ['C:/Windows/Fonts/CascadiaMono.ttf']);
+  final consola = _existing(const [
+    'C:/Windows/Fonts/consola.ttf',
+    'C:/Windows/Fonts/consolab.ttf',
+  ]);
+  final fallbackMono = consola.isNotEmpty ? consola : _findMonoFontFiles();
+  await _loadFamily(
+    'Cascadia Code',
+    cascadia.isNotEmpty ? cascadia : (fallbackMono ?? const []),
+  );
+  await _loadFamily(
+    'Cascadia Mono',
+    cascadiaMono.isNotEmpty ? cascadiaMono : (fallbackMono ?? const []),
+  );
+  if (fallbackMono != null) {
+    for (final family in const ['monospace', 'Consolas', 'JetBrains Mono']) {
+      await _loadFamily(family, fallbackMono);
     }
   }
 }
+
+List<String> _existing(List<String> paths) =>
+    paths.where((path) => File(path).existsSync()).toList();
 
 List<String>? _findMonoFontFiles() {
   const candidates = <List<String>>[

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,21 +12,22 @@ import 'package:one_t_code_gui/src/ui/theme/theme.dart';
 import '../support/support.dart';
 
 const Map<String, String> _messages = {
-  'gui.composer.placeholder': 'Type a message, / for commands',
-  'gui.composer.placeholder.orchestrator': 'Describe your wish, / for commands',
+  'gui.composer.placeholder': 'Type a message, or type / for commands',
+  'gui.composer.placeholder.orchestrator':
+      'Describe your wish, or type / for commands',
   'gui.composer.disabled.hint': 'Complete setup to start chatting',
   'gui.composer.send': 'Send',
   'gui.composer.stop': 'Stop',
   'gui.composer.shortcut.send': 'Enter to send',
   'gui.composer.shortcut.newline': 'Shift+Enter for a new line',
-  'gui.composer.shortcut.slash': '/ for commands',
-  'gui.composer.shortcut.palette': 'Ctrl+K to open the command palette',
+  'gui.composer.shortcut.slash': 'Press / for commands',
+  'gui.composer.shortcut.palette': 'Ctrl+K for command palette',
   'gui.composer.error.submitFailed':
       'Failed to send the message. Check your connection and try again.',
   'gui.composer.error.unknownCommand':
       'Unknown command /{name}. Type /help to see available commands.',
   'gui.shared.close': 'Close',
-  'gui.slash.empty': 'No matching commands',
+  'gui.slash.empty': 'No matching commands. Press Esc to close.',
   'gui.slash.source.builtin': 'Built-in',
   'gui.slash.source.custom': 'Custom',
   'gui.slash.source.skill': 'Skill',
@@ -150,7 +153,7 @@ void main() {
     addTearDown(chat.dispose);
     await _pumpComposer(tester, chat);
 
-    expect(find.text('Type a message, / for commands'), findsOneWidget);
+    expect(find.text('Type a message, or type / for commands'), findsOneWidget);
     expect(
       tester.getSemantics(find.byKey(_sendKey)),
       matchesSemantics(
@@ -371,7 +374,10 @@ void main() {
     await _pumpComposer(tester, chat, onDismissError: () => dismissed++);
 
     await _type(tester, '/zzz');
-    expect(find.text('No matching commands'), findsOneWidget);
+    expect(
+      find.text('No matching commands. Press Esc to close.'),
+      findsOneWidget,
+    );
     await _key(tester, LogicalKeyboardKey.enter);
     await tester.pump();
     expect(chat.lastCommandError, 'gui.composer.error.unknownCommand');
@@ -424,26 +430,31 @@ void main() {
     expect(binding.thinkingSelections, [ThinkingOption.high]);
   });
 
-  testWidgets('底部提示显示 Ctrl+K 打开命令面板并可点击触发', (tester) async {
+  testWidgets('底部提示合并为单行并保留点击打开命令面板', (tester) async {
     final (:chat, :binding) = _createChat();
     addTearDown(chat.dispose);
     var opened = 0;
     await _pumpComposer(tester, chat, onOpenPalette: () => opened++);
 
-    expect(
-      find.text('Enter to send · Shift+Enter for a new line'),
-      findsOneWidget,
+    const merged =
+        'Enter to send · Shift+Enter for a new line · '
+        'Ctrl+K for command palette · Press / for commands';
+    expect(find.text(merged), findsOneWidget);
+    expect(find.byKey(const Key('composer-hints')), findsOneWidget);
+    expect(find.byKey(const Key('composer-palette-hint')), findsOneWidget);
+    expect(find.byKey(const Key('composer-slash-hint')), findsNothing);
+    final hintText = tester.widget<Text>(
+      find.byKey(const Key('composer-palette-hint')),
     );
-    expect(find.text('Ctrl+K to open the command palette'), findsOneWidget);
-    expect(find.text('/ for commands'), findsOneWidget);
-    expect(find.text('/ to open the command palette'), findsNothing);
+    expect(hintText.style!.fontSize, AppTokens.light.textMicro);
+    expect(hintText.style!.color, AppTokens.light.textMuted);
 
     await tester.tap(find.byKey(const Key('composer-palette-hint')));
     await tester.pump();
     expect(opened, 1);
   });
 
-  testWidgets('聚焦输入框时卡片外圈显示 focusRing，失焦恢复 hairline', (tester) async {
+  testWidgets('聚焦输入框时卡片边框切换 2px focusRing，无阴影叠层', (tester) async {
     final (:chat, :binding) = _createChat();
     addTearDown(chat.dispose);
     await _pumpComposer(tester, chat);
@@ -458,14 +469,19 @@ void main() {
     final idle = decoration();
     expect((idle.border! as Border).top.color, AppTokens.light.borderHairline);
     expect((idle.border! as Border).top.width, 1);
-    expect(idle.boxShadow!.length, 1);
+    expect(idle.boxShadow, isNull);
+    expect(idle.color, AppTokens.light.surface);
+    expect(idle.borderRadius, BorderRadius.circular(AppTokens.light.radiusLg));
 
     _field(tester).focusNode!.requestFocus();
     await tester.pumpAndSettle();
     final focused = decoration();
-    expect((focused.border! as Border).top.color, AppTokens.light.focusRing);
+    expect(
+      (focused.border! as Border).top.color,
+      AppTokens.light.inputBorderFocus,
+    );
     expect((focused.border! as Border).top.width, 2);
-    expect(focused.boxShadow!.length, 2);
+    expect(focused.boxShadow, isNull);
 
     _field(tester).focusNode!.unfocus();
     await tester.pumpAndSettle();
@@ -473,6 +489,133 @@ void main() {
       (decoration().border! as Border).top.color,
       AppTokens.light.borderHairline,
     );
+  });
+
+  testWidgets('单层容器：maxWidth 720 居中、唯一边框、输入无框、无 border+shadow 叠加', (
+    tester,
+  ) async {
+    final (:chat, :binding) = _createChat();
+    addTearDown(chat.dispose);
+    await _pumpComposer(tester, chat, size: const Size(900, 700));
+
+    final card = find.byKey(const Key('composer-card'));
+    expect(tester.getSize(card).width, 720);
+    final box = find.descendant(
+      of: find.byType(ComposerBar),
+      matching: find.byType(DecoratedBox),
+    );
+    final visibleDecorations = tester
+        .widgetList<DecoratedBox>(box)
+        .map((widget) => widget.decoration)
+        .where((decoration) {
+          if (decoration is! BoxDecoration) return false;
+          final hasShadow = decoration.boxShadow?.isNotEmpty ?? false;
+          return decoration.border != null || hasShadow;
+        })
+        .toList();
+    expect(visibleDecorations.length, 1, reason: '只允许输入卡片一层视觉边框');
+    final only = visibleDecorations.single as BoxDecoration;
+    expect(only.border, isNotNull);
+    expect(only.boxShadow, isNull, reason: 'border 与 shadow 不叠加');
+
+    final field = _field(tester);
+    expect(field.decoration!.border, InputBorder.none);
+    expect(field.decoration!.enabledBorder, InputBorder.none);
+    expect(field.decoration!.focusedBorder, InputBorder.none);
+    expect(field.decoration!.filled, isFalse);
+    expect(field.maxLines, 8);
+    expect(field.minLines, 1);
+  });
+
+  testWidgets('工具栏：扁平命令触发与思考按钮无描边，点击触发插入斜杠', (tester) async {
+    final (:chat, :binding) = _createChat();
+    addTearDown(chat.dispose);
+    await _pumpComposer(tester, chat);
+
+    final trigger = find.byTooltip('Press / for commands');
+    expect(trigger, findsOneWidget);
+    await tester.tap(trigger);
+    await tester.pump();
+    expect(_field(tester).controller!.text, '/');
+    expect(find.byKey(const Key('slash-palette')), findsOneWidget);
+
+    final thinking = find.byKey(const Key('thinking-dropdown'));
+    final material = tester.widget<Material>(
+      find.descendant(of: thinking, matching: find.byType(Material)).first,
+    );
+    expect(material.type, MaterialType.transparency);
+    expect(material.shape, isNull);
+  });
+
+  testWidgets('亮/暗主题关键前景背景对比度达标', (tester) async {
+    for (final tokens in [AppTokens.light, AppTokens.dark]) {
+      expect(
+        _contrast(tokens.textMuted, tokens.surface),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrast(tokens.textMuted, tokens.canvas),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(_contrast(tokens.text, tokens.surface), greaterThanOrEqualTo(4.5));
+      expect(
+        _contrast(tokens.primaryOn, tokens.primary),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrast(tokens.dangerOn, tokens.danger),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrast(tokens.dangerText, tokens.surface),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrast(tokens.badgeNeutralText, tokens.badgeNeutralBg),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrast(tokens.focusRing, tokens.surface),
+        greaterThanOrEqualTo(3.0),
+      );
+    }
+  });
+
+  testWidgets('亮/暗主题发送按钮：空闲 primary 实心，运行中 danger 停止', (tester) async {
+    for (final brightness in Brightness.values) {
+      final tokens = brightness == Brightness.dark
+          ? AppTokens.dark
+          : AppTokens.light;
+      final (:chat, :binding) = _createChat();
+      addTearDown(chat.dispose);
+      await tester.pumpWidget(const SizedBox());
+      await _pumpComposer(tester, chat, brightness: brightness);
+      await _type(tester, 'hello');
+      await tester.pumpAndSettle();
+      final idle = tester.widget<AnimatedContainer>(
+        find
+            .descendant(
+              of: find.byKey(_sendKey),
+              matching: find.byType(AnimatedContainer),
+            )
+            .first,
+      );
+      expect((idle.decoration! as BoxDecoration).color, tokens.primary);
+
+      binding.emit(EventFixtures.turnStarted());
+      await tester.idle();
+      await tester.pumpAndSettle();
+      final running = tester.widget<AnimatedContainer>(
+        find
+            .descendant(
+              of: find.byKey(_sendKey),
+              matching: find.byType(AnimatedContainer),
+            )
+            .first,
+      );
+      expect((running.decoration! as BoxDecoration).color, tokens.danger);
+      expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+    }
   });
 
   testWidgets('圆形发送按钮：36px 视觉、44px 命中区与箭头图标', (tester) async {
@@ -530,8 +673,34 @@ void main() {
     final node = tester.getSemantics(find.byKey(_inputKey));
     expect(
       node,
-      isSemantics(isTextField: true, label: 'Type a message, / for commands'),
+      isSemantics(
+        isTextField: true,
+        label: 'Type a message, or type / for commands',
+      ),
     );
     handle.dispose();
   });
+}
+
+double _luminance(Color color) {
+  final argb = color.toARGB32();
+  double channel(int value) {
+    final s = value / 255.0;
+    return s <= 0.04045
+        ? s / 12.92
+        : math.pow((s + 0.055) / 1.055, 2.4).toDouble();
+  }
+
+  final r = channel((argb >> 16) & 0xFF);
+  final g = channel((argb >> 8) & 0xFF);
+  final b = channel(argb & 0xFF);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+double _contrast(Color foreground, Color background) {
+  final a = _luminance(foreground);
+  final b = _luminance(background);
+  final hi = math.max(a, b);
+  final lo = math.min(a, b);
+  return (hi + 0.05) / (lo + 0.05);
 }

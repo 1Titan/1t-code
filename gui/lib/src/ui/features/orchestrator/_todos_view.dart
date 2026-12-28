@@ -5,10 +5,13 @@ import '../../../l10n.dart';
 import '../../shared/shared.dart';
 import '../../theme/theme.dart';
 import '_orch_common.dart';
+import '_orch_row.dart';
 
 const _progressHeight = 4.0;
+const _progressTopGap = 8.0;
+const _listTopGap = 12.0;
 
-/// TodosPanel 的内容体：标题 + 进度徽章 + 进度条 + 三态列表（或加载/错误/空态）。
+/// TodosPanel 的内容体：标题 + 进度数字 + 4px 细进度条 + 三态行列表。
 class TodosContent extends StatelessWidget {
   /// 创建待办内容。
   const TodosContent({
@@ -34,29 +37,29 @@ class TodosContent extends StatelessWidget {
   int get _done => todos.where((todo) => todo.status == 'completed').length;
 
   Widget _header(AppTokens t, bool showProgress) {
-    return Wrap(
-      spacing: t.space2,
-      runSpacing: t.space1,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    return Row(
       children: [
-        Text(
-          tr('gui.todos.panel.title'),
-          style: TextStyle(
-            color: t.text,
-            fontSize: t.textSection,
-            fontWeight: t.weightSemibold,
-            height: t.leadingSnug,
+        Expanded(
+          child: Text(
+            tr('gui.todos.panel.title'),
+            style: orchTextStyle(
+              t,
+              fontSize: t.textSection,
+              fontWeight: t.weightSemibold,
+              height: t.leadingSnug,
+            ),
           ),
         ),
-        if (showProgress)
-          StatusBadge(
-            label: tr(
+        if (showProgress) ...[
+          SizedBox(width: t.space2),
+          Text(
+            tr(
               'gui.todos.progress',
               vars: {'done': '$_done', 'total': '${todos.length}'},
             ),
-            tone: BadgeTone.info,
-            icon: Icons.checklist_outlined,
+            style: orchMonoStyle(t, fontSize: t.textMeta, color: t.textMuted),
           ),
+        ],
       ],
     );
   }
@@ -65,14 +68,23 @@ class TodosContent extends StatelessWidget {
     if (!showProgress) return const SizedBox.shrink();
     final value = todos.isEmpty ? 0.0 : _done / todos.length;
     return Padding(
-      padding: EdgeInsets.only(top: 10),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(t.radiusFull),
-        child: LinearProgressIndicator(
-          value: value,
-          minHeight: _progressHeight,
-          color: t.primary,
-          backgroundColor: t.overlayHover,
+      padding: const EdgeInsets.only(top: _progressTopGap),
+      child: Semantics(
+        container: true,
+        label: tr(
+          'gui.todos.progress.semantics',
+          vars: {'done': '$_done', 'total': '${todos.length}'},
+        ),
+        child: ExcludeSemantics(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(t.radiusFull),
+            child: LinearProgressIndicator(
+              value: value,
+              minHeight: _progressHeight,
+              color: t.primary,
+              backgroundColor: t.rowHover,
+            ),
+          ),
         ),
       ),
     );
@@ -107,7 +119,6 @@ class TodosContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final showProgress = !loading && error == null && todos.isNotEmpty;
-    final hasList = showProgress;
     return SingleChildScrollView(
       padding: EdgeInsets.all(t.space4),
       child: Column(
@@ -116,8 +127,8 @@ class TodosContent extends StatelessWidget {
         children: [
           _header(t, showProgress),
           _progressBar(t, showProgress),
-          SizedBox(height: t.space3),
-          if (hasList) _TodoList(todos: todos) else _states(),
+          const SizedBox(height: _listTopGap),
+          if (showProgress) _TodoList(todos: todos) else _states(),
         ],
       ),
     );
@@ -131,7 +142,6 @@ class _TodoList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -141,8 +151,8 @@ class _TodoList extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < todos.length; i++) ...[
-            if (i > 0) Divider(height: 1, thickness: 1, color: t.borderSubtle),
-            _TodoRow(todo: todos[i]),
+            if (i > 0) const OrchDivider(),
+            _TodoRow(todo: todos[i], index: i),
           ],
         ],
       ),
@@ -151,9 +161,10 @@ class _TodoList extends StatelessWidget {
 }
 
 class _TodoRow extends StatelessWidget {
-  const _TodoRow({required this.todo});
+  const _TodoRow({required this.todo, required this.index});
 
   final TodoView todo;
+  final int index;
 
   String get _status => switch (todo.status) {
     'completed' => 'completed',
@@ -202,6 +213,16 @@ class _TodoRow extends StatelessWidget {
     }
   }
 
+  TextStyle _textStyle(AppTokens t, bool completed, bool inProgress) {
+    return orchTextStyle(
+      t,
+      fontSize: t.textBody,
+      color: completed ? t.textMuted : t.text,
+      fontWeight: inProgress ? t.weightSemibold : t.weightRegular,
+      height: t.leadingNormal,
+    ).copyWith(decoration: completed ? TextDecoration.lineThrough : null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -212,12 +233,13 @@ class _TodoRow extends StatelessWidget {
     return Semantics(
       container: true,
       label: _statusLabel,
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: t.space2),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 36),
+      child: ConstrainedBox(
+        key: ValueKey('v3-todo-row-$index'),
+        constraints: const BoxConstraints(minHeight: 36),
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: t.space1),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               SizedBox(
                 width: t.iconSm,
@@ -232,15 +254,7 @@ class _TodoRow extends StatelessWidget {
                     text,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: completed ? t.textMuted : t.text,
-                      fontSize: t.textBody,
-                      fontWeight: inProgress
-                          ? t.weightSemibold
-                          : t.weightRegular,
-                      height: t.leadingNormal,
-                      decoration: completed ? TextDecoration.lineThrough : null,
-                    ),
+                    style: _textStyle(t, completed, inProgress),
                   ),
                 ),
               ),

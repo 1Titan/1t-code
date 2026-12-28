@@ -10,16 +10,23 @@ import '../../shared/shared.dart';
 import '../../theme/theme.dart';
 import '../sessions/session_drawer.dart';
 
+part 'command_palette_view.dart';
+
 /// 命令面板条目类别。
 enum PaletteCategory { builtin, custom, session, model }
 
-const double _paletteWidth = 640;
-const double _paletteHeaderHeight = 52;
+const double _paletteMaxWidth = 600;
+const double _paletteMinWidth = 560;
+const double _paletteWidthRatio = 0.62;
+const double _paletteTopRatio = 0.15;
+const double _paletteMaxHeightRatio = 0.60;
+const double _paletteHeaderHeight = 48;
 const double _paletteFooterHeight = 36;
 const double _paletteRowHeight = 44;
 const double _paletteGroupHeight = 31;
-const double _paletteRowRadius = 10;
 const double _paletteListPadding = 6;
+const double _paletteNameWidth = 120;
+const double _paletteTagWidth = 56;
 
 class _PaletteEntry {
   const _PaletteEntry({
@@ -108,8 +115,6 @@ class _CommandPaletteOverlayState extends State<CommandPaletteOverlay> {
       } on Object {
         // 自定义命令不可用时跳过该分组。
       }
-    }
-    if (binding != null) {
       try {
         final models = await widget.controller.chat.loadModels();
         if (mounted) _models.addAll(models);
@@ -189,6 +194,11 @@ class _CommandPaletteOverlayState extends State<CommandPaletteOverlay> {
     });
   }
 
+  void _onHoverItem(int index) {
+    if (_highlight == index || !mounted) return;
+    setState(() => _highlight = index);
+  }
+
   void _move(int delta, int count) {
     if (count <= 0) return;
     setState(() {
@@ -244,384 +254,6 @@ class _CommandPaletteOverlayState extends State<CommandPaletteOverlay> {
     return KeyEventResult.ignored;
   }
 
-  String _groupKey(PaletteCategory category) => switch (category) {
-    PaletteCategory.builtin => 'gui.palette.group.builtin',
-    PaletteCategory.custom => 'gui.palette.group.custom',
-    PaletteCategory.session => 'gui.palette.group.sessions',
-    PaletteCategory.model => 'gui.palette.group.models',
-  };
-
-  String _categoryKey(PaletteCategory category) => switch (category) {
-    PaletteCategory.builtin => 'gui.slash.source.builtin',
-    PaletteCategory.custom => 'gui.slash.source.custom',
-    PaletteCategory.session => 'gui.shell.sessions',
-    PaletteCategory.model => 'gui.dialog.model.title',
-  };
-
-  Widget _groupHeader(AppTokens t, PaletteCategory category) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: _paletteGroupHeight),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: Text(
-            tr(_groupKey(category)),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: t.textMuted,
-              fontSize: t.textMeta,
-              fontWeight: t.weightSemibold,
-              height: 1.4,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _item(
-    AppTokens t,
-    _PaletteEntry entry,
-    int index,
-    bool selected, {
-    required VoidCallback onHover,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: MouseRegion(
-        onEnter: (_) => onHover(),
-        child: FocusableAction(
-          key: Key('palette-item-$index'),
-          semanticLabel: '${entry.label} ${entry.subtitle}'.trim(),
-          selected: selected,
-          borderRadius: BorderRadius.circular(_paletteRowRadius),
-          onTap: entry.onRun,
-          child: Container(
-            key: selected ? _selectedKey : null,
-            constraints: const BoxConstraints(minHeight: _paletteRowHeight),
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: selected
-                  ? t.primarySubtle
-                  : t.surfaceRaised.withValues(alpha: 0),
-              borderRadius: BorderRadius.circular(_paletteRowRadius),
-            ),
-            child: Stack(
-              children: [
-                if (selected)
-                  Positioned(
-                    left: 0,
-                    top: 8,
-                    bottom: 8,
-                    child: Container(
-                      width: 3,
-                      decoration: BoxDecoration(
-                        color: t.primary,
-                        borderRadius: BorderRadius.circular(t.radiusFull),
-                      ),
-                    ),
-                  ),
-                Padding(
-                  padding: EdgeInsets.only(left: selected ? 8 : 0),
-                  child: _itemContent(t, entry, selected),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _itemContent(AppTokens t, _PaletteEntry entry, bool selected) {
-    final labelStyle = TextStyle(
-      color: t.text,
-      fontSize: entry.mono ? t.textCode : t.textBody,
-      fontWeight: entry.mono ? t.weightSemibold : t.weightMedium,
-      fontFamily: entry.mono ? AppTokens.fontMono.first : null,
-      fontFamilyFallback: entry.mono ? AppTokens.fontMono.sublist(1) : null,
-      height: 1.4,
-    );
-    return Row(
-      children: [
-        Icon(entry.icon, size: 16, color: t.textMuted),
-        const SizedBox(width: 8),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 190),
-          child: Text(
-            entry.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: labelStyle,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            entry.subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: t.textMuted,
-              fontSize: t.textMeta,
-              height: 1.4,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          selected ? '↵' : tr(_categoryKey(entry.category)),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: t.textMuted,
-            fontSize: t.textMeta,
-            height: 1.4,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _field(AppTokens t) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: _paletteHeaderHeight),
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: t.space4, vertical: 6),
-        child: Row(
-          children: [
-            Icon(Icons.search, size: 18, color: t.textMuted),
-            SizedBox(width: t.space2 + 2),
-            Expanded(
-              child: Focus(
-                onKeyEvent: _onKey,
-                child: TextField(
-                  key: const Key('command-palette-input'),
-                  controller: _queryController,
-                  focusNode: _inputFocus,
-                  autofocus: true,
-                  onChanged: _onQueryChanged,
-                  onSubmitted: (_) =>
-                      _runHighlighted(_entries(uiLanguageOf(context))),
-                  style: TextStyle(
-                    color: t.text,
-                    fontSize: t.textBody,
-                    height: t.lineHeightMd / t.textBody,
-                  ),
-                  decoration: InputDecoration.collapsed(
-                    hintText: tr('gui.palette.search'),
-                    hintStyle: TextStyle(
-                      color: t.textMuted,
-                      fontSize: t.textBody,
-                      height: t.lineHeightMd / t.textBody,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            if (_loading)
-              Padding(
-                padding: EdgeInsets.only(left: t.space2),
-                child: SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: t.primary,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _listItems(
-    AppTokens t,
-    List<_PaletteEntry> entries,
-    int highlight,
-  ) {
-    final items = <Widget>[];
-    var entryIndex = 0;
-    for (final category in PaletteCategory.values) {
-      final group = entries
-          .where((entry) => entry.category == category)
-          .toList(growable: false);
-      if (group.isEmpty) continue;
-      items.add(_groupHeader(t, category));
-      for (final entry in group) {
-        final index = entryIndex++;
-        items.add(
-          _item(
-            t,
-            entry,
-            index,
-            index == highlight,
-            onHover: () {
-              if (_highlight != index && mounted) {
-                setState(() => _highlight = index);
-              }
-            },
-          ),
-        );
-      }
-    }
-    return items;
-  }
-
-  Widget _list(
-    BuildContext context,
-    AppTokens t,
-    List<_PaletteEntry> entries,
-    int highlight,
-    double maxListHeight,
-  ) {
-    if (entries.isEmpty) {
-      return SizedBox(
-        height: 120,
-        child: Center(
-          child: Text(
-            tr('gui.slash.empty'),
-            textAlign: TextAlign.center,
-            style: TextStyle(color: t.textMuted, fontSize: t.textBody),
-          ),
-        ),
-      );
-    }
-    final listHeight = _quantizedHeight(entries, maxListHeight);
-    return SizedBox(
-      height: listHeight,
-      child: Scrollbar(
-        controller: _scroll,
-        thumbVisibility: entries.length > 6,
-        child: ListView(
-          controller: _scroll,
-          padding: const EdgeInsets.symmetric(vertical: _paletteListPadding),
-          children: _listItems(t, entries, highlight),
-        ),
-      ),
-    );
-  }
-
-  double _contentHeight(List<_PaletteEntry> entries) {
-    var height = _paletteListPadding * 2;
-    for (final category in PaletteCategory.values) {
-      final count = entries.where((entry) => entry.category == category).length;
-      if (count == 0) continue;
-      height += _paletteGroupHeight;
-      height += count * (_paletteRowHeight + 2);
-    }
-    return height;
-  }
-
-  /// 将列表视口高度对齐到整行边界，避免默认视图出现半行裁切。
-  double _quantizedHeight(List<_PaletteEntry> entries, double maxHeight) {
-    final total = _contentHeight(entries);
-    if (total <= maxHeight) return total;
-    // 溢出时以顶部内边距起算，让视口恰好在下一行之前结束。
-    var used = _paletteListPadding;
-    for (final category in PaletteCategory.values) {
-      final count = entries.where((entry) => entry.category == category).length;
-      if (count == 0) continue;
-      if (used + _paletteGroupHeight > maxHeight) return used;
-      used += _paletteGroupHeight;
-      for (var i = 0; i < count; i++) {
-        final row = _paletteRowHeight + 2;
-        if (used + row > maxHeight) return used;
-        used += row;
-      }
-    }
-    return used < 88 ? maxHeight : used;
-  }
-
-  Widget _footer(AppTokens t, int count) {
-    final hintStyle = TextStyle(
-      color: t.textMuted,
-      fontSize: t.textMeta,
-      height: 1.4,
-    );
-    return Container(
-      constraints: const BoxConstraints(minHeight: _paletteFooterHeight),
-      padding: EdgeInsets.symmetric(horizontal: t.space4, vertical: 4),
-      decoration: BoxDecoration(
-        color: t.canvas,
-        border: Border(top: BorderSide(color: t.borderSubtle)),
-      ),
-      child: Row(
-        children: [
-          if (count > 0)
-            Text(
-              '$count',
-              key: const Key('palette-result-count'),
-              style: hintStyle,
-            )
-          else
-            const SizedBox.shrink(),
-          const Spacer(),
-          Text(tr('gui.palette.hint.navigate'), style: hintStyle),
-          SizedBox(width: t.space3),
-          Text(tr('gui.palette.hint.run'), style: hintStyle),
-          SizedBox(width: t.space3),
-          Text(tr('gui.palette.hint.close'), style: hintStyle),
-        ],
-      ),
-    );
-  }
-
-  Widget _card(BuildContext context, AppTokens t) {
-    final language = uiLanguageOf(context);
-    final entries = _entries(language);
-    final highlight = entries.isEmpty
-        ? 0
-        : _highlight.clamp(0, entries.length - 1);
-    final screen = MediaQuery.sizeOf(context);
-    final maxPanelHeight = screen.height * 0.72;
-    final maxListHeight =
-        (maxPanelHeight - _paletteHeaderHeight - _paletteFooterHeight - 1)
-            .clamp(88.0, double.infinity);
-    return Semantics(
-      container: true,
-      scopesRoute: true,
-      namesRoute: true,
-      explicitChildNodes: true,
-      label: tr('gui.composer.shortcut.palette'),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: _paletteWidth,
-          maxHeight: maxPanelHeight,
-        ),
-        child: DecoratedBox(
-          key: const Key('command-palette'),
-          decoration: BoxDecoration(
-            color: t.surfaceRaised,
-            borderRadius: BorderRadius.circular(t.radiusLg),
-            border: Border.all(color: t.borderSubtle),
-            boxShadow: [t.shadowLg],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(t.radiusLg),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _field(t),
-                Divider(height: 1, thickness: 1, color: t.borderSubtle),
-                Flexible(
-                  child: _list(context, t, entries, highlight, maxListHeight),
-                ),
-                _footer(t, entries.length),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -638,10 +270,15 @@ class _CommandPaletteOverlayState extends State<CommandPaletteOverlay> {
         ),
         Positioned.fill(
           child: SafeArea(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: Padding(
-                padding: EdgeInsets.all(t.space6),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                t.space4,
+                MediaQuery.sizeOf(context).height * _paletteTopRatio,
+                t.space4,
+                t.space4,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
                 child: CallbackShortcuts(
                   bindings: {
                     const SingleActivator(LogicalKeyboardKey.escape):

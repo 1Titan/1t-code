@@ -7,17 +7,12 @@ part 'app_theme_buttons.dart';
 part 'app_theme_controls.dart';
 part 'app_theme_surfaces.dart';
 
-/// Primary UI font (first entry of [AppTokens.fontSans]).
-const String _fontFamily = 'Segoe UI Variable Display';
-
-/// Fallback stack after the primary font (includes Chinese Microsoft YaHei UI).
-final List<String> _fontFallback = AppTokens.fontSans.sublist(1);
-
 /// Builds Material 3 [ThemeData] from [AppTokens].
 ///
-/// Every color, radius, spacing and duration comes from the token set; no
-/// color literal lives in this file. High contrast variants add stronger
-/// borders (2px, focus 3px) and drop shadows in favor of outlines.
+/// Every color, radius, spacing, font family and duration comes from the token
+/// set; no color literal lives in this file. Base text uses `fontText`
+/// (Segoe UI Variable Text) with `fontFamilyFallback`; only display titles
+/// switch to `fontDisplay`.
 abstract final class AppTheme {
   static ThemeData light() => _build(AppTokens.light, Brightness.light, false);
 
@@ -63,21 +58,21 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
-      fontFamily: _fontFamily,
-      fontFamilyFallback: _fontFallback,
+      fontFamily: AppTokens.fontText.first,
+      fontFamilyFallback: AppTokens.fontText.sublist(1),
       colorScheme: _colorScheme(t, brightness),
       textTheme: _textTheme(t),
       extensions: [t],
       scaffoldBackgroundColor: t.canvas,
       canvasColor: t.canvas,
       cardColor: t.surface,
-      dividerColor: t.borderSubtle,
+      dividerColor: t.divider,
       disabledColor: t.textDisabled,
       hintColor: t.textMuted,
       focusColor: t.focusRing,
-      hoverColor: t.overlayHover,
+      hoverColor: t.rowHover,
       highlightColor: t.overlayActive,
-      splashColor: t.overlayHover,
+      splashColor: t.rowHover,
       shadowColor: t.shadowMd.color,
       iconTheme: IconThemeData(color: t.text, size: t.iconMd),
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -183,7 +178,7 @@ abstract final class AppTheme {
       outline: t.border,
       outlineVariant: t.borderHairline,
       shadow: t.shadowMd.color,
-      scrim: t.overlay,
+      scrim: t.scrim,
       inverseSurface: t.text,
       onInverseSurface: t.textInverse,
       inversePrimary: t.primary,
@@ -194,15 +189,9 @@ abstract final class AppTheme {
   static TextTheme _textTheme(AppTokens t) {
     return TextTheme(
       displayLarge: _displayStyle(t),
-      displayMedium: _style(
-        t,
-        size: t.text2xl,
-        weight: t.weightSemibold,
-        lineHeight: t.lineHeight2xl,
-        letterSpacing: -0.6,
-      ),
+      displayMedium: _displayStyle(t),
       displaySmall: _titleStyle(t),
-      headlineLarge: _titleStyle(t),
+      headlineLarge: _sectionStyle(t),
       headlineMedium: _sectionStyle(t),
       headlineSmall: _sectionStyle(t),
       titleLarge: _titleStyle(t),
@@ -212,8 +201,8 @@ abstract final class AppTheme {
       bodyMedium: _bodyStyle(t),
       bodySmall: _smallStyle(t),
       labelLarge: _bodyStrongStyle(t),
-      labelMedium: _labelStyle(t),
-      labelSmall: _metaStyle(t),
+      labelMedium: _metaStyle(t),
+      labelSmall: _microStyle(t),
     );
   }
 }
@@ -225,65 +214,67 @@ TextStyle _style(
   required double lineHeight,
   double letterSpacing = 0,
   Color? color,
-  String fontFamily = _fontFamily,
+  List<String> family = AppTokens.fontText,
 }) {
   return TextStyle(
-    fontFamily: fontFamily,
-    fontFamilyFallback: _fontFallback,
+    fontFamily: family.first,
+    fontFamilyFallback: family.sublist(1),
     fontSize: size,
     fontWeight: weight,
     height: lineHeight / size,
     letterSpacing: letterSpacing,
     color: color ?? t.text,
+    fontFeatures: AppTokens.tabularFeatures,
   );
 }
 
-/// display 30/38 w700 ls -0.6 (typography.display).
+/// display 26/34 w600 ls -0.4 (typography.display, Display family).
 TextStyle _displayStyle(AppTokens t) => _style(
   t,
-  size: t.text2xl,
-  weight: t.weightBold,
-  lineHeight: t.lineHeight2xl,
-  letterSpacing: -0.6,
+  size: t.textDisplay,
+  weight: t.weightSemibold,
+  lineHeight: t.lineHeightDisplay,
+  letterSpacing: -0.4,
+  family: AppTokens.fontDisplay,
 );
 
-/// title 20/28 w600 ls -0.2 (typography.title).
+/// title 18/26 w600 ls -0.2 (typography.title).
 TextStyle _titleStyle(AppTokens t) => _style(
   t,
-  size: t.textXl,
+  size: t.textTitle,
   weight: t.weightSemibold,
-  lineHeight: t.lineHeightXl,
+  lineHeight: t.lineHeightTitle,
   letterSpacing: -0.2,
 );
 
 /// section 15/22 w600 (typography.section).
 TextStyle _sectionStyle(AppTokens t) => _style(
   t,
-  size: t.textLg,
+  size: t.textSection,
   weight: t.weightSemibold,
-  lineHeight: t.lineHeightLg,
+  lineHeight: t.lineHeightSection,
 );
 
 /// body 14/22 w400 (typography.body).
 TextStyle _bodyStyle(AppTokens t) => _style(
   t,
-  size: t.textMd,
+  size: t.textBody,
   weight: t.weightRegular,
-  lineHeight: t.lineHeightMd,
+  lineHeight: t.lineHeightBody,
 );
 
-/// bodyStrong 14/22 w600 (typography.bodyStrong).
+/// bodyStrong 14/22 w600 (typography.bodyStrong; labelLarge).
 TextStyle _bodyStrongStyle(AppTokens t) => _style(
   t,
-  size: t.textMd,
+  size: t.textBody,
   weight: t.weightSemibold,
-  lineHeight: t.lineHeightMd,
+  lineHeight: t.lineHeightBody,
 );
 
-/// label 14/20 w600 (typography.label).
+/// label 14/20 w600 (typography.label; buttons only).
 TextStyle _labelStyle(AppTokens t) => _style(
   t,
-  size: t.textMd,
+  size: t.textBody,
   weight: t.weightSemibold,
   lineHeight: t.lineHeightSm,
 );
@@ -291,17 +282,26 @@ TextStyle _labelStyle(AppTokens t) => _style(
 /// meta 12/17 w500 (typography.meta).
 TextStyle _metaStyle(AppTokens t) => _style(
   t,
-  size: t.textXs,
+  size: t.textMeta,
   weight: t.weightMedium,
-  lineHeight: t.lineHeightXs,
+  lineHeight: t.lineHeightMeta,
+);
+
+/// micro 11/15 w500 ls 0.1 (typography.micro).
+TextStyle _microStyle(AppTokens t) => _style(
+  t,
+  size: t.textMicro,
+  weight: t.weightMedium,
+  lineHeight: t.lineHeightMicro,
+  letterSpacing: 0.1,
 );
 
 /// Compact small body 12/17 w400.
 TextStyle _smallStyle(AppTokens t) => _style(
   t,
-  size: t.textXs,
+  size: t.textMeta,
   weight: t.weightRegular,
-  lineHeight: t.lineHeightXs,
+  lineHeight: t.lineHeightMeta,
 );
 
-Color _clear(AppTokens t) => t.surface.withValues(alpha: 0);
+Color _clear(AppTokens t) => t.transparent;

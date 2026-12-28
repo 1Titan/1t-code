@@ -6,6 +6,8 @@ import '../../../l10n.dart';
 import '../../shared/shared.dart';
 import '../../theme/theme.dart';
 
+part 'session_row.dart';
+
 /// 当前界面的语言代码（`zh` / `en`），用于相对时间等格式化。
 String uiLanguageOf(BuildContext context) =>
     Localizations.localeOf(context).languageCode == 'en' ? 'en' : 'zh';
@@ -173,157 +175,7 @@ class SessionList extends StatelessWidget {
   }
 }
 
-class _SessionRow extends StatefulWidget {
-  const _SessionRow({
-    required this.session,
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.running,
-    required this.onTap,
-  });
-
-  final SessionSummary session;
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final bool running;
-  final VoidCallback onTap;
-
-  @override
-  State<_SessionRow> createState() => _SessionRowState();
-}
-
-class _SessionRowState extends State<_SessionRow> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final selected = widget.selected;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final duration = reduceMotion ? Duration.zero : t.durationFast;
-    final background = selected
-        ? t.sidebarActive
-        : _hovered
-        ? t.overlayHover
-        : t.sidebar.withValues(alpha: 0);
-    final semanticLabel = widget.subtitle.isEmpty
-        ? widget.title
-        : '${widget.title}, ${widget.subtitle}';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Tooltip(
-        message: widget.title,
-        excludeFromSemantics: true,
-        waitDuration: const Duration(milliseconds: 600),
-        child: FocusableAction(
-          key: Key('session-item-${widget.session.sessionId}'),
-          semanticLabel: semanticLabel,
-          selected: selected,
-          borderRadius: BorderRadius.circular(_sessionRowRadius),
-          onTap: widget.onTap,
-          child: MouseRegion(
-            onEnter: (_) => setState(() => _hovered = true),
-            onExit: (_) => setState(() => _hovered = false),
-            child: AnimatedContainer(
-              duration: duration,
-              curve: t.easeStandard,
-              constraints: BoxConstraints(minHeight: t.space12 + t.space1),
-              decoration: BoxDecoration(
-                color: background,
-                borderRadius: BorderRadius.circular(_sessionRowRadius),
-              ),
-              child: Stack(
-                children: [
-                  if (selected)
-                    Positioned(
-                      left: 6,
-                      top: 10,
-                      bottom: 10,
-                      child: Container(
-                        width: 3,
-                        decoration: BoxDecoration(
-                          color: t.primary,
-                          borderRadius: BorderRadius.circular(t.radiusFull),
-                        ),
-                      ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
-                    child: _texts(t),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _texts(AppTokens t) {
-    final selected = widget.selected;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                widget.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: t.sidebarText,
-                  fontSize: t.textBody,
-                  fontWeight: selected ? t.weightSemibold : t.weightMedium,
-                  height: t.leadingNormal,
-                ),
-              ),
-            ),
-            if (widget.running) ...[
-              SizedBox(width: t.space1 + 2),
-              _RunningDot(color: t.primary),
-            ],
-          ],
-        ),
-        Text(
-          widget.subtitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: t.sidebarTextMuted,
-            fontSize: t.textMeta,
-            height: t.lineHeightXs / t.textMeta,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-const double _sessionRowRadius = 10;
-const double _runningDotSize = 6;
-
-class _RunningDot extends StatelessWidget {
-  const _RunningDot({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      key: const Key('session-running-dot'),
-      width: _runningDotSize,
-      height: _runningDotSize,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-    );
-  }
-}
-
-/// 会话抽屉内容：标题、关闭、搜索框、会话列表与新建会话按钮（medium/compact 复用）。
+/// 会话抽屉内容：标题、关闭、搜索框、会话列表与新建会话行（medium/compact 复用）。
 class SessionDrawer extends StatefulWidget {
   /// 创建会话抽屉。
   const SessionDrawer({
@@ -382,11 +234,15 @@ class _SessionDrawerState extends State<SessionDrawer> {
           ),
         ),
         FocusRing(
+          borderRadius: BorderRadius.circular(t.radiusSm),
           child: IconButton(
             key: const Key('session-drawer-close'),
             tooltip: tr('gui.shared.close'),
             onPressed: widget.onClose,
-            icon: Icon(Icons.close, size: t.iconMd),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+            iconSize: 18,
+            icon: Icon(Icons.close, size: 18, color: t.textMuted),
           ),
         ),
       ],
@@ -394,14 +250,74 @@ class _SessionDrawerState extends State<SessionDrawer> {
   }
 
   Widget _searchField(AppTokens t) {
+    final radius = BorderRadius.circular(t.radiusSm);
+    final textStyle = TextStyle(
+      color: t.sidebarText,
+      fontSize: t.textSm,
+      height: 1.4,
+    );
     return TextField(
       key: const Key('session-drawer-search'),
       controller: _search,
       onChanged: _onQueryChanged,
-      style: TextStyle(color: t.text, fontSize: t.textBody),
+      style: textStyle,
       decoration: InputDecoration(
         hintText: tr('gui.shell.sessionSearch'),
-        prefixIcon: Icon(Icons.search, size: t.iconSm, color: t.textMuted),
+        hintStyle: textStyle.copyWith(color: t.sidebarTextMuted),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: 30,
+          minHeight: 20,
+        ),
+        prefixIcon: Padding(
+          padding: const EdgeInsets.only(left: 8, right: 6),
+          child: Icon(Icons.search, size: 16, color: t.sidebarTextMuted),
+        ),
+        isDense: true,
+        filled: false,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        border: OutlineInputBorder(
+          borderRadius: radius,
+          borderSide: BorderSide(color: t.borderSubtle),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: radius,
+          borderSide: BorderSide(color: t.borderSubtle),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: radius,
+          borderSide: BorderSide(color: t.focusRing, width: 1.5),
+        ),
+      ),
+    );
+  }
+
+  Widget _newSessionRow(AppTokens t) {
+    final label = tr('gui.shell.newSession');
+    return FocusableAction(
+      key: const Key('session-drawer-new'),
+      semanticLabel: label,
+      borderRadius: BorderRadius.circular(t.radiusMd),
+      onTap: widget.onNewSession,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 36),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            children: [
+              Icon(Icons.add, size: 16, color: t.primary),
+              SizedBox(width: t.space2),
+              Text(
+                label,
+                style: TextStyle(
+                  color: t.sidebarText,
+                  fontSize: t.textSm,
+                  fontWeight: t.weightMedium,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -414,14 +330,14 @@ class _SessionDrawerState extends State<SessionDrawer> {
       color: t.sidebar,
       child: SafeArea(
         child: Padding(
-          padding: EdgeInsets.all(t.space4),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _header(t),
-              SizedBox(height: t.space3),
+              SizedBox(height: t.space2),
               _searchField(t),
-              SizedBox(height: t.space3),
+              SizedBox(height: t.space2),
               Expanded(
                 child: SingleChildScrollView(
                   child: SessionList(
@@ -431,13 +347,8 @@ class _SessionDrawerState extends State<SessionDrawer> {
                   ),
                 ),
               ),
-              SizedBox(height: t.space3),
-              AppButton(
-                key: const Key('session-drawer-new'),
-                label: tr('gui.shell.newSession'),
-                icon: Icons.add,
-                onPressed: widget.onNewSession,
-              ),
+              SizedBox(height: t.space2),
+              _newSessionRow(t),
             ],
           ),
         ),

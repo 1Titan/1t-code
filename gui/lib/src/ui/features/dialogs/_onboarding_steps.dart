@@ -2,16 +2,39 @@ part of 'onboarding_screen.dart';
 
 /// 引导页各步骤的内容构建（与状态同库，读写同一私有状态）。
 extension _OnboardingStepBuilders on _OnboardingScreenState {
-  List<Widget> _providerCards() {
-    final cards = <Widget>[];
+  TextStyle _stepHeadingStyle(AppTokens t) => TextStyle(
+    color: t.text,
+    fontFamily: AppTokens.fontText.first,
+    fontFamilyFallback: AppTokens.fallbackText,
+    fontSize: t.textSection,
+    fontWeight: t.weightSemibold,
+    height: t.lineHeightSection / t.textSection,
+  );
+
+  Widget _stepHeading(AppTokens t, String key) {
+    return Semantics(
+      header: true,
+      child: Text(tr(key), style: _stepHeadingStyle(t)),
+    );
+  }
+
+  Widget _providerDivider(AppTokens t) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: t.space3),
+      child: SizedBox(height: 1, child: ColoredBox(color: t.divider)),
+    );
+  }
+
+  List<Widget> _providerRows(AppTokens t) {
+    final rows = <Widget>[];
     for (var i = 0; i < OnboardingProvider.values.length; i++) {
       final provider = OnboardingProvider.values[i];
-      cards.add(
-        _ProviderCard(
+      if (i > 0) rows.add(_providerDivider(t));
+      rows.add(
+        _ProviderRow(
           key: ValueKey('onboarding-provider-${provider.name}'),
           name: tr('gui.onboarding.provider.${provider.name}'),
           description: tr('gui.onboarding.provider.${provider.name}.desc'),
-          icon: _providerIcon(provider),
           selected: _provider == provider,
           autofocus: i == 0,
           focusNode: _providerFocus[i],
@@ -20,64 +43,22 @@ extension _OnboardingStepBuilders on _OnboardingScreenState {
         ),
       );
     }
-    return cards;
-  }
-
-  Widget _providerGrid(AppTokens t, List<Widget> cards) {
-    final gap = t.space3;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 420) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < cards.length; i++) ...[
-                if (i > 0) SizedBox(height: gap),
-                cards[i],
-              ],
-            ],
-          );
-        }
-        final cardWidth = (constraints.maxWidth - gap) / 2;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final card in cards) SizedBox(width: cardWidth, child: card),
-          ],
-        );
-      },
-    );
+    return rows;
   }
 
   Widget _providerStep(AppTokens t) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            tr('gui.onboarding.step.provider'),
-            style: TextStyle(
-              color: t.text,
-              fontSize: t.textTitle,
-              fontWeight: t.weightSemibold,
-              height: t.lineHeightXl / t.textTitle,
-            ),
-          ),
+        _stepHeading(t, 'gui.onboarding.step.provider'),
+        SizedBox(height: t.space3),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _providerRows(t),
         ),
-        SizedBox(height: t.space4),
-        _providerGrid(t, _providerCards()),
       ],
     );
   }
-
-  IconData _providerIcon(OnboardingProvider provider) => switch (provider) {
-    OnboardingProvider.anthropic => Icons.auto_awesome,
-    OnboardingProvider.openai => Icons.memory,
-    OnboardingProvider.compatible => Icons.hub_outlined,
-    OnboardingProvider.mock => Icons.science_outlined,
-  };
 
   Widget _modelField(AppTokens t) {
     return _LabeledField(
@@ -95,7 +76,12 @@ extension _OnboardingStepBuilders on _OnboardingScreenState {
             _modelError = null;
             _submitError = null;
           }),
-          style: TextStyle(color: t.text, fontSize: t.textMd),
+          style: TextStyle(
+            color: t.text,
+            fontSize: t.textMd,
+            fontFamily: AppTokens.fontMono.first,
+            fontFamilyFallback: AppTokens.fontMono.skip(1).toList(),
+          ),
           decoration: dialogInputDecoration(
             t,
             hintText: tr('gui.dialog.model.manualPlaceholder'),
@@ -123,7 +109,12 @@ extension _OnboardingStepBuilders on _OnboardingScreenState {
             _baseUrlError = null;
             _submitError = null;
           }),
-          style: TextStyle(color: t.text, fontSize: t.textMd),
+          style: TextStyle(
+            color: t.text,
+            fontSize: t.textMd,
+            fontFamily: AppTokens.fontMono.first,
+            fontFamilyFallback: AppTokens.fontMono.skip(1).toList(),
+          ),
           decoration: dialogInputDecoration(t, hintText: 'https://'),
         ),
       ),
@@ -135,22 +126,11 @@ extension _OnboardingStepBuilders on _OnboardingScreenState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            tr('gui.onboarding.step.model'),
-            style: TextStyle(
-              color: t.text,
-              fontSize: t.textTitle,
-              fontWeight: t.weightSemibold,
-              height: t.lineHeightXl / t.textTitle,
-            ),
-          ),
-        ),
-        SizedBox(height: t.space4),
+        _stepHeading(t, 'gui.onboarding.step.model'),
+        SizedBox(height: t.space5),
         _modelField(t),
         if (_provider == OnboardingProvider.compatible) ...[
-          SizedBox(height: t.space4),
+          SizedBox(height: t.space5),
           _baseUrlField(t),
         ],
       ],
@@ -179,7 +159,9 @@ extension _OnboardingStepBuilders on _OnboardingScreenState {
             style: TextStyle(
               color: t.textMuted,
               fontSize: t.textXs,
-              fontFamily: AppTokens.fontMono.join(','),
+              fontFamily: AppTokens.fontMono.first,
+              fontFamilyFallback: AppTokens.fontMono.skip(1).toList(),
+              fontFeatures: AppTokens.tabularFeatures,
             ),
           ),
         ],
@@ -199,7 +181,12 @@ extension _OnboardingStepBuilders on _OnboardingScreenState {
         controller: _keyController,
         obscureText: _obscure,
         onChanged: (_) => _rebuild(() => _submitError = null),
-        style: TextStyle(color: t.text, fontSize: t.textMd),
+        style: TextStyle(
+          color: t.text,
+          fontSize: t.textMd,
+          fontFamily: AppTokens.fontMono.first,
+          fontFamilyFallback: AppTokens.fontMono.skip(1).toList(),
+        ),
         decoration: dialogInputDecoration(
           t,
           hintText: tr('gui.onboarding.keyPlaceholder'),
@@ -219,41 +206,21 @@ extension _OnboardingStepBuilders on _OnboardingScreenState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            tr('gui.onboarding.step.key'),
-            style: TextStyle(
-              color: t.text,
-              fontSize: t.textTitle,
-              fontWeight: t.weightSemibold,
-              height: t.lineHeightXl / t.textTitle,
-            ),
-          ),
-        ),
+        _stepHeading(t, 'gui.onboarding.step.key'),
         if (env.isNotEmpty) ...[
           SizedBox(height: t.space2),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              padding: EdgeInsets.symmetric(horizontal: t.space2, vertical: 4),
-              decoration: BoxDecoration(
-                color: t.codeBackground,
-                borderRadius: BorderRadius.circular(t.radiusSm),
-                border: Border.all(color: t.codeBorder),
-              ),
-              child: Text(
-                env,
-                style: TextStyle(
-                  color: t.text,
-                  fontSize: t.textCode,
-                  fontFamily: AppTokens.fontMono.join(','),
-                ),
-              ),
+          Text(
+            env,
+            style: TextStyle(
+              color: t.textMuted,
+              fontSize: t.textCode,
+              fontFamily: AppTokens.fontMono.first,
+              fontFamilyFallback: AppTokens.fontMono.skip(1).toList(),
+              height: t.leadingTight,
             ),
           ),
         ],
-        SizedBox(height: t.space4),
+        SizedBox(height: t.space5),
         _keyBody(t),
       ],
     );

@@ -24,12 +24,12 @@ void main() {
       find.byType(SelectableText).last,
     );
     final spans = (root.textSpan as TextSpan).children!.cast<TextSpan>();
-    expect(spans.any((s) => s.style?.fontWeight == FontWeight.w700), isTrue);
+    expect(spans.any((s) => s.style?.fontWeight == FontWeight.w600), isTrue);
     expect(spans.any((s) => s.style?.fontStyle == FontStyle.italic), isTrue);
     final inline = spans.firstWhere(
-      (s) => s.style?.fontFamily == AppTokens.fontMono[0],
+      (s) => s.style?.fontFamily == AppTokens.fontMono.first,
     );
-    expect(inline.style?.backgroundColor, AppTokens.light.codeBackground);
+    expect(inline.style?.backgroundColor, AppTokens.light.codeInlineBg);
   });
 
   testWidgets('列表、引用、链接与水平线渲染', (tester) async {
@@ -77,7 +77,7 @@ void main() {
     expect(selectableTexts(tester), contains('print(1)\nprint(2'));
   });
 
-  testWidgets('代码块使用 codeBackground/codeBorder 与等宽令牌字体', (tester) async {
+  testWidgets('代码块使用 codeBackground/borderSubtle 与等宽令牌字体', (tester) async {
     await tester.pumpWidget(
       wrapShared(const MarkdownView(markdown: '```dart\nfinal x = 1;\n```')),
     );
@@ -93,7 +93,7 @@ void main() {
     expect(decoration.color, AppTokens.light.codeBackground);
     expect(
       (decoration.border! as Border).top.color,
-      AppTokens.light.codeBorder,
+      AppTokens.light.borderSubtle,
     );
     final code = tester.widget<SelectableText>(
       find.descendant(
@@ -101,7 +101,7 @@ void main() {
         matching: find.byType(SelectableText),
       ),
     );
-    expect(code.style?.fontFamily, AppTokens.fontMono[0]);
+    expect(code.style?.fontFamily, AppTokens.fontMono.first);
     expect(code.style?.fontSize, AppTokens.light.textCode);
   });
 
@@ -127,6 +127,38 @@ void main() {
     final texts = selectableTexts(tester);
     expect(texts.single, 'unclosed **bold and `code');
     expect(find.byType(CodeBlock), findsNothing);
+  });
+
+  testWidgets('v3 字阶：h1 18 / h2 16 / h3 15，全部 w600', (tester) async {
+    await tester.pumpWidget(
+      wrapShared(const MarkdownView(markdown: '# 一\n\n## 二\n\n### 三')),
+    );
+    final texts = tester
+        .widgetList<SelectableText>(find.byType(SelectableText))
+        .toList();
+    expect(texts, hasLength(3));
+    final sizes = [18.0, 16.0, 15.0];
+    for (var i = 0; i < 3; i++) {
+      final style = texts[i].textSpan!.style!;
+      expect(style.fontSize, sizes[i], reason: 'h${i + 1}');
+      expect(style.fontWeight, FontWeight.w600, reason: 'h${i + 1}');
+    }
+  });
+
+  testWidgets('v3 正文 14/22，块间距 12', (tester) async {
+    await tester.pumpWidget(
+      wrapShared(const MarkdownView(markdown: '第一段\n\n第二段')),
+    );
+    final texts = tester
+        .widgetList<SelectableText>(find.byType(SelectableText))
+        .toList();
+    expect(texts, hasLength(2));
+    final style = texts.first.textSpan!.style!;
+    expect(style.fontSize, AppTokens.light.textBody);
+    expect(style.height! * style.fontSize!, closeTo(22, 0.1));
+    final first = tester.getRect(find.byType(SelectableText).first);
+    final second = tester.getRect(find.byType(SelectableText).last);
+    expect(second.top - first.bottom, closeTo(12, 0.01));
   });
 
   for (final brightness in Brightness.values) {

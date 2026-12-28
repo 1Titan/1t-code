@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
 
-/// 键盘 focus-visible 焦点环：仅键盘导航聚焦后代时绘制 `focusRing` 描边。
+/// 键盘 focus-visible 焦点环：仅键盘导航聚焦后代时绘制 `inputBorderFocus` 描边。
 ///
-/// v2：2px `focusRing` + 2px 偏移（高对比 3px），向外绘制不改变布局尺寸。
+/// v3：2px `inputBorderFocus`（= `focusRing`）+ 2px 偏移（高对比 3px），
+/// 向外绘制不改变布局尺寸，不被子级 clip 裁切。
 class FocusRing extends StatefulWidget {
   /// 创建焦点环容器。
   const FocusRing({super.key, required this.child, this.borderRadius});
@@ -41,7 +42,7 @@ class _FocusRingState extends State<FocusRing> {
       child: CustomPaint(
         foregroundPainter: visible
             ? _FocusRingPainter(
-                color: tokens.focusRing,
+                color: tokens.inputBorderFocus,
                 width: width,
                 offset: tokens.focusRingOffset,
                 borderRadius:
@@ -142,9 +143,9 @@ class FocusableAction extends StatelessWidget {
             onTap: onTap,
             excludeFromSemantics: true,
             borderRadius: radius,
-            hoverColor: tokens.overlayHover,
+            hoverColor: tokens.rowHover,
             highlightColor: tokens.overlayActive,
-            focusColor: tokens.focusRing.withValues(alpha: 0),
+            focusColor: tokens.transparent,
             splashFactory: NoSplash.splashFactory,
             child: child,
           ),

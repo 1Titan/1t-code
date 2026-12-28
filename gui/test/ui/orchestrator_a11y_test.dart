@@ -1,27 +1,42 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:one_t_code_gui/src/domain/domain.dart';
 import 'package:one_t_code_gui/src/l10n.dart';
 import 'package:one_t_code_gui/src/ui/features/orchestrator/orchestrator_panel.dart';
+import 'package:one_t_code_gui/src/ui/shared/shared.dart';
 import 'package:one_t_code_gui/src/ui/theme/theme.dart';
 
 const Map<String, String> _messages = {
   'gui.shared.close': '关闭',
+  'gui.shared.retry': '重试',
+  'gui.shared.loading': '正在加载…',
+  'gui.shared.copied': '已复制',
+  'gui.shared.error.unknown': '发生未知错误，请重试',
   'gui.orch.panel.title': 'Orchestrator',
-  'gui.orch.badge.count': '{count} 子代理',
+  'gui.orch.badge.count': '{count} 个子代理',
   'gui.orch.main.title': '主会话',
   'gui.orch.main.wish_label': '愿望',
   'gui.orch.main.permission_label': '权限',
-  'gui.orch.main.agent_count': '{count} 子代理',
-  'gui.orch.status.queued': '排队等待派发',
+  'gui.orch.main.agent_count': '{count} 个子代理',
+  'gui.orch.wish.placeholder': '等待输入愿望…',
+  'gui.orch.empty.title': '尚未开启多智能体模式',
+  'gui.orch.empty.body': '主代理会把愿望拆解为并行子任务，并在这里显示每个子代理的进度',
+  'gui.orch.empty.start': '启动 Orchestrator',
+  'gui.orch.empty.copyCommand': '复制命令',
+  'gui.orch.error.load_title': '无法加载子代理面板',
+  'gui.orch.status.queued': '排队中',
   'gui.orch.status.working': '运行中',
-  'gui.orch.status.done': '已完成，等待主代理验收',
-  'gui.orch.status.error_prefix': '出错：',
+  'gui.orch.status.done': '已完成',
+  'gui.orch.status.cancelled': '已取消',
+  'gui.orch.status.error_prefix': '错误：',
+  'gui.orch.status.waiting_permission': '等待权限确认',
   'gui.orch.activity.reading_task': '读取任务提示词…',
   'gui.orch.card.role_label': '角色',
   'gui.orch.card.activity_label': '状态',
   'gui.orch.card.files_label': '文件',
   'gui.orch.card.more_files': '+{count}',
+  'mode.auto.name': 'auto · 低风险自动通过',
 };
 
 void _bindTestTranslator() {
@@ -63,6 +78,38 @@ Future<void> _pump(
     ),
   );
   await tester.pump();
+}
+
+int _cardCount(WidgetTester tester) {
+  var count = 0;
+  bool isCard(Decoration decoration) {
+    if (decoration is! BoxDecoration) return false;
+    if (decoration.boxShadow?.isNotEmpty ?? false) return true;
+    final radius = decoration.borderRadius;
+    if (radius is! BorderRadius) return false;
+    final r = radius.topLeft.x;
+    if (r < 8 || r >= 900) return false;
+    final opaque = decoration.color != null && decoration.color!.a > 0;
+    return opaque || decoration.border != null;
+  }
+
+  bool inButton(Element element) {
+    var found = false;
+    element.visitAncestorElements((ancestor) {
+      if (ancestor.widget is AppButton || ancestor.widget is AppIconButton) {
+        found = true;
+        return false;
+      }
+      return true;
+    });
+    return found;
+  }
+
+  for (final element in find.byType(DecoratedBox).evaluate()) {
+    if (inButton(element)) continue;
+    if (isCard((element.widget as DecoratedBox).decoration)) count++;
+  }
+  return count;
 }
 
 const _agents = [
@@ -125,7 +172,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
-  testWidgets('语义：卡片为按钮、带选中态与标签', (tester) async {
+  testWidgets('语义：行为按钮、带选中态与标签，卡片数 0', (tester) async {
     final handle = tester.ensureSemantics();
     await _pump(
       tester,
@@ -154,6 +201,8 @@ void main() {
       find.byKey(const ValueKey('orch-agent-a1')),
     );
     expect(other, isSemantics(isButton: true, isSelected: false));
+    expect(_cardCount(tester), 0);
+    expect(find.byType(SurfaceCard), findsNothing);
     handle.dispose();
   });
 
@@ -174,6 +223,131 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: brightness.name);
     }
+  });
+
+  testWidgets('空态 200% 缩放不溢出且卡片数 0', (tester) async {
+    await _pump(
+      tester,
+      OrchestratorPanel(
+        view: const OrchestratorView(permissionMode: PermissionModeOption.auto),
+        onSelectAgent: (_) {},
+      ),
+      size: const Size(300, 1200),
+      textScaler: const TextScaler.linear(2.0),
+      disableAnimations: true,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(_cardCount(tester), 0);
+  });
+
+  testWidgets('未激活：左对齐空态、命令 chip 与复制，无卡片大圆底', (tester) async {
+    final calls = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    var started = 0;
+    await _pump(
+      tester,
+      OrchestratorPanel(
+        view: const OrchestratorView(permissionMode: PermissionModeOption.auto),
+        onSelectAgent: (_) {},
+        onStartWish: () => started++,
+      ),
+      size: const Size(360, 800),
+    );
+    expect(find.text('Orchestrator'), findsOneWidget);
+    expect(find.text('0 个子代理'), findsOneWidget);
+    expect(find.text('尚未开启多智能体模式'), findsOneWidget);
+    expect(find.text('主代理会把愿望拆解为并行子任务，并在这里显示每个子代理的进度'), findsOneWidget);
+    expect(find.text('/orchestrator <愿望>'), findsOneWidget);
+    expect(find.text('auto · 低风险自动通过'), findsNothing);
+    expect(find.text('启动 Orchestrator'), findsNothing);
+    expect(find.byKey(const Key('orch-exit-btn')), findsNothing);
+    expect(started, 0);
+    final chipFinder = find.byKey(const Key('orch-empty-command'));
+    expect(chipFinder, findsOneWidget);
+    final chip = tester.widget<Container>(chipFinder);
+    final decoration = chip.decoration! as BoxDecoration;
+    expect(decoration.color, AppTokens.light.codeInlineBg);
+    expect(decoration.borderRadius, BorderRadius.circular(6));
+    expect(decoration.border, isNull);
+    expect(decoration.boxShadow, isNull);
+    final command = tester.widget<Text>(find.text('/orchestrator <愿望>'));
+    expect(command.style?.fontFamily, AppTokens.fontMono.first);
+    expect(command.style?.fontSize, 13);
+    final emptyIcon = tester.widget<Icon>(find.byIcon(Icons.hub_outlined));
+    expect(emptyIcon.size, AppTokens.light.iconMd);
+    final title = tester.widget<Text>(find.text('尚未开启多智能体模式'));
+    expect(title.style?.fontSize, 15);
+    expect(title.style?.fontWeight, AppTokens.light.weightSemibold);
+    expect(_cardCount(tester), 0);
+    expect(find.byType(SurfaceCard), findsNothing);
+    expect(find.byTooltip('复制命令'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('orch-empty-copy')));
+    await tester.pump();
+    final call = calls.firstWhere((c) => c.method == 'Clipboard.setData');
+    expect(
+      (call.arguments as Map<Object?, Object?>)['text'],
+      '/orchestrator <愿望>',
+    );
+    expect(find.byTooltip('已复制'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.byTooltip('复制命令'), findsOneWidget);
+  });
+
+  testWidgets('未提供 onStartWish 时不渲染开始按钮', (tester) async {
+    await _pump(
+      tester,
+      OrchestratorPanel(view: const OrchestratorView(), onSelectAgent: (_) {}),
+      size: const Size(360, 800),
+    );
+    expect(find.text('启动 Orchestrator'), findsNothing);
+    expect(find.byKey(const Key('orch-empty-command')), findsOneWidget);
+  });
+
+  testWidgets('错误态显示标题、消息与重试，卡片数 0', (tester) async {
+    var retried = 0;
+    await _pump(
+      tester,
+      OrchestratorPanel(
+        view: const OrchestratorView(),
+        onSelectAgent: (_) {},
+        error: 'gui.shared.error.unknown',
+        onRetry: () => retried++,
+      ),
+      size: const Size(360, 800),
+    );
+    expect(find.text('无法加载子代理面板'), findsOneWidget);
+    expect(find.text('发生未知错误，请重试'), findsOneWidget);
+    expect(_cardCount(tester), 0);
+    await tester.tap(find.text('重试'));
+    expect(retried, 1);
+  });
+
+  testWidgets('加载态延迟后显示骨架', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      OrchestratorPanel(
+        view: const OrchestratorView(active: true),
+        onSelectAgent: (_) {},
+        loading: true,
+      ),
+      size: const Size(360, 800),
+    );
+    expect(find.bySemanticsLabel('正在加载…'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.bySemanticsLabel('正在加载…'), findsOneWidget);
+    expect(_cardCount(tester), 0);
+    handle.dispose();
   });
 
   for (final brightness in Brightness.values) {

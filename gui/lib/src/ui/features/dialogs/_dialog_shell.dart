@@ -5,7 +5,7 @@ import '../../shared/shared.dart';
 import '../../theme/theme.dart';
 import '_dialog_common.dart';
 
-/// 统一弹窗外壳：raised 卡片、r20、hairline、shadowLg、图标头部、右对齐按钮。
+/// 统一弹窗外壳：raised 浮层、r20、shadowLg（高对比 2px 边）、简洁头部、右对齐按钮。
 class DialogShell extends StatefulWidget {
   /// 创建弹窗外壳。
   const DialogShell({
@@ -27,16 +27,16 @@ class DialogShell extends StatefulWidget {
   /// 弹窗标题（同时作为路由语义标签）。
   final String title;
 
-  /// 可选说明文案。
+  /// 可选说明文案（一行 meta 12 muted）。
   final String? message;
 
-  /// 头部圆底图标。
+  /// 可选头部内联图标（20px 线性图标，无圆形衬底）。
   final IconData? icon;
 
   /// 图标语气。
   final BadgeTone iconTone;
 
-  /// 标题行右侧槽位（如队列药丸）。
+  /// 标题行右侧槽位（如队列序号）。
   final Widget? trailing;
 
   /// 标题行最右操作（如复制按钮）。
@@ -51,7 +51,7 @@ class DialogShell extends StatefulWidget {
   /// 底部左侧提示（如 Esc 拒绝）。
   final Widget? footerLeading;
 
-  /// 卡片最大宽度。
+  /// 浮层最大宽度。
   final double maxWidth;
 
   /// 主体是否自动套滚动区。
@@ -91,36 +91,43 @@ class _DialogShellState extends State<DialogShell> {
   Widget _icon(AppTokens t) {
     final colors = dialogToneColors(t, widget.iconTone);
     return ExcludeSemantics(
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(color: colors.bg, shape: BoxShape.circle),
-        alignment: Alignment.center,
+      child: Padding(
+        padding: EdgeInsets.only(top: t.space1),
         child: Icon(widget.icon, size: t.iconMd, color: colors.fg),
       ),
     );
   }
 
+  TextStyle _titleStyle(AppTokens t) => TextStyle(
+    color: t.text,
+    fontFamily: AppTokens.fontText.first,
+    fontFamilyFallback: AppTokens.fontText.sublist(1),
+    fontSize: t.textTitle,
+    fontWeight: t.weightSemibold,
+    height: t.lineHeightTitle / t.textTitle,
+    fontFeatures: AppTokens.tabularFeatures,
+  );
+
+  TextStyle _messageStyle(AppTokens t) => TextStyle(
+    color: t.textMuted,
+    fontFamily: AppTokens.fontText.first,
+    fontFamilyFallback: AppTokens.fontText.sublist(1),
+    fontSize: t.textMeta,
+    height: t.lineHeightMeta / t.textMeta,
+  );
+
   Widget _header(AppTokens t) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (widget.icon != null) ...[_icon(t), SizedBox(width: t.space3)],
+        if (widget.icon != null) ...[_icon(t), SizedBox(width: t.space2)],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Semantics(
                 header: true,
-                child: Text(
-                  widget.title,
-                  style: TextStyle(
-                    color: t.text,
-                    fontSize: t.textTitle,
-                    fontWeight: t.weightSemibold,
-                    height: t.lineHeightXl / t.textTitle,
-                  ),
-                ),
+                child: Text(widget.title, style: _titleStyle(t)),
               ),
               if (widget.message != null) ...[
                 SizedBox(height: t.space1),
@@ -128,11 +135,7 @@ class _DialogShellState extends State<DialogShell> {
                   widget.message!,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: t.textMuted,
-                    fontSize: t.textMd,
-                    height: t.leadingNormal,
-                  ),
+                  style: _messageStyle(t),
                 ),
               ],
             ],
@@ -174,11 +177,10 @@ class _DialogShellState extends State<DialogShell> {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: t.surfaceRaised,
-        borderRadius: BorderRadius.circular(t.radiusLg),
-        border: Border.all(
-          color: t.borderHairline,
-          width: highContrast ? 2 : 1,
-        ),
+        borderRadius: BorderRadius.circular(t.radiusXl),
+        border: highContrast
+            ? Border.all(color: t.borderOverlay, width: 2)
+            : null,
         boxShadow: highContrast ? null : [t.shadowLg],
       ),
       child: Padding(
@@ -225,9 +227,9 @@ class _DialogShellState extends State<DialogShell> {
             explicitChildNodes: true,
             label: widget.title,
             child: Dialog(
-              backgroundColor: t.surface.withValues(alpha: 0),
-              surfaceTintColor: t.surface.withValues(alpha: 0),
-              shadowColor: t.surface.withValues(alpha: 0),
+              backgroundColor: t.transparent,
+              surfaceTintColor: t.transparent,
+              shadowColor: t.transparent,
               elevation: 0,
               insetPadding: EdgeInsets.all(t.space6),
               child: ConstrainedBox(

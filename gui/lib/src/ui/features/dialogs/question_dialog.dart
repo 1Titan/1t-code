@@ -11,7 +11,7 @@ import '_dialog_shell.dart';
 /// 回答提问回调；[answer] 为 null 表示取消。
 typedef QuestionAnswerCallback = void Function(String id, String? answer);
 
-/// askUser 提问弹窗：单选选项、可选自定义输入与子代理权限变体。
+/// askUser 提问弹窗：行式单选选项、可选自定义输入与子代理权限变体。
 class QuestionDialog extends StatefulWidget {
   /// 创建提问弹窗。
   const QuestionDialog({
@@ -30,9 +30,9 @@ class QuestionDialog extends StatefulWidget {
   State<QuestionDialog> createState() => _QuestionDialogState();
 }
 
-class _OptionTile extends StatelessWidget {
-  /// 创建单选项卡片。
-  const _OptionTile({
+class _OptionRow extends StatelessWidget {
+  /// 创建单选项行。
+  const _OptionRow({
     super.key,
     required this.label,
     required this.selected,
@@ -59,6 +59,7 @@ class _OptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final radius = BorderRadius.circular(kDialogRowRadius);
     return Semantics(
       container: true,
       selected: selected,
@@ -67,6 +68,7 @@ class _OptionTile extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: FocusRing(
+        borderRadius: radius,
         child: Focus(
           canRequestFocus: false,
           skipTraversal: true,
@@ -84,63 +86,79 @@ class _OptionTile extends StatelessWidget {
             }
             return onKeyActivate(key);
           },
-          child: _surface(t, context),
-        ),
-      ),
-    );
-  }
-
-  Widget _surface(AppTokens t, BuildContext context) {
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onTap,
-        autofocus: autofocus,
-        excludeFromSemantics: true,
-        borderRadius: BorderRadius.circular(10),
-        hoverColor: t.overlayHover,
-        splashFactory: NoSplash.splashFactory,
-        focusColor: t.surface.withValues(alpha: 0),
-        child: _decorated(t, context),
-      ),
-    );
-  }
-
-  Widget _decorated(AppTokens t, BuildContext context) {
-    return AnimatedContainer(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : t.durationFast,
-      curve: t.easeStandard,
-      constraints: const BoxConstraints(minHeight: 44),
-      padding: EdgeInsets.symmetric(horizontal: t.space3, vertical: t.space2),
-      decoration: BoxDecoration(
-        color: selected ? t.primarySubtle : t.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: selected ? t.primary : t.borderSubtle,
-          width: selected ? 1.5 : 1,
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: t.text,
-                fontSize: t.textMd,
-                fontWeight: selected ? t.weightSemibold : t.weightMedium,
-                height: t.leadingNormal,
-              ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: onTap,
+              autofocus: autofocus,
+              excludeFromSemantics: true,
+              borderRadius: radius,
+              hoverColor: t.rowHover,
+              splashFactory: NoSplash.splashFactory,
+              focusColor: t.transparent,
+              child: _surface(t, radius),
             ),
           ),
-          if (selected) ...[
-            SizedBox(width: t.space2),
-            Icon(Icons.check, size: t.iconSm, color: t.primary),
-          ],
-        ],
+        ),
       ),
+    );
+  }
+
+  Widget _bar(AppTokens t) {
+    return Positioned(
+      left: 0,
+      top: 6,
+      bottom: 6,
+      width: 2,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: t.primary,
+          borderRadius: BorderRadius.circular(1),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(AppTokens t) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: kDialogRowHeight),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          t.space3 + t.space1,
+          t.space2,
+          t.space3,
+          t.space2,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: t.text,
+                  fontSize: t.textMd,
+                  fontWeight: selected ? t.weightSemibold : t.weightRegular,
+                  height: t.leadingNormal,
+                ),
+              ),
+            ),
+            if (selected) ...[
+              SizedBox(width: t.space2),
+              Icon(Icons.check, size: t.iconSm, color: t.primary),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _surface(AppTokens t, BorderRadius radius) {
+    return Ink(
+      decoration: BoxDecoration(
+        color: selected ? t.rowSelected : t.transparent,
+        borderRadius: radius,
+      ),
+      child: Stack(children: [if (selected) _bar(t), _content(t)]),
     );
   }
 }
@@ -231,7 +249,7 @@ class _QuestionDialogState extends State<QuestionDialog> {
     Navigator.of(context).maybePop(true);
   }
 
-  /// 选项 tile 的 Enter：未选中任何项时选中并提交；已有选择时交由外层提交。
+  /// 选项行的 Enter：未选中任何项时选中并提交；已有选择时交由外层提交。
   KeyEventResult _onOptionEnter(String option) {
     if (_value != null) return KeyEventResult.ignored;
     _select(option);
@@ -251,11 +269,9 @@ class _QuestionDialogState extends State<QuestionDialog> {
         key == LogicalKeyboardKey.numpadEnter;
     if (!isEnter) return KeyEventResult.ignored;
     if (_customFocusNode.hasFocus) {
-      if (_canSubmit) {
-        _submit();
-        return KeyEventResult.handled;
-      }
-      return KeyEventResult.ignored;
+      if (!_canSubmit) return KeyEventResult.ignored;
+      _submit();
+      return KeyEventResult.handled;
     }
     if (!_canSubmit) return KeyEventResult.ignored;
     _submit();
@@ -280,6 +296,24 @@ class _QuestionDialogState extends State<QuestionDialog> {
     );
   }
 
+  Widget _divider(AppTokens t) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: t.space3),
+      child: SizedBox(height: 1, child: ColoredBox(color: t.divider)),
+    );
+  }
+
+  Widget _optionRow(String option, String keyValue) {
+    return _OptionRow(
+      key: ValueKey(keyValue),
+      label: _optionLabel(option),
+      selected: _value == option,
+      autofocus: _initialFocusValue == option,
+      onTap: () => _select(option),
+      onKeyActivate: (_) => _onOptionEnter(option),
+    );
+  }
+
   Widget _optionsList(AppTokens t) {
     final options = _options;
     final empty = options.isEmpty && !_prompt.allowCustom;
@@ -293,58 +327,45 @@ class _QuestionDialogState extends State<QuestionDialog> {
         ),
       );
     }
+    final rows = <Widget>[];
+    for (var i = 0; i < options.length; i++) {
+      if (i > 0) rows.add(_divider(t));
+      rows.add(_optionRow(options[i], 'question-option-${options[i]}'));
+    }
+    if (_prompt.allowCustom) {
+      if (rows.isNotEmpty) rows.add(_divider(t));
+      rows.add(_optionRow(_otherValue, 'question-option-other'));
+      if (_value == _otherValue) {
+        rows.add(SizedBox(height: t.space2));
+        rows.add(_customInput(t));
+      }
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final option in options) ...[
-          _OptionTile(
-            key: ValueKey('question-option-$option'),
-            label: _optionLabel(option),
-            selected: _value == option,
-            autofocus: _initialFocusValue == option,
-            onTap: () => _select(option),
-            onKeyActivate: (_) => _onOptionEnter(option),
-          ),
-          SizedBox(height: t.space2),
-        ],
-        if (_prompt.allowCustom) _customOption(t),
-      ],
+      children: rows,
     );
   }
 
-  Widget _customOption(AppTokens t) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _OptionTile(
-          key: const ValueKey('question-option-other'),
-          label: tr('gui.dialog.question.other'),
-          selected: _value == _otherValue,
-          autofocus: _initialFocusValue == _otherValue,
-          onTap: () => _select(_otherValue),
-          onKeyActivate: (_) => _onOptionEnter(_otherValue),
+  Widget _customInput(AppTokens t) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: t.space3),
+      child: TextField(
+        key: const Key('question-custom-input'),
+        controller: _customController,
+        focusNode: _customFocusNode,
+        textInputAction: TextInputAction.done,
+        onChanged: (_) => setState(() {}),
+        onSubmitted: (_) => _submit(),
+        style: TextStyle(
+          color: t.text,
+          fontSize: t.textMd,
+          height: t.leadingNormal,
         ),
-        if (_value == _otherValue) ...[
-          SizedBox(height: t.space2),
-          TextField(
-            key: const Key('question-custom-input'),
-            controller: _customController,
-            focusNode: _customFocusNode,
-            textInputAction: TextInputAction.done,
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => _submit(),
-            style: TextStyle(
-              color: t.text,
-              fontSize: t.textMd,
-              height: t.leadingNormal,
-            ),
-            decoration: dialogInputDecoration(
-              t,
-              hintText: tr('gui.dialog.question.customPlaceholder'),
-            ),
-          ),
-        ],
-      ],
+        decoration: dialogInputDecoration(
+          t,
+          hintText: tr('gui.dialog.question.customPlaceholder'),
+        ),
+      ),
     );
   }
 

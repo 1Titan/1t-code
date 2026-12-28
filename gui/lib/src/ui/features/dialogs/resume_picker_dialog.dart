@@ -196,6 +196,13 @@ class _ResumePickerDialogState extends State<ResumePickerDialog> {
     );
   }
 
+  Widget _separator(AppTokens t) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: t.space3),
+      child: SizedBox(height: 1, child: ColoredBox(color: t.divider)),
+    );
+  }
+
   Widget _list(AppTokens t, List<SessionSummary> items) {
     final sessionError = _sessions.error;
     final errorText =
@@ -224,7 +231,7 @@ class _ResumePickerDialogState extends State<ResumePickerDialog> {
                 controller: _scrollController,
                 padding: EdgeInsets.zero,
                 itemCount: items.length,
-                separatorBuilder: (_, _) => SizedBox(height: t.space1 / 2),
+                separatorBuilder: (_, _) => _separator(t),
                 itemBuilder: (context, i) => _row(items[i]),
               ),
             ),
@@ -235,42 +242,31 @@ class _ResumePickerDialogState extends State<ResumePickerDialog> {
   }
 
   Widget _empty(AppTokens t) {
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: t.space6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: t.primarySubtle,
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: Icon(Icons.forum_outlined, size: 26, color: t.primary),
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: t.space6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.forum_outlined, size: t.iconLg, color: t.textMuted),
+          SizedBox(height: t.space3),
+          Text(
+            tr('gui.session.empty'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: t.text,
+              fontSize: t.textSection,
+              fontWeight: t.weightSemibold,
+              height: t.lineHeightSection / t.textSection,
             ),
-            SizedBox(height: t.space3),
-            Text(
-              tr('gui.session.empty'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: t.text,
-                fontSize: t.textTitle,
-                fontWeight: t.weightSemibold,
-                height: t.lineHeightXl / t.textTitle,
-              ),
-            ),
-            SizedBox(height: t.space4),
-            AppButton(
-              key: const Key('resume-new'),
-              label: tr('gui.dialog.resume.newSession'),
-              icon: Icons.add,
-              onPressed: _newSession,
-            ),
-          ],
-        ),
+          ),
+          SizedBox(height: t.space4),
+          AppButton(
+            key: const Key('resume-new'),
+            label: tr('gui.dialog.resume.newSession'),
+            icon: Icons.add,
+            onPressed: _newSession,
+          ),
+        ],
       ),
     );
   }
@@ -281,9 +277,9 @@ class _ResumePickerDialogState extends State<ResumePickerDialog> {
       return DialogSkeleton(
         key: const Key('resume-skeleton'),
         lines: 4,
-        lineHeight: 56,
-        gap: 2,
-        radius: 10,
+        lineHeight: _resumeRowHeight,
+        gap: 1,
+        radius: 6,
       );
     }
     if (sessions.error != null && sessions.items.isEmpty) {
@@ -352,7 +348,7 @@ class _ResumePickerDialogState extends State<ResumePickerDialog> {
     final t = context.tokens;
     return ListenableBuilder(
       listenable: _sessions,
-      builder: (context, _) => _dialog(t, context),
+      builder: (context, child) => _dialog(t, context),
     );
   }
 }

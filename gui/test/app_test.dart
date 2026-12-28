@@ -86,6 +86,7 @@ String _translate(String key, {Map<String, String>? vars}) {
     'gui.confirm.stopRun.title': 'Stop the current task?',
     'gui.confirm.stopRun.action': 'Stop current task',
     'gui.shared.retry': 'Retry',
+    'gui.app.bootError.title': 'Startup failed',
   };
   var text = overrides[key] ?? key.split('.').last;
   if (vars != null) {
@@ -147,6 +148,8 @@ void main() {
     final controller = await _pumpOneT(tester, gateway);
     await tester.pumpAndSettle();
     expect(find.byType(ErrorState), findsOneWidget);
+    // 启动错误页使用专属标题 key（不是对话错误「回复中断」）。
+    expect(find.text('Startup failed'), findsOneWidget);
     expect(find.text('boom'), findsOneWidget);
     expect(find.byType(AppShell), findsNothing);
     expect(controller.bootError, 'boom');

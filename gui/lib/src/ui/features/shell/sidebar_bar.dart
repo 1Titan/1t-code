@@ -81,7 +81,7 @@ class SidebarBar extends StatelessWidget {
       key: const Key('compact-bottom-nav'),
       decoration: BoxDecoration(
         color: t.sidebar,
-        border: Border(top: BorderSide(color: t.borderSubtle)),
+        border: Border(top: BorderSide(color: t.borderHairline)),
       ),
       child: SafeArea(
         top: false,
