@@ -2178,7 +2178,8 @@
   "modelsAuxiliaryBuiltin": "Claude Code Haiku（本机配置）",
   "settingsSectionUpdates": "更新",
   "updatesSettingsTitle": "更新",
-  "updatesSettingsDescription": "1t-code 会在 github.com/1Titan/1t-code 上检查新版本。",
+  "updatesSettingsDescription": "1t-code 会从 GitHub Releases（github.com/1Titan/1t-code）检查新版本。",
+  "updateGitHubSource": "更新来自 GitHub Releases。",
   "updateCurrentVersion": "当前版本",
   "updateLastChecked": "上次检查：{time}",
   "updateNeverChecked": "尚未检查",
@@ -2198,9 +2199,9 @@
   "updateCheckFailed": "检查更新失败：{error}",
   "updateDisabled": "更新已关闭（update.mode 为 \"none\"）。",
   "updateUnsupported": "此版本的 1t-code 不支持自动更新。",
-  "updateManual": "1t-code 无法在当前位置自动更新（{reason}），请从 github.com/1Titan/1t-code 下载新版本。",
+  "updateManual": "1t-code 无法在当前位置自动更新（{reason}），请从 GitHub Releases 下载新版本：github.com/1Titan/1t-code/releases。",
   "updateOpenDownloadPage": "打开下载页",
-  "updateUnfinished": "1t-code {version} 没有装上，当前仍是 {current}。可以在“设置 → 更新”里重试，或者从 github.com/1Titan/1t-code 下载安装。",
+  "updateUnfinished": "1t-code {version} 没有装上，当前仍是 {current}。可以在“设置 → 更新”里重试，或者从 GitHub Releases 下载安装：github.com/1Titan/1t-code/releases。",
   "updateShowLog": "查看安装日志",
   "updateReleaseNotes": "更新日志",
   "updateReleaseNotesFor": "{version} 更新内容",
@@ -4435,5 +4436,10 @@
   "turnUsageBreakdownCost": "主控 {coordinator} · Worker {worker}",
   "turnUsageBreakdownTokens": "主控 {coordinator} · Worker {worker}",
   "turnUsageUnpriced": "{count} 次未定价",
-  "turnUsageUnclassified": "未分类 {tokens}"
+  "turnUsageUnclassified": "未分类 {tokens}",
+  "workModeName": "工作模式",
+  "workModeDescription": "针对 PPT 演示文稿优化：先看再改，渲染核对版式。",
+  "workModePptToolHint": "工作模式下先检查演示文稿，再修改，最后渲染核对每一页。",
+  "workModeSwitchedTo": "已切换到工作模式（PPT）",
+  "workModeSwitchedBack": "已切回编程模式"
 }

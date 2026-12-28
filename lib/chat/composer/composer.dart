@@ -25,6 +25,7 @@ import '../chat_keys.dart';
 import '../chat_models.dart';
 import '../chat_session.dart';
 import '../open_editor.dart';
+import '../work_mode.dart';
 import '../stop_confirmation.dart';
 import '../floating/floating_layer.dart';
 import '../floating/floating_placement.dart';
@@ -1422,6 +1423,11 @@ class ChatComposerState extends State<ChatComposer>
 
   /// Picks the mode after the one picked, cycling built-in modes plus
   /// Orchestrator in the main dock composer.
+  ///
+  /// The session orders its modes with work mode right after programming
+  /// mode, so Shift+Tab cycles `agent → work → ask → plan`, then
+  /// Orchestrator → `agent` in the dock (wrapping without Orchestrator in
+  /// editors).
   void _nextMode(KernelChoice modes) {
     final options = modes.options;
     if (widget.onSubmit != null) {
@@ -2528,20 +2534,49 @@ class ChatComposerState extends State<ChatComposer>
     );
   }
 
+  /// Work mode's label and description come from l10n rather than the
+  /// kernel option list, so they read in the app's language on every kernel
+  /// (built-in or plugin).
+  KernelOption _localizedModeOption(
+    KernelOption option,
+    AppLocalizations l10n,
+  ) {
+    if (option.id != kWorkModeId) return option;
+    final name = l10n.workModeName;
+    final description = l10n.workModeDescription;
+    return KernelOption(
+      option.id,
+      name,
+      option.icon,
+      description.isEmpty ? name : description,
+      caution: option.caution,
+      iconBuilder: option.iconBuilder,
+      group: option.group,
+    );
+  }
+
   Widget _buildModePicker(
     ChatSession session,
     KernelChoice mode,
     AppLocalizations l10n,
   ) {
+    KernelOption localized(KernelOption option) =>
+        _localizedModeOption(option, l10n);
+    final options = [for (final option in mode.options) localized(option)];
+    final selectedMode = localized(mode.selected);
+    final workTooltip = l10n.workModeDescription.isNotEmpty
+        ? l10n.workModeDescription
+        : l10n.workModeName;
     final dock = widget.onSubmit == null;
     if (!dock) {
       return ComposerPicker(
         key: _modePickerKey,
         resetScope: session,
-        options: mode.options,
-        selected: mode.selected,
+        options: options,
+        selected: selectedMode,
         emphasized: true,
-        tooltip: _hovers.mode,
+        pillAccent: selectedMode.id == kWorkModeId ? AppColors.accent : null,
+        tooltip: selectedMode.id == kWorkModeId ? workTooltip : _hovers.mode,
         tapRegionGroupId: widget.tapRegionGroupId,
         focusNode: _focusNode,
         onSelected: mode.onSelected,
@@ -2549,17 +2584,18 @@ class ChatComposerState extends State<ChatComposer>
     }
     final inOrch = session.isOrchestratorMode;
     final orchOption = _orchestratorModeOption(context);
-    final options = [...mode.options, orchOption];
-    final selectedOption = inOrch ? orchOption : mode.selected;
+    final allOptions = [...options, orchOption];
+    final selectedOption = inOrch ? orchOption : selectedMode;
+    final isWork = selectedOption.id == kWorkModeId;
 
     return ComposerPicker(
       key: _modePickerKey,
       resetScope: session,
-      options: options,
+      options: allOptions,
       selected: selectedOption,
       emphasized: true,
-      pillAccent: inOrch ? AppColors.accent : null,
-      tooltip: _hovers.mode,
+      pillAccent: inOrch || isWork ? AppColors.accent : null,
+      tooltip: isWork ? workTooltip : _hovers.mode,
       tapRegionGroupId: widget.tapRegionGroupId,
       focusNode: _focusNode,
       onSelected: (option) {
@@ -2568,7 +2604,12 @@ class ChatComposerState extends State<ChatComposer>
           _focusNode.requestFocus();
           return;
         }
-        mode.onSelected(option);
+        // Match back to the session's own option (the localized copy keeps
+        // the id; the session resolves work mode and its overlay).
+        final actual = mode.options
+            .where((o) => o.id == option.id)
+            .firstOrNull;
+        mode.onSelected(actual ?? option);
       },
     );
   }

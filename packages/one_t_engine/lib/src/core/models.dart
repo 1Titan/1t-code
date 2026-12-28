@@ -164,7 +164,17 @@ class ToolResult {
   final String content;
   final bool isError;
   final Map<String, dynamic> metadata;
-  const ToolResult(this.content, {this.isError = false, this.metadata = const {}});
+
+  /// 工具随结果返回的图片（base64）。引擎会在 tool_result 事件里带上它们，
+  /// 并在下一轮模型请求中作为 user 消息的 ImageBlock 发给模型（见 core/state.dart）。
+  final List<ImageAttachment> images;
+
+  const ToolResult(
+    this.content, {
+    this.isError = false,
+    this.metadata = const {},
+    this.images = const [],
+  });
   factory ToolResult.error(String message) => ToolResult(message, isError: true);
 }
 

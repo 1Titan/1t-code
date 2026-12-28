@@ -97,9 +97,7 @@ void main() {
     });
 
     test('a platform it has no download for has none', () {
-      final manifest = _parse(
-        _manifest(platforms: {'windows-x64': _asset()}),
-      );
+      final manifest = _parse(_manifest(platforms: {'windows-x64': _asset()}));
       expect(manifest.assetFor('macos-arm64'), isNull);
     });
 
@@ -111,14 +109,8 @@ void main() {
     test('is refused without what it needs', () {
       expect(() => _parse('not json'), _invalid('not JSON'));
       expect(() => _parse('[]'), _invalid('not an object'));
-      expect(
-        () => _parse(_manifest(version: null)),
-        _invalid('version'),
-      );
-      expect(
-        () => _parse(_manifest(version: 'latest')),
-        _invalid('version'),
-      );
+      expect(() => _parse(_manifest(version: null)), _invalid('version'));
+      expect(() => _parse(_manifest(version: 'latest')), _invalid('version'));
       expect(
         () => _parse(_manifest(minimumVersion: 'soon')),
         _invalid('minimumVersion'),
@@ -164,10 +156,9 @@ void main() {
       }
     });
 
-    test('with no default domain, only the manifest origin is allowed', () {
-      UpdateManifest at(String url) => _parse(
-        _manifest(platforms: {'windows-x64': _asset(url: url)}),
-      );
+    test('only the manifest origin is allowed besides GitHub', () {
+      UpdateManifest at(String url) =>
+          _parse(_manifest(platforms: {'windows-x64': _asset(url: url)}));
       for (final url in [
         'http://updates.1t-code.test/releases/x.exe',
         'https://evil.example/x.exe',
@@ -193,12 +184,44 @@ void main() {
       }
     });
 
-    test('with no policy nothing is allowed, and no manifest is default', () {
-      expect(defaultManifestUrl, isEmpty);
-      final manifest = UpdateManifest.parse(
-        _manifest(platforms: {'windows-x64': _asset()}),
+    test('defaults to the GitHub releases manifest and github.com links', () {
+      expect(
+        defaultManifestUrl,
+        'https://github.com/1Titan/1t-code/releases/latest/download/'
+        'update-manifest.json',
       );
-      expect(() => manifest.assetFor('windows-x64'), _invalid('https'));
+      expect(UpdateUrlPolicy.domain, 'github.com');
+      expect(
+        () => UpdateManifest.parse(
+          _manifest(platforms: {'windows-x64': _asset()}),
+        ).assetFor('windows-x64'),
+        _invalid('github.com'),
+      );
+      UpdateManifest at(String url) => UpdateManifest.parse(
+        _manifest(platforms: {'windows-x64': _asset(url: url)}),
+      );
+      for (final url in [
+        'https://github.com/1Titan/1t-code/releases/download/v1.2.0/'
+            '1t-code-1.2.0-setup.exe?sha256=0123456789abcdef',
+        'https://github.com/1Titan/1t-code/releases/download/v1.2.0/'
+            '1t-code-1.2.0-setup.exe',
+      ]) {
+        expect(at(url).assetFor('windows-x64'), isNotNull, reason: url);
+      }
+      for (final url in [
+        'http://github.com/1Titan/1t-code/releases/download/v1.2.0/x.exe',
+        'https://github.com.evil.example/1Titan/1t-code/x.exe',
+        'https://notgithub.com/1Titan/1t-code/x.exe',
+        'https://github.com:8443/1Titan/1t-code/x.exe',
+        'https://user@github.com/1Titan/1t-code/x.exe',
+        'https://evil.example/x.exe',
+      ]) {
+        expect(
+          () => at(url).assetFor('windows-x64'),
+          _invalid('https'),
+          reason: url,
+        );
+      }
     });
 
     test("a manifest from elsewhere may link to its own origin", () {

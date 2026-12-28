@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **工作模式（Work Mode · PPT 优化）**：内核模式新增「工作模式」，与编程模式（Agent）可无缝切换
+  （模式选择器与 Shift+Tab 顺序含 Work，会话设置持久化）；仅工作模式注入 PPT 专用提示词与规则
+  （改前先看 → 保留模板最小改动 → 改后渲染核对，永不瞎改）。支持 OneT / Claude Code / Codex /
+  插件内核，详见 `docs/features/work-mode/README.md`。
+- **PPT 工具与图片回传**：新增 `ppt`（outline/render/full/page，只读，单次最多 8 页）与
+  `ppt_edit`（create/update_slide/replace_text/add_slide/delete_slide/set_title/set_layout）
+  工具，由 `assets/workmode/*.ps1` 驱动本机 PowerPoint COM 渲染与编辑；渲染 PNG 作为工具结果
+  图片回传（one_t_engine `ToolResult.images` → tool_result → ImageBlock，Anthropic/OpenAI
+  Chat/Responses 通用；Claude Code 内核经 `claudeSdkImage`），模型可真正「看到」幻灯片；
+  无 PowerPoint / 非 Windows 时降级为文本大纲。
+- **GitHub 自动更新与签名发布**：默认从 GitHub Releases 读取 `update-manifest.json`
+  （`github.com/1Titan/1t-code`），Ed25519 签名校验（私钥 `~/.1t-code/signing.key` 不入库），
+  新增 `tool/release_manifest.dart` 与 `.github/workflows/release.yml`（推送 `v*` tag 触发
+  构建安装包并上传清单），`ONE_T_UPDATE_URL` 可覆盖更新源；详见 `docs/auto-update.md`。
+
 ## 1t-code port
 
 1t-code 桌面版首次发布：以 BaoCode v2.0.19（GPL-3.0-only）为底座移植界面与功能，

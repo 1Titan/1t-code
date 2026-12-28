@@ -8150,7 +8150,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updatesSettingsDescription =>
-      '1t-code looks for new versions on github.com/1Titan/1t-code.';
+      '1t-code checks for new versions on GitHub Releases (github.com/1Titan/1t-code).';
+
+  @override
+  String get updateGitHubSource => 'Updates come from GitHub Releases.';
 
   @override
   String get updateCurrentVersion => 'Current Version';
@@ -8230,7 +8233,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String updateManual(String reason) {
-    return '1t-code can\'t update itself here ($reason). Download the new version from github.com/1Titan/1t-code.';
+    return '1t-code can\'t update itself here ($reason). Download the new version from GitHub Releases: github.com/1Titan/1t-code/releases.';
   }
 
   @override
@@ -8238,7 +8241,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String updateUnfinished(String version, String current) {
-    return '1t-code $version wasn\'t installed: this is still $current. Try again from Settings > Updates, or download it from github.com/1Titan/1t-code.';
+    return '1t-code $version wasn\'t installed: this is still $current. Try again from Settings > Updates, or download it from GitHub Releases: github.com/1Titan/1t-code/releases.';
   }
 
   @override
@@ -16438,4 +16441,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String turnUsageUnclassified(String tokens) {
     return 'Unclassified $tokens';
   }
+
+  @override
+  String get workModeName => 'Work';
+
+  @override
+  String get workModeDescription =>
+      'Optimized for PPT decks: inspect, edit, then render and check the layout.';
+
+  @override
+  String get workModePptToolHint =>
+      'In work mode, inspect the deck first, edit it, then render and check each slide.';
+
+  @override
+  String get workModeSwitchedTo => 'Switched to Work mode (PPT)';
+
+  @override
+  String get workModeSwitchedBack => 'Switched back to Coding mode';
 }

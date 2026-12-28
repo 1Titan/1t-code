@@ -87,14 +87,28 @@ void main() {
       }
     });
 
-    test('ships no built-in signing key by default', () {
-      expect(updatePublicKey, isEmpty);
-      // With no key configured nothing verifies.
-      final signature = UpdateSignature.sign(payload: payload, seed: seed);
-      expect(
-        UpdateSignature.verify(payload: payload, signature: signature),
-        isFalse,
-      );
-    });
+    test(
+      'ships the release signing key, and an empty key verifies nothing',
+      () {
+        expect(updatePublicKey, isNotEmpty);
+        expect(base64.decode(updatePublicKey), hasLength(32));
+        // The default key is the one releases are signed with, not this
+        // test's random one: its signature is refused.
+        final signature = UpdateSignature.sign(payload: payload, seed: seed);
+        expect(
+          UpdateSignature.verify(payload: payload, signature: signature),
+          isFalse,
+        );
+        // With no key configured nothing verifies.
+        expect(
+          UpdateSignature.verify(
+            payload: payload,
+            signature: signature,
+            publicKey: '',
+          ),
+          isFalse,
+        );
+      },
+    );
   });
 }

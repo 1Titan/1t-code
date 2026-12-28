@@ -13,7 +13,7 @@
 //     [--linux-arm64 build/installers/1t-code-1.2.0-linux-arm64.deb] \
 //     [--notes-en <text or file>] [--notes-zh <text or file>] \
 //     [--minimum-version 1.0.0] [--version 1.2.0+12] \
-//     [--manifest build/installers/latest.json]
+//     [--manifest build/installers/update-manifest.json]
 //
 // The channel build's (lib/channel/) beside them, each option with
 // -channel after it (--windows-channel, --macos-arm64-channel,
@@ -25,8 +25,10 @@
 //   dart run tool/release_manifest.dart --generate-key <file>
 //   dart run tool/release_manifest.dart --public-key
 //
-// The private key is a file holding 32 random bytes, base64; its path is
-// in BAOCODE_UPDATE_SIGNING_KEY. Never in the repository: whoever has it
+// The private key is a file holding 32 random bytes, base64. It is read
+// from ONE_T_SIGNING_KEY (or the old name BAOCODE_UPDATE_SIGNING_KEY):
+// either a path to the file or the base64 seed itself; when neither is set,
+// `~/.1t-code/signing.key` is used. Never in the repository: whoever has it
 // can make every installed 1t-code run their program.
 //
 // The version is pubspec.yaml's unless given. A manifest already there for
@@ -53,8 +55,7 @@ import 'package:crypto/crypto.dart' as crypto;
 
 /// Where the downloads go: GitHub releases of 1Titan/1t-code, tag `v<version>`
 /// (`<base><1.2.0>/<file>`).
-const _releasesBase =
-    'https://github.com/1Titan/1t-code/releases/download/v';
+const _releasesBase = 'https://github.com/1Titan/1t-code/releases/download/v';
 
 /// [name]'s link, for the file whose SHA-256 is [sha256].
 Uri _link(AppVersion version, String name, String sha256) => Uri.parse(
@@ -79,10 +80,17 @@ String _windowsOption(String arch) =>
 const _channel = '-channel';
 const _editions = ['', _channel];
 
-/// Where the private key's path is given.
-const _keyVariable = 'BAOCODE_UPDATE_SIGNING_KEY';
+/// Where the private key is given: a path, or the base64 seed itself.
+const _keyVariable = 'ONE_T_SIGNING_KEY';
 
-const _usage = '''
+/// The old name of [_keyVariable], still read when the new one is unset.
+const _legacyKeyVariable = 'BAOCODE_UPDATE_SIGNING_KEY';
+
+/// Where the private key lives when no variable is set.
+const _defaultKeyPath = '.1t-code/signing.key';
+
+const _usage =
+    '''
 Usage:
   dart run tool/release_manifest.dart [--windows <setup.exe>]
       [--windows-arm64 <setup-arm64.exe>]
@@ -92,11 +100,13 @@ Usage:
       [each of those with -channel after it: the channel build's]
       [--notes-en <text|file>] [--notes-zh <text|file>]
       [--minimum-version <version>] [--version <version>]
-      [--manifest <latest.json>]
+      [--manifest <update-manifest.json>]
   dart run tool/release_manifest.dart --generate-key <file>
   dart run tool/release_manifest.dart --public-key
 
-The private key's path is read from \$$_keyVariable.''';
+The private key is read from \$$_keyVariable (a path, or the base64 seed;
+the old \$$_legacyKeyVariable is read when it is unset), else from
+~\$_defaultKeyPath.''';
 
 Future<void> main(List<String> arguments) async {
   final options = _parse(arguments);
@@ -113,7 +123,7 @@ Future<void> main(List<String> arguments) async {
   }
   if (publicKey != updatePublicKey) {
     _fail(
-      'The key in \$$_keyVariable is not the one the app checks against.\n'
+      'The signing key is not the one the app checks against.\n'
       '  its public key:   $publicKey\n'
       '  the app expects:  $updatePublicKey (lib/update/update_signature.dart)\n'
       'Releases signed with it would be refused by every installed 1t-code.',
@@ -146,7 +156,7 @@ Future<void> main(List<String> arguments) async {
     );
   }
   final manifestFile = File(
-    options['manifest'] ?? '${root.path}/build/installers/latest.json',
+    options['manifest'] ?? '${root.path}/build/installers/update-manifest.json',
   );
 
   // The other platform's entry, signed before for the same version.
@@ -321,19 +331,43 @@ void _generateKey(String path) {
 }
 
 String _readKey() {
-  final path = Platform.environment[_keyVariable];
-  if (path == null || path.isEmpty) {
-    _fail('\$$_keyVariable is not set: it is the private key file\'s path.');
+  String? value = Platform.environment[_keyVariable];
+  var source = '\$$_keyVariable';
+  if (value == null || value.isEmpty) {
+    value = Platform.environment[_legacyKeyVariable];
+    source = '\$$_legacyKeyVariable';
   }
-  final file = File(path);
-  if (!file.existsSync()) _fail('No key at $path (\$$_keyVariable).');
+  if (value == null || value.isEmpty) {
+    final home =
+        Platform.environment['USERPROFILE'] ??
+        Platform.environment['HOME'] ??
+        '';
+    if (home.isEmpty) {
+      _fail('\$$_keyVariable is not set and the home folder is unknown.');
+    }
+    value =
+        '$home${Platform.pathSeparator}'
+        '${_defaultKeyPath.replaceAll('/', Platform.pathSeparator)}';
+    source = _defaultKeyPath;
+  }
+  final trimmed = value.trim();
+  // The value may be the base64 seed itself (CI secrets) or a file's path.
+  try {
+    if (base64.decode(trimmed).length == 32) return trimmed;
+  } on FormatException {
+    // Below.
+  }
+  final file = File(value);
+  if (!file.existsSync()) {
+    _fail('No key at $value ($source); not a 32-byte base64 seed either.');
+  }
   final seed = file.readAsStringSync().trim();
   try {
     if (base64.decode(seed).length == 32) return seed;
   } on FormatException {
     // Below.
   }
-  _fail('$path does not hold a key (32 bytes, base64).');
+  _fail('$value does not hold a key (32 bytes, base64).');
 }
 
 String _pubspecVersion(File pubspec) {

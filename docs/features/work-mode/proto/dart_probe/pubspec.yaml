@@ -1,0 +1,6 @@
+name: ppt_dart_probe
+environment:
+  sdk: ^3.13.0
+dependencies:
+  archive: 4.7.1
+  xml: 7.0.1

@@ -147,6 +147,14 @@ SessionState reduceEvent(SessionState state, AgentEvent e) {
         lastSeq: e.seq,
       );
     case EventTypes.toolResult:
+      final images = (d['images'] as List?) ?? const [];
+      final imageBlocks = [
+        for (final img in images.whereType<Map>())
+          ImageBlock(
+            mediaType: img['media_type'] as String? ?? 'image/png',
+            base64: img['data'] as String? ?? '',
+          ),
+      ];
       return state.copyWith(
         messages: [
           ...state.messages,
@@ -157,6 +165,8 @@ SessionState reduceEvent(SessionState state, AgentEvent e) {
               isError: d['isError'] as bool? ?? false,
             )
           ]),
+          // 工具结果图片作为后续 user 消息的 image 内容块，供下一轮模型请求使用
+          if (imageBlocks.isNotEmpty) Message(Role.user, imageBlocks),
         ],
         lastSeq: e.seq,
       );

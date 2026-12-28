@@ -42,6 +42,12 @@ enum PermissionMode {
 }
 
 /// 事件类型常量。
+///
+/// 各事件 `data` 结构（节选）：
+/// - `user_message`: `{text, images?: [{media_type, data}]}`
+/// - `tool_result`: `{id, name, content, isError, durationMs, images?: [{media_type, data}]}`
+///   `images` 仅当工具返回了图片时出现；reducer 会在 tool 消息之后追加一条 user 图片消息，
+///   使下一轮模型请求（Anthropic / OpenAI Chat / OpenAI Responses）能收到图片内容块。
 abstract final class EventTypes {
   static const sessionStarted = 'session_started';
   static const userMessage = 'user_message';

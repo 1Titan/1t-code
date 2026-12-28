@@ -8174,7 +8174,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get updatesSettingsDescription =>
-      '1t-code kiểm tra phiên bản mới trên github.com/1Titan/1t-code.';
+      '1t-code kiểm tra phiên bản mới trên GitHub Releases (github.com/1Titan/1t-code).';
+
+  @override
+  String get updateGitHubSource => 'Bản cập nhật đến từ GitHub Releases.';
 
   @override
   String get updateCurrentVersion => 'Phiên bản hiện tại';
@@ -8253,7 +8256,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String updateManual(String reason) {
-    return 'Không thể tự cập nhật 1t-code ở đây ($reason). Hãy tải phiên bản mới từ github.com/1Titan/1t-code.';
+    return 'Không thể tự cập nhật 1t-code ở đây ($reason). Hãy tải phiên bản mới từ GitHub Releases: github.com/1Titan/1t-code/releases.';
   }
 
   @override
@@ -8261,7 +8264,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String updateUnfinished(String version, String current) {
-    return 'Chưa cài đặt 1t-code $version; phiên bản hiện tại vẫn là $current. Hãy thử lại tại Cài đặt > Cập nhật hoặc tải từ github.com/1Titan/1t-code.';
+    return 'Chưa cài đặt 1t-code $version; phiên bản hiện tại vẫn là $current. Hãy thử lại tại Cài đặt > Cập nhật hoặc tải từ GitHub Releases: github.com/1Titan/1t-code/releases.';
   }
 
   @override
@@ -16468,4 +16471,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String turnUsageUnclassified(String tokens) {
     return 'Chưa phân loại $tokens';
   }
+
+  @override
+  String get workModeName => 'Làm việc';
+
+  @override
+  String get workModeDescription =>
+      'Tối ưu cho bộ trình chiếu PPT: xem trước, chỉnh sửa rồi kết xuất và kiểm tra bố cục.';
+
+  @override
+  String get workModePptToolHint =>
+      'Trong chế độ làm việc, hãy kiểm tra bộ trình chiếu trước, chỉnh sửa rồi kết xuất và kiểm tra từng trang.';
+
+  @override
+  String get workModeSwitchedTo => 'Đã chuyển sang chế độ làm việc (PPT)';
+
+  @override
+  String get workModeSwitchedBack => 'Đã chuyển lại chế độ lập trình';
 }

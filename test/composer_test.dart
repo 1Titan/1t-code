@@ -1412,8 +1412,8 @@ void main() {
     }
 
     expect(
-      [await next(), await next(), await next(), await next()],
-      ['Ask', 'Plan', 'Orchestrator', 'Agent'],
+      [await next(), await next(), await next(), await next(), await next()],
+      ['Work', 'Ask', 'Plan', 'Orchestrator', 'Agent'],
     );
     // The input keeps its focus and its text.
     expect(focus.hasFocus, isTrue);

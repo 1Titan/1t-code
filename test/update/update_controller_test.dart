@@ -91,6 +91,7 @@ void main() {
     });
 
     test('no changelog URL unless a site is configured', () {
+      make();
       final version = AppVersion.parse('1.2.0+13');
       expect(UpdateController.changelogUrl(version, 'zh'), isNull);
       expect(UpdateController.changelogUrl(version, 'en'), isNull);

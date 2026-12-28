@@ -5697,7 +5697,11 @@
   "modelsAuxiliaryBuiltin": "Claude Code Haiku (this machine's setup)",
   "settingsSectionUpdates": "Updates",
   "updatesSettingsTitle": "Updates",
-  "updatesSettingsDescription": "1t-code looks for new versions on github.com/1Titan/1t-code.",
+  "updatesSettingsDescription": "1t-code checks for new versions on GitHub Releases (github.com/1Titan/1t-code).",
+  "updateGitHubSource": "Updates come from GitHub Releases.",
+  "@updateGitHubSource": {
+    "description": "Where updates are downloaded from, shown on the Updates settings page."
+  },
   "updateCurrentVersion": "Current Version",
   "updateLastChecked": "Last checked {time}",
   "@updateLastChecked": {
@@ -5779,7 +5783,7 @@
   },
   "updateDisabled": "Updates are turned off (update.mode is \"none\").",
   "updateUnsupported": "This build of 1t-code doesn't update itself.",
-  "updateManual": "1t-code can't update itself here ({reason}). Download the new version from github.com/1Titan/1t-code.",
+  "updateManual": "1t-code can't update itself here ({reason}). Download the new version from GitHub Releases: github.com/1Titan/1t-code/releases.",
   "@updateManual": {
     "placeholders": {
       "reason": {
@@ -5788,7 +5792,7 @@
     }
   },
   "updateOpenDownloadPage": "Open Download Page",
-  "updateUnfinished": "1t-code {version} wasn't installed: this is still {current}. Try again from Settings > Updates, or download it from github.com/1Titan/1t-code.",
+  "updateUnfinished": "1t-code {version} wasn't installed: this is still {current}. Try again from Settings > Updates, or download it from GitHub Releases: github.com/1Titan/1t-code/releases.",
   "@updateUnfinished": {
     "placeholders": {
       "version": {
@@ -10297,5 +10301,25 @@
         "type": "String"
       }
     }
+  },
+  "workModeName": "Work",
+  "@workModeName": {
+    "description": "The Work mode's short name, beside Agent, Ask and Plan in the mode picker."
+  },
+  "workModeDescription": "Optimized for PPT decks: inspect, edit, then render and check the layout.",
+  "@workModeDescription": {
+    "description": "What the Work mode does, under its name in the mode picker."
+  },
+  "workModePptToolHint": "In work mode, inspect the deck first, edit it, then render and check each slide.",
+  "@workModePptToolHint": {
+    "description": "A short reminder of the PPT workflow that work mode follows."
+  },
+  "workModeSwitchedTo": "Switched to Work mode (PPT)",
+  "@workModeSwitchedTo": {
+    "description": "A brief notice after switching to work mode."
+  },
+  "workModeSwitchedBack": "Switched back to Coding mode",
+  "@workModeSwitchedBack": {
+    "description": "A brief notice after switching from work mode back to the agent (coding) mode."
   }
 }

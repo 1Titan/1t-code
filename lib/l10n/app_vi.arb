@@ -2155,7 +2155,8 @@
   "modelsAuxiliaryBuiltin": "Claude Code Haiku (thiết lập của máy này)",
   "settingsSectionUpdates": "Cập nhật",
   "updatesSettingsTitle": "Cập nhật",
-  "updatesSettingsDescription": "1t-code kiểm tra phiên bản mới trên github.com/1Titan/1t-code.",
+  "updatesSettingsDescription": "1t-code kiểm tra phiên bản mới trên GitHub Releases (github.com/1Titan/1t-code).",
+  "updateGitHubSource": "Bản cập nhật đến từ GitHub Releases.",
   "updateCurrentVersion": "Phiên bản hiện tại",
   "updateLastChecked": "Kiểm tra lần cuối {time}",
   "updateNeverChecked": "Chưa kiểm tra",
@@ -2175,9 +2176,9 @@
   "updateCheckFailed": "Không thể kiểm tra bản cập nhật: {error}",
   "updateDisabled": "Đã tắt cập nhật (update.mode là \"none\").",
   "updateUnsupported": "Bản dựng 1t-code này không hỗ trợ tự cập nhật.",
-  "updateManual": "Không thể tự cập nhật 1t-code ở đây ({reason}). Hãy tải phiên bản mới từ github.com/1Titan/1t-code.",
+  "updateManual": "Không thể tự cập nhật 1t-code ở đây ({reason}). Hãy tải phiên bản mới từ GitHub Releases: github.com/1Titan/1t-code/releases.",
   "updateOpenDownloadPage": "Mở trang tải xuống",
-  "updateUnfinished": "Chưa cài đặt 1t-code {version}; phiên bản hiện tại vẫn là {current}. Hãy thử lại tại Cài đặt > Cập nhật hoặc tải từ github.com/1Titan/1t-code.",
+  "updateUnfinished": "Chưa cài đặt 1t-code {version}; phiên bản hiện tại vẫn là {current}. Hãy thử lại tại Cài đặt > Cập nhật hoặc tải từ GitHub Releases: github.com/1Titan/1t-code/releases.",
   "updateShowLog": "Xem nhật ký cài đặt",
   "updateReleaseNotes": "Ghi chú phát hành",
   "updateReleaseNotesFor": "Điểm mới trong {version}",
@@ -4426,5 +4427,10 @@
   "turnUsageBreakdownCost": "Điều phối {coordinator} · Worker {worker}",
   "turnUsageBreakdownTokens": "Điều phối {coordinator} · Worker {worker}",
   "turnUsageUnpriced": "{count} cuộc gọi chưa định giá",
-  "turnUsageUnclassified": "Chưa phân loại {tokens}"
+  "turnUsageUnclassified": "Chưa phân loại {tokens}",
+  "workModeName": "Làm việc",
+  "workModeDescription": "Tối ưu cho bộ trình chiếu PPT: xem trước, chỉnh sửa rồi kết xuất và kiểm tra bố cục.",
+  "workModePptToolHint": "Trong chế độ làm việc, hãy kiểm tra bộ trình chiếu trước, chỉnh sửa rồi kết xuất và kiểm tra từng trang.",
+  "workModeSwitchedTo": "Đã chuyển sang chế độ làm việc (PPT)",
+  "workModeSwitchedBack": "Đã chuyển lại chế độ lập trình"
 }

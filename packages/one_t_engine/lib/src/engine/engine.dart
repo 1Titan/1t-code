@@ -746,7 +746,14 @@ class Engine {
       result = ToolResult.error('工具执行异常：$e');
     }
     sw.stop();
-    await _emitToolResult(id, call.name, result.content, result.isError, sw.elapsedMilliseconds);
+    await _emitToolResult(
+      id,
+      call.name,
+      result.content,
+      result.isError,
+      sw.elapsedMilliseconds,
+      images: result.images,
+    );
 
     await _runHook(HookEvents.postToolUse, {
       'session_id': _state.sessionId,
@@ -804,13 +811,21 @@ class Engine {
     return null;
   }
 
-  Future<void> _emitToolResult(String id, String name, String content, bool isError, int durationMs) async {
+  Future<void> _emitToolResult(
+    String id,
+    String name,
+    String content,
+    bool isError,
+    int durationMs, {
+    List<ImageAttachment> images = const [],
+  }) async {
     await _emit(EventTypes.toolResult, {
       'id': id,
       'name': name,
       'content': content,
       'isError': isError,
       'durationMs': durationMs,
+      if (images.isNotEmpty) 'images': images.map((i) => i.toJson()).toList(),
     });
   }
 

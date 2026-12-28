@@ -278,6 +278,7 @@ void main() {
       expect(find.text('Agent'), findsWidgets);
       expect(find.text('Ask'), findsOneWidget);
       expect(find.text('Plan'), findsOneWidget);
+      expect(find.text('工作模式'), findsOneWidget);
       expect(find.text('Orchestrator'), findsOneWidget);
 
       // Select Orchestrator directly.

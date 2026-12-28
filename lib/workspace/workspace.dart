@@ -4240,6 +4240,8 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
         }
       }
 
+      // Plan is scoped to a session; every other mode (including work mode)
+      // is kept as the default for the next new conversation.
       if (snapshot.mode != 'plan') {
         remember(KernelChoiceKind.mode, before.mode, snapshot.mode);
       }

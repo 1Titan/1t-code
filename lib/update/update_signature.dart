@@ -4,10 +4,11 @@ import 'dart:convert';
 
 import 'package:pinenacl/ed25519.dart';
 
-/// The Ed25519 key releases are signed with: the public half, base64.
-/// Empty by default: 1t-code ships no built-in signing key, so pass the
-/// self-hosted release key to [UpdateSignature.verify] / [IoUpdateBackend].
-const updatePublicKey = '';
+/// The Ed25519 key 1t-code releases are signed with: the public half,
+/// base64. Its private half is kept out of the repository
+/// (`~/.1t-code/signing.key`; `ONE_T_SIGNING_KEY` in CI). The plugin
+/// registry and installer use the same constant as their default key.
+const updatePublicKey = '7zxpfmFFnWkXyLMYPtlQYMgEsvxq9CT3Yr1DVt700Ek=';
 
 /// What a release's signature covers, and checking it. Not the file
 /// itself (a few hundred megabytes, read whole): its SHA-256, which the

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../agent_kernel.dart';
 import '../kernel_event.dart';
+import '../kernel_modes.dart';
 import '../kernel_types.dart';
 import '../../chat/chat_models.dart';
 import 'plugin_channel.dart';
@@ -48,7 +49,8 @@ class PluginKernel
        instanceId =
            instanceId ??
            'pk-${++_nextInstance}-${DateTime.now().microsecondsSinceEpoch}',
-       _sessionId = context.resume?.id;
+       _sessionId = context.resume?.id,
+       _hostWorkMode = context.settings['mode'] == kWorkModeId;
 
   static int _nextInstance = 0;
 
@@ -66,6 +68,11 @@ class PluginKernel
 
   /// Shared BaoCode `SessionStore` session id sent in `session/create` (v2).
   String? sharedSessionId;
+
+  /// Host-side Work mode overlay: the plugin keeps its own mode (`agent`)
+  /// and is not told about `work`; the overlay only records the choice so
+  /// the chat layer can read it and inject the work-mode notes.
+  bool _hostWorkMode;
 
   /// Optional cross-kernel handoff transcript directory sent in `session/create`.
   String? handoffDir;
@@ -336,7 +343,13 @@ class PluginKernel
   KernelChoiceSource get model => _model;
 
   @override
-  KernelChoiceSource get mode => _mode;
+  KernelChoiceSource get mode => _hostMode;
+
+  late final KernelChoiceSource _hostMode = _HostModeChoice(this);
+
+  /// Whether the plugin itself offers a `work` mode option.
+  bool get _pluginOffersWork =>
+      _mode.options.any((option) => option.id == kWorkModeId);
 
   @override
   KernelChoiceSource get permission => _permission;
@@ -858,6 +871,8 @@ class PluginKernel
         return false;
       }
       final settings = {...context.settings, ..._pendingSettings};
+      // The plugin has no `work` mode: it runs as `agent` in Work mode.
+      if (settings['mode'] == kWorkModeId) settings['mode'] = kAgentModeId;
       final sentSelects = Map<String, ({String id, String? model})>.of(
         _pendingSelects,
       );
@@ -1206,5 +1221,47 @@ class _PluginModelSetting implements ModelSetting {
       _selected = id;
     }
     _onSelect(kind, model, id);
+  }
+}
+
+/// The host-side mode choice: the plugin's own mode options, plus a `work`
+/// option the host adds when the plugin does not offer one. Picking `work`
+/// stays local (the plugin keeps its real mode); picking any other option
+/// clears the overlay and selects it on the plugin.
+class _HostModeChoice implements KernelChoiceSource {
+  _HostModeChoice(this._kernel);
+
+  final PluginKernel _kernel;
+
+  @override
+  List<KernelOption> get options {
+    final pluginOptions = _kernel._mode.options;
+    if (pluginOptions.any((option) => option.id == kWorkModeId)) {
+      return pluginOptions;
+    }
+    return [...pluginOptions, kWorkModeOption];
+  }
+
+  @override
+  String? get selected =>
+      _kernel._hostWorkMode && !_kernel._pluginOffersWork
+          ? kWorkModeId
+          : _kernel._mode.selected;
+
+  @override
+  void select(String id) {
+    if (id == kWorkModeId && !_kernel._pluginOffersWork) {
+      if (_kernel._hostWorkMode) return;
+      _kernel._hostWorkMode = true;
+      _kernel.emitInfoChanged();
+      return;
+    }
+    final leavingWork = _kernel._hostWorkMode;
+    _kernel._hostWorkMode = false;
+    if (_kernel._mode.selected == id) {
+      if (leavingWork) _kernel.emitInfoChanged();
+    } else {
+      _kernel._mode.select(id);
+    }
   }
 }

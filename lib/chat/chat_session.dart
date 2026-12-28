@@ -27,6 +27,7 @@ import 'open_editor.dart';
 import 'reply_suggestions.dart';
 import 'review/change_review.dart';
 import 'review/review_store.dart';
+import 'work_mode.dart';
 
 /// Opens the review of a project's changes (see [ChangeReview.open]).
 typedef ChangeReviewOpener = Future<ChangeReview?> Function(
@@ -176,6 +177,11 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
       runtime.addListener(_orchestratorChanged);
     }
     _connect(kernel ?? this.kernels.first);
+    // A kernel that cannot hold work mode itself (no native `work` option):
+    // restore the session's local work mode when it was picked last time.
+    _localWorkMode = kernelContext.settings[KernelChoiceKind.mode.name] ==
+            kWorkModeId &&
+        !_nativeWorkMode;
     final restoreId =
         kernelContext.resume?.id ??
         (_customBoardStore != null ? _kernel.sessionId : null);
@@ -230,7 +236,18 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
   /// sequence.
   final Map<String, int> _keptPaths = {};
 
+  /// Work mode held by the session itself for kernels whose mode list has
+  /// no `work` option (the kernel then stays in `agent`).
+  bool _localWorkMode = false;
+
+  /// Whether the connected kernel offers work mode in its own options.
+  bool get _nativeWorkMode => switch (_kernel) {
+    final SelectsMode kernel => hasNativeWorkMode(kernel.mode.options),
+    _ => false,
+  };
+
   void _connect(KernelDescriptor descriptor) {
+    _localWorkMode = false;
     _kernel = descriptor.create(kernelContext);
     if ((_kernel, _openReview, kernelContext.cwd) case (
       final WatchesEdits kernel,
@@ -583,22 +600,60 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
     _ => null,
   };
 
+  /// Whether this conversation is in work mode (PPT-focused), either the
+  /// kernel's own `work` mode or the session's local overlay for kernels
+  /// that do not offer it.
+  bool get isWorkMode {
+    if (_localWorkMode) return true;
+    return switch (_kernel) {
+      final SelectsMode kernel => kernel.mode.selected == kWorkModeId,
+      _ => false,
+    };
+  }
+
   KernelChoice? _modeChoice(KernelChoiceSource source) {
-    final options = source.options;
-    if (options.isEmpty) return null;
+    final raw = source.options;
+    if (raw.isEmpty) return null;
+    final options = withWorkModeOption(raw);
+    final selectedId = _localWorkMode ? kWorkModeId : source.selected;
     return KernelChoice(
       options: options,
       selected: options.firstWhere(
-        (option) => option.id == source.selected,
+        (option) => option.id == selectedId,
         orElse: () => options.first,
       ),
       onSelected: (option) {
         if (isOrchestratorMode) {
           exitOrchestratorMode();
         }
-        source.select(option.id);
+        _selectMode(source, option);
       },
     );
+  }
+
+  /// Picks [option] from [source]. Work mode goes to the kernel when it
+  /// offers `work`; otherwise it is kept as the local overlay while the
+  /// kernel itself stays in `agent` (programming mode). Picking anything
+  /// else leaves work mode and selects that mode on the kernel.
+  void _selectMode(KernelChoiceSource source, KernelOption option) {
+    if (option.id == kWorkModeId) {
+      if (hasNativeWorkMode(source.options)) {
+        _localWorkMode = false;
+        source.select(kWorkModeId);
+      } else {
+        _localWorkMode = true;
+        final agent = source.options
+            .where((o) => o.id == 'agent')
+            .firstOrNull;
+        if (agent != null && source.selected != agent.id) {
+          source.select(agent.id);
+        }
+      }
+    } else {
+      _localWorkMode = false;
+      source.select(option.id);
+    }
+    if (!_disposed) notifyListeners();
   }
 
   // --- Orchestrator v3 (event-sourced board) --------------------------------
@@ -803,6 +858,8 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
   }
 
   void _ensureAgentKernelMode() {
+    // Orchestrator runs the kernel as a coding agent: leave work mode too.
+    _localWorkMode = false;
     if (_kernel case final SelectsMode kernel) {
       final agent = kernel.mode.options
           .where((option) => option.id == 'agent')
@@ -1711,6 +1768,30 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
     return [editor?.note ?? OpenEditor.closedNote];
   }
 
+  /// Whether the agent was last told it is in work mode, once told (see
+  /// [_workModeNotes]).
+  bool _toldWorkMode = false;
+
+  /// What the agent is told of work mode (PPT-first): the full workflow on
+  /// entering, a short reminder every turn while in it, and a word on
+  /// leaving it. These go with the turn (each a `<system-reminder>`), not
+  /// shown in the conversation, like Orchestrator's coordinator notes.
+  List<String> _workModeNotes() {
+    if (isWorkMode) {
+      final notes = <String>[
+        if (!_toldWorkMode) workModeEntryNote(),
+        workModeTurnNote(),
+      ];
+      _toldWorkMode = true;
+      return notes;
+    }
+    if (_toldWorkMode) {
+      _toldWorkMode = false;
+      return [workModeExitNote()];
+    }
+    return const [];
+  }
+
   /// Sends [message]; [now], taken up at once, the turn running stopped
   /// for it (rather than queued behind it). With a plan awaiting (see
   /// [awaitingPlan]), it says what should change in it.
@@ -1816,6 +1897,7 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
         ..._placeNotes(from),
         if (editor != null) ..._editorNotes(editor()),
         if (from != null) ..._suggestionNotes(),
+        ..._workModeNotes(),
         ...trailingNotes,
       ],
     );

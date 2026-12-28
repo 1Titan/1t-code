@@ -4,11 +4,18 @@ import 'dart:convert';
 
 import 'version.dart';
 
-/// Where the app looks for its next version: empty by default (1t-code
-/// ships no update server). Set [manifestUrlVariable] (or
-/// [legacyManifestUrlVariable]) to a self-hosted release manifest to enable
-/// updates; with an empty URL no check is made.
-const defaultManifestUrl = '';
+/// Where the app looks for its next version: the `update-manifest.json`
+/// asset of the latest GitHub release of 1Titan/1t-code. GitHub answers
+/// this URL with a 302 to `release-assets.githubusercontent.com` (or
+/// `objects.githubusercontent.com`), which the HTTP client follows; only
+/// the manifest's initial links are checked against [UpdateUrlPolicy], and
+/// the download itself is trusted by its size, SHA-256 and Ed25519
+/// signature.
+///
+/// Set [manifestUrlVariable] (or [legacyManifestUrlVariable]) to point the
+/// app at a self-hosted release manifest instead.
+const defaultManifestUrl =
+    'https://github.com/1Titan/1t-code/releases/latest/download/update-manifest.json';
 
 /// The environment variable that points the app at a self-hosted manifest.
 const manifestUrlVariable = 'ONE_T_UPDATE_URL';
@@ -43,8 +50,12 @@ class UpdateUrlPolicy {
       ? const UpdateUrlPolicy()
       : UpdateUrlPolicy(extraOrigins: {manifest.origin});
 
-  /// Empty by default: 1t-code trusts only the configured manifest origin.
-  static const domain = '';
+  /// GitHub: release assets live under
+  /// `https://github.com/1Titan/1t-code/releases/download/...`. A manifest
+  /// served from elsewhere (via [manifestUrlVariable]) gets its own origin
+  /// through [extraOrigins] in [forManifest]; redirects to GitHub's asset
+  /// hosts are followed by the HTTP client and not re-checked here.
+  static const domain = 'github.com';
 
   final Set<String> extraOrigins;
 
@@ -52,6 +63,7 @@ class UpdateUrlPolicy {
     if (url.hasScheme &&
         (url.scheme == 'http' || url.scheme == 'https') &&
         url.host.isNotEmpty &&
+        url.userInfo.isEmpty &&
         extraOrigins.contains(url.origin)) {
       return true;
     }

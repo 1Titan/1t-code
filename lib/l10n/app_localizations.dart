@@ -13178,8 +13178,14 @@ abstract class AppLocalizations {
   /// No description provided for @updatesSettingsDescription.
   ///
   /// In en, this message translates to:
-  /// **'1t-code looks for new versions on github.com/1Titan/1t-code.'**
+  /// **'1t-code checks for new versions on GitHub Releases (github.com/1Titan/1t-code).'**
   String get updatesSettingsDescription;
+
+  /// Where updates are downloaded from, shown on the Updates settings page.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates come from GitHub Releases.'**
+  String get updateGitHubSource;
 
   /// No description provided for @updateCurrentVersion.
   ///
@@ -13298,7 +13304,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateManual.
   ///
   /// In en, this message translates to:
-  /// **'1t-code can\'t update itself here ({reason}). Download the new version from github.com/1Titan/1t-code.'**
+  /// **'1t-code can\'t update itself here ({reason}). Download the new version from GitHub Releases: github.com/1Titan/1t-code/releases.'**
   String updateManual(String reason);
 
   /// No description provided for @updateOpenDownloadPage.
@@ -13310,7 +13316,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateUnfinished.
   ///
   /// In en, this message translates to:
-  /// **'1t-code {version} wasn\'t installed: this is still {current}. Try again from Settings > Updates, or download it from github.com/1Titan/1t-code.'**
+  /// **'1t-code {version} wasn\'t installed: this is still {current}. Try again from Settings > Updates, or download it from GitHub Releases: github.com/1Titan/1t-code/releases.'**
   String updateUnfinished(String version, String current);
 
   /// No description provided for @updateShowLog.
@@ -26672,6 +26678,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unclassified {tokens}'**
   String turnUsageUnclassified(String tokens);
+
+  /// The Work mode's short name, beside Agent, Ask and Plan in the mode picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Work'**
+  String get workModeName;
+
+  /// What the Work mode does, under its name in the mode picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Optimized for PPT decks: inspect, edit, then render and check the layout.'**
+  String get workModeDescription;
+
+  /// A short reminder of the PPT workflow that work mode follows.
+  ///
+  /// In en, this message translates to:
+  /// **'In work mode, inspect the deck first, edit it, then render and check each slide.'**
+  String get workModePptToolHint;
+
+  /// A brief notice after switching to work mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched to Work mode (PPT)'**
+  String get workModeSwitchedTo;
+
+  /// A brief notice after switching from work mode back to the agent (coding) mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched back to Coding mode'**
+  String get workModeSwitchedBack;
 }
 
 class _AppLocalizationsDelegate

@@ -7664,7 +7664,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get updatesSettingsDescription =>
-      '1t-code 会在 github.com/1Titan/1t-code 上检查新版本。';
+      '1t-code 会从 GitHub Releases（github.com/1Titan/1t-code）检查新版本。';
+
+  @override
+  String get updateGitHubSource => '更新来自 GitHub Releases。';
 
   @override
   String get updateCurrentVersion => '当前版本';
@@ -7741,7 +7744,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String updateManual(String reason) {
-    return '1t-code 无法在当前位置自动更新（$reason），请从 github.com/1Titan/1t-code 下载新版本。';
+    return '1t-code 无法在当前位置自动更新（$reason），请从 GitHub Releases 下载新版本：github.com/1Titan/1t-code/releases。';
   }
 
   @override
@@ -7749,7 +7752,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String updateUnfinished(String version, String current) {
-    return '1t-code $version 没有装上，当前仍是 $current。可以在“设置 → 更新”里重试，或者从 github.com/1Titan/1t-code 下载安装。';
+    return '1t-code $version 没有装上，当前仍是 $current。可以在“设置 → 更新”里重试，或者从 GitHub Releases 下载安装：github.com/1Titan/1t-code/releases。';
   }
 
   @override
@@ -15496,4 +15499,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String turnUsageUnclassified(String tokens) {
     return '未分类 $tokens';
   }
+
+  @override
+  String get workModeName => '工作模式';
+
+  @override
+  String get workModeDescription => '针对 PPT 演示文稿优化：先看再改，渲染核对版式。';
+
+  @override
+  String get workModePptToolHint => '工作模式下先检查演示文稿，再修改，最后渲染核对每一页。';
+
+  @override
+  String get workModeSwitchedTo => '已切换到工作模式（PPT）';
+
+  @override
+  String get workModeSwitchedBack => '已切回编程模式';
 }

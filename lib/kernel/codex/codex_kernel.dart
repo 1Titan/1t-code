@@ -7,6 +7,7 @@ import '../../chat/chat_models.dart';
 import '../agent_kernel.dart';
 import '../claude_code/claude_code_translator.dart' show ClaudeTranslator;
 import '../kernel_event.dart';
+import '../kernel_modes.dart';
 import '../kernel_types.dart';
 import 'codex_transport.dart';
 
@@ -88,6 +89,7 @@ class CodexKernel
       Icons.chat_bubble_outline_rounded,
       'Read-only: answer questions',
     ),
+    kWorkModeOption,
   ];
 
   @override

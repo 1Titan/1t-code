@@ -38,10 +38,12 @@ import '../../usage/usage_capture.dart' show UsageHeaders, UsageScope;
 import '../../usage/usage_ledger.dart';
 import '../../workspace/editor_launcher.dart' show openExternal;
 import '../../workspace/session_tools.dart' show SessionTools;
+import '../../workmode/workmode.dart' show claudeSdkWorkTools;
 import '../agent_kernel.dart';
 import '../commit_attribution.dart';
 import '../extension_switches.dart';
 import '../kernel_event.dart';
+import '../kernel_modes.dart';
 import '../kernel_types.dart';
 import '../plugins/kernel_plugin_manager.dart';
 import '../plugins/plugin_icon.dart';
@@ -930,9 +932,23 @@ class ClaudeCodeKernel
       _workspace?.queuedMessages ?? QueuedMessages.current();
 
   /// Starts the process, if not yet, and waits until it is ready.
+  /// The Work mode PPT tools (`ppt`, `ppt_edit`) are registered once in the
+  /// app's SDK MCP server: always offered (`alwaysLoad`) and always in the
+  /// prompt; the Work mode prompt steers the model to use them.
+  static bool _workToolsRegistered = false;
+
+  static void _ensureWorkToolsRegistered(String cwd) {
+    if (_workToolsRegistered) return;
+    _workToolsRegistered = true;
+    for (final tool in claudeSdkWorkTools(cwd: cwd)) {
+      ClaudeSdkTools.register(tool);
+    }
+  }
+
   Future<void> _ensureStarted() {
     if (_disposed) return Future.error(StateError('disposed'));
     if (_running) return Future.value();
+    _ensureWorkToolsRegistered(_cwd);
     return _starting ??= _launch().whenComplete(() {
       _starting = null;
       // Out of view while it started: freed now, unless a message sent
@@ -5894,6 +5910,7 @@ class ClaudeCodeKernel
       Icons.checklist_rounded,
       'Research and plan, then build',
     ),
+    kWorkModeOption,
   ];
 
   static const _approvals = [

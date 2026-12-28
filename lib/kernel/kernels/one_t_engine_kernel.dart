@@ -6,8 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:one_t_engine/one_t_engine.dart' as engine;
 
 import '../../chat/chat_models.dart';
+import '../../chat/work_prompt.dart' show workModeEntryNote;
+import '../../workmode/workmode.dart' show oneTEngineWorkTools;
 import '../agent_kernel.dart';
 import '../kernel_event.dart';
+import '../kernel_modes.dart';
 import '../kernel_types.dart';
 
 /// Adapts 1t-code's own Dart agent engine (`package:one_t_engine`) to
@@ -32,6 +35,7 @@ class OneTEngineKernel
     implements
         AgentKernel,
         SelectsModel,
+        SelectsMode,
         SelectsPermission,
         SelectsEffort,
         ProvidesCommands,
@@ -43,14 +47,21 @@ class OneTEngineKernel
     _sessionId = context.resume?.id;
     _resumeHistoryId = context.resume?.id;
     _chosenModel = context.settings['model'];
-    _chosenPermission =
-        context.settings['permission'] ?? context.settings['mode'];
+    final settingMode = context.settings['mode'];
+    _chosenMode = settingMode == kWorkModeId ? kWorkModeId : kAgentModeId;
+    _chosenPermission = context.settings['permission'] ??
+        (settingMode == kWorkModeId ? null : settingMode);
     _chosenThinking = context.settings['effort'];
     _thinkingLabel = _chosenThinking;
     _model = LocalChoice(
       const [],
       selected: _chosenModel,
       onChanged: _onModelSelected,
+    );
+    _mode = LocalChoice(
+      _modeOptions,
+      selected: _chosenMode,
+      onChanged: _onModeSelected,
     );
     _permission = LocalChoice(
       _permissionOptions,
@@ -64,6 +75,7 @@ class OneTEngineKernel
   final KernelContext context;
 
   late final LocalChoice _model;
+  late final LocalChoice _mode;
   late final LocalChoice _permission;
   late final _EngineEffortSetting _effort = _EngineEffortSetting(this);
 
@@ -72,6 +84,7 @@ class OneTEngineKernel
   bool _historyEmitted = false;
 
   String? _chosenModel;
+  String? _chosenMode;
   String? _chosenPermission;
   String? _chosenThinking;
   String? _thinkingLabel;
@@ -106,6 +119,10 @@ class OneTEngineKernel
   final Map<String, Completer<String?>> _questions = {};
   final Set<String> _answeredApprovals = {};
   int _questionCounter = 0;
+
+  /// Mode axis: programming (Agent) or Work mode (工作模式, PPT-first).
+  /// Permissions stay on their own axis ([_permissionOptions]).
+  static const _modeOptions = [kAgentModeOption, kWorkModeOption];
 
   static const _permissionOptions = [
     KernelOption(
@@ -320,6 +337,9 @@ class OneTEngineKernel
   KernelChoiceSource get model => _model;
 
   @override
+  KernelChoiceSource get mode => _mode;
+
+  @override
   KernelChoiceSource get permission => _permission;
 
   @override
@@ -417,6 +437,24 @@ class OneTEngineKernel
     emitInfoChanged();
     final bundle = _bundle;
     if (bundle != null) unawaited(bundle.engine.setModel(id));
+  }
+
+  void _onModeSelected(String id) {
+    _chosenMode = id == kWorkModeId ? kWorkModeId : kAgentModeId;
+    _mode.reported = _chosenMode;
+    emitInfoChanged();
+    _applyWorkPrompt();
+  }
+
+  /// Work mode's guidance goes in the engine's extra system prompt (the
+  /// chat layer's per-turn notes are appended to the message too). Agent
+  /// mode clears it.
+  void _applyWorkPrompt() {
+    final bundle = _bundle;
+    if (bundle == null) return;
+    bundle.engine.setExtraSystemPrompt(
+      _chosenMode == kWorkModeId ? workModeEntryNote() : null,
+    );
   }
 
   void _onPermissionSelected(String id) {
@@ -626,7 +664,13 @@ class OneTEngineKernel
       }
       _bundle = bundle;
       _sessionId = bundle.store.sessionId;
+      // Work mode's PPT tools: always registered; the Work mode prompt
+      // guides their use (descriptions say so too).
+      bundle.engine.options.tools.registerAll(
+        oneTEngineWorkTools(cwd: cwd),
+      );
       _syncFromBundle(bundle, settings);
+      _applyWorkPrompt();
       _subscription = bundle.engine.events.listen(_onEngineEvent);
       if (resumeId != null &&
           resumeId == _resumeHistoryId &&

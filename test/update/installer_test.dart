@@ -33,7 +33,12 @@ ProcessResult _result(int exitCode, [String stdout = '', String stderr = '']) =>
     ProcessResult(0, exitCode, stdout, stderr);
 
 UpdateRelease _release() {
-  final manifest = UpdateManifest.parse(manifestOf('1.2.0+12'));
+  final manifest = UpdateManifest.parse(
+    manifestOf('1.2.0+12'),
+    policy: UpdateUrlPolicy.forManifest(
+      Uri.parse('https://updates.1t-code.test/latest.json'),
+    ),
+  );
   return UpdateRelease(
     manifest: manifest,
     platform: 'macos-arm64',
