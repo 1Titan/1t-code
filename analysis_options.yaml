@@ -1,0 +1,104 @@
+# 用途：根包（lib/bin/tool/test）的静态分析与 lint 基线。
+# 生成位置：仓库根目录 analysis_options.yaml（gui/ 为独立 Flutter 包，使用 gui/analysis_options.yaml）
+# 规范：.claude/skills/modern-2026/quality/100k-quality-spec.md（Q6.1/Q6.2）
+# 说明：根包零运行时依赖且未引入 lints 包，故直接内联规则集；仅启用当前代码零告警的规则，
+#       未启用规则及原因见 docs/tech-debt.md / 交付说明记录。
+
+analyzer:
+  exclude:
+    - gui/**
+    - build/**
+    - dist/**
+  language:
+    strict-casts: true
+  errors:
+    unused_import: error
+    unused_local_variable: warning
+    dead_code: warning
+
+linter:
+  rules:
+    - always_declare_return_types
+    - avoid_empty_else
+    - avoid_function_literals_in_foreach_calls
+    - avoid_init_to_null
+    - avoid_print
+    - avoid_relative_lib_imports
+    - avoid_returning_null_for_void
+    - avoid_setters_without_getters
+    - avoid_shadowing_type_parameters
+    - avoid_type_to_string
+    - avoid_types_as_parameter_names
+    - avoid_types_on_closure_parameters
+    - avoid_unnecessary_containers
+    - avoid_void_async
+    - await_only_futures
+    - camel_case_extensions
+    - camel_case_types
+    - cancel_subscriptions
+    - collection_methods_unrelated_type
+    - curly_braces_in_flow_control_structures
+    - depend_on_referenced_packages
+    - empty_statements
+    - exhaustive_cases
+    - hash_and_equals
+    - implicit_call_tearoffs
+    - invalid_runtime_check_with_js_interop_types
+    - join_return_with_assignment
+    - library_annotations
+    - literal_only_boolean_expressions
+    - no_duplicate_case_values
+    - no_leading_underscores_for_local_identifiers
+    - no_wildcard_variable_uses
+    - non_constant_identifier_names
+    - null_check_on_nullable_type_parameter
+    - prefer_adjacent_string_concatenation
+    - prefer_collection_literals
+    - prefer_conditional_assignment
+    - prefer_contains
+    - prefer_final_fields
+    - prefer_final_in_for_each
+    - prefer_for_elements_to_map_fromIterable
+    - prefer_generic_function_type_aliases
+    - prefer_if_null_operators
+    - prefer_inlined_adds
+    - prefer_is_empty
+    - prefer_is_not_empty
+    - prefer_iterable_whereType
+    - prefer_null_aware_method_calls
+    - prefer_null_aware_operators
+    - prefer_spread_collections
+    - provide_deprecation_message
+    - recursive_getters
+    - slash_for_doc_comments
+    - test_types_in_equals
+    - throw_in_finally
+    - type_init_formals
+    - unnecessary_breaks
+    - unnecessary_const
+    - unnecessary_constructor_name
+    - unnecessary_getters_setters
+    - unnecessary_late
+    - unnecessary_library_directive
+    - unnecessary_new
+    - unnecessary_null_aware_assignments
+    - unnecessary_null_in_if_null_operators
+    - unnecessary_nullable_for_final_variable_declarations
+    - unnecessary_overrides
+    - unnecessary_statements
+    - unnecessary_string_escapes
+    - unnecessary_this
+    - unnecessary_to_list_in_spreads
+    - unrelated_type_equality_checks
+    - use_enums
+    - use_full_hex_values_for_flutter_colors
+    - use_function_type_syntax_for_parameters
+    - use_is_even_rather_than_modulo
+    - use_key_in_widget_constructors
+    - use_late_for_private_fields_and_variables
+    - use_named_constants
+    - use_rethrow_when_possible
+    - use_string_in_part_of_directives
+    - use_super_parameters
+    - valid_regexps
+    - void_checks

@@ -1,0 +1,35 @@
+# 用途：统一编辑器的基础编码、换行与缩进规则（EditorConfig 规范 0.17.2）。
+# 生成位置：仓库根目录 .editorconfig
+# 占位符：无（max_line_length 已按项目 dart format 默认行宽 80 填为整数）
+# 规范：.claude/skills/modern-2026/quality/100k-quality-spec.md（外部：https://spec.editorconfig.org/ ，规范版本 0.17.2）
+# 写法约束：注释只能独占一行（以 # 或 ; 开头）；行内出现 ; 或 # 会被当作值的一部分（规范 0.15.0 起无行内注释）。
+# 验证：editorconfig-checker 退出码 0（本机未安装，未验证）；编辑任意源文件保存后重跑 dart format --output=none --set-exit-if-changed 不应产生新的格式 diff。
+# 覆盖顺序：同一文件内后出现的匹配段落覆盖先出现的段落；值写 unset 表示取消该键。
+
+# 仅仓库根目录保留 root = true：停止向上层目录查找 .editorconfig。
+root = true
+
+# 全局默认段：Dart 官方格式化器约定 UTF-8 / LF / 2 空格缩进 / 行宽 80。
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+# max_line_length 不是 EditorConfig 0.17.2 规范定义的键，仅部分编辑器与格式化器读取；
+# 与 dart format 默认行宽 80 保持一致。
+max_line_length = 80
+
+# Makefile 语法要求命令前必须是 tab，不得改为 space。
+[Makefile]
+indent_style = tab
+
+# Markdown 行尾两个空格是硬换行，必须关闭去行尾空白；行宽不限制（unset 取消 max_line_length）。
+[*.md]
+trim_trailing_whitespace = false
+max_line_length = unset
+
+# 现有 Windows 批处理脚本保持 CRLF。
+[*.{bat,cmd}]
+end_of_line = crlf
