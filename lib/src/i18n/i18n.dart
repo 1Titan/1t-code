@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'gui_messages.dart';
+
 /// 轻量界面国际化：支持中文（zh）与英文（en），默认跟随系统语言。
 class I18n {
   I18n._();
@@ -49,7 +51,7 @@ class I18n {
 /// 顶层快捷函数：`tr('cmd.help')`。
 String tr(String key, {Map<String, String>? vars}) => I18n.t(key, vars: vars);
 
-const Map<String, Map<String, String>> _messages = {
+const Map<String, Map<String, String>> _coreMessages = {
   'cmd.help': {'zh': '显示帮助', 'en': 'Show help'},
   'cmd.model': {
     'zh': '切换模型：/model 打开模型选择器（从当前 API 获取可用模型），或 /model <name> 直接切换',
@@ -234,4 +236,9 @@ const Map<String, Map<String, String>> _messages = {
     'zh': '除 deny 规则与高危命令外全部放行（谨慎使用）',
     'en': 'Everything except deny rules and dangerous commands is allowed (use with care)'
   },
+};
+
+const Map<String, Map<String, String>> _messages = {
+  ..._coreMessages,
+  ...kGuiMessages,
 };
