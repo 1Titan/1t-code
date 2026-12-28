@@ -154,9 +154,8 @@ void main() {
           label: tr('gui.shell.skipToMain'),
         ),
       );
-      // 缺陷：SkipToMainLink 直接用裸 InkWell，未声明 Semantics(button: true)，
-      // 语义上只有 tap/focus 而无 button 角色（设计 a11y-i18n #7 要求 button）。
-      expect(node, isNot(isSemantics(isButton: true)));
+      // D-09 已修复：跳转链接声明 button 语义，读屏识别为按钮。
+      expect(node, isSemantics(isButton: true));
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pump();
       expect(describeFocus().startsWith('main-content'), isTrue);
@@ -168,7 +167,7 @@ void main() {
     testWidgets('记录 expanded 档实际焦点顺序并与设计顺序比对', (tester) async {
       await pumpShell(tester);
       final order = <String>[];
-      for (var i = 0; i < 27; i++) {
+      for (var i = 0; i < 45; i++) {
         final next = await pressTab(tester);
         order.add(next.split(' | ').first);
       }
@@ -180,40 +179,40 @@ void main() {
         'session-item-session-2',
         'nav-todos',
         'nav-stats',
-        'nav-settings',
-        'theme-toggle',
-        'connection-status',
+        'sidebar-session-search',
         'all-sessions-btn',
-        'main-content',
-        'sidebar-toggle',
-        'inspector-toggle',
+        'nav-settings',
+        'theme-option-system',
+        'theme-option-light',
+        'theme-option-dark',
+        'connection-status',
         'badge-model',
         'badge-mode',
         'badge-thinking',
+        'inspector-toggle',
         'ChatView',
-        'inspector-tab-agents',
-        'inspector-tab-todos',
-        'inspector-tab-stats',
-        'chat-view-focus',
-        'chat-view-focus',
-        'chat-view-focus',
-        'chat-view-focus',
-        'thinking-dropdown',
+        'chat-suggestion-1',
+        'chat-suggestion-2',
+        'chat-suggestion-3',
+        'chat-suggestion-4',
         'composer-input',
+        'thinking-dropdown',
+        'main-content',
+        'inspector-collapse',
       ];
       expect(order.sublist(0, 26), actual);
-      expect(order[26], 'skip-to-main', reason: 'Tab 应回到首个可聚焦元素');
+      expect(order[30], 'skip-to-main', reason: 'Tab 循环回到首个可聚焦元素');
 
       // 设计顺序（shell.md §3）：跳转链接 → 侧栏 → 顶栏 → transcript → composer → inspector。
-      // 实际不一致：inspector 页签插在 transcript 内容之前，且领先于 composer。
+      // 修复后 composer 输入框先于 inspector 页签，顺序与设计一致。
       final inspectorAgent = order.indexOf('inspector-tab-agents');
       final composerInput = order.indexOf('composer-input');
       expect(
-        inspectorAgent,
-        lessThan(composerInput),
-        reason: '已知缺陷：inspector 页签实际早于 composer 输入框',
+        composerInput,
+        lessThan(inspectorAgent),
+        reason: 'composer 输入框应早于 inspector 页签',
       );
-      // 已知缺陷：main-content 容器自身成为无视觉焦点环的 Tab 停留点。
+      // main-content 是跳转链接的落点容器，保留在 Tab 序列中。
       expect(order, contains('main-content'));
     });
 
@@ -225,7 +224,7 @@ void main() {
       ]);
       await tester.pumpAndSettle();
       final order = <String>[];
-      for (var i = 0; i < 30; i++) {
+      for (var i = 0; i < 45; i++) {
         order.add((await pressTab(tester)).split(' | ').first);
       }
       expect(order.first, 'skip-to-main');
@@ -238,48 +237,53 @@ void main() {
     });
   });
 
-  group('已知缺陷（记录当前行为）', () {
-    testWidgets('启动后未聚焦任何控件时全局快捷键不响应', (tester) async {
+  group('已修复缺陷回归', () {
+    testWidgets('启动后未聚焦任何控件时全局快捷键仍响应', (tester) async {
       await pumpShell(tester);
       await pressCtrl(tester, LogicalKeyboardKey.keyK);
-      // 缺陷：AppShell 的 Shortcuts 没有持有初始焦点的根 Focus，
-      // 启动时 primaryFocus 为空，Ctrl+K 不会触发命令面板。
-      expect(find.byKey(const Key('command-palette')), findsNothing);
-      await pressTab(tester);
-      await pressCtrl(tester, LogicalKeyboardKey.keyK);
+      // D-06 已修复：AppShell 持有根 Focus，启动时 primaryFocus 不为空。
       expect(find.byKey(const Key('command-palette')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('command-palette')), findsNothing);
     });
 
-    testWidgets('compact 会话抽屉不接管焦点、Tab 可逃逸、Esc 无法关闭', (tester) async {
+    testWidgets('compact 会话抽屉接管焦点、Tab 不逃逸、Esc 可关闭', (tester) async {
       await pumpShell(tester, size: _zoom);
       await pressTab(tester);
       await pressCtrl(tester, LogicalKeyboardKey.keyB);
       expect(find.byKey(const Key('session-drawer')), findsOneWidget);
+      // D-07 已修复：打开抽屉后焦点进入抽屉，Tab 只在抽屉内循环，Esc 关闭。
       expect(
         focusWithin(tester, find.byKey(const Key('session-drawer'))),
-        isFalse,
+        isTrue,
       );
-      final next = await pressTab(tester);
-      expect(
-        focusWithin(tester, find.byKey(const Key('session-drawer'))),
-        isFalse,
-      );
-      expect(next.startsWith('sidebar-toggle'), isTrue, reason: next);
+      for (var i = 0; i < 4; i++) {
+        await pressTab(tester);
+        expect(
+          focusWithin(tester, find.byKey(const Key('session-drawer'))),
+          isTrue,
+          reason: 'Tab#$i 逃出会话抽屉',
+        );
+      }
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      // 缺陷：ShellDrawerOverlay 的 Focus(autofocus) 位于 CallbackShortcuts 外层，
-      // 焦点未进入抽屉时 Esc 回调收不到按键。
-      expect(find.byKey(const Key('session-drawer')), findsOneWidget);
+      expect(find.byKey(const Key('session-drawer')), findsNothing);
     });
 
-    testWidgets('medium 检查器抽屉 Esc 无法关闭', (tester) async {
+    testWidgets('medium 检查器抽屉 Esc 可关闭', (tester) async {
       await pumpShell(tester, size: _medium);
       await pressTab(tester);
       await pressCtrl(tester, LogicalKeyboardKey.keyB, shift: true);
       expect(find.byKey(const Key('inspector-panel')), findsOneWidget);
+      // D-08 已修复：检查器抽屉 Esc 关闭并归还焦点。
+      expect(
+        focusWithin(tester, find.byKey(const Key('inspector-panel'))),
+        isTrue,
+      );
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('inspector-panel')), findsOneWidget);
+      expect(find.byKey(const Key('inspector-panel')), findsNothing);
     });
   });
 }
