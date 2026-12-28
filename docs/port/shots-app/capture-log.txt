@@ -1,0 +1,20 @@
+﻿[23:55:52] Repo root: D:\31702\1t-code
+[23:55:52] Exe path:  D:\31702\1t-code\build\windows\x64\runner\Release\1t-code.exe
+[23:55:52] Data dir (isolated via ONE_T_DATA_DIR): C:\Users\31702\AppData\Local\Temp\1t-code-shots-data-44376
+[23:55:52] Started process pid=51696 exe=D:\31702\1t-code\build\windows\x64\runner\Release\1t-code.exe (attempt 1)
+[23:55:53] Main window hwnd=0x48065C title='1t-code' (expected contains '1t-code')
+[23:55:58] Activate foreground=True
+[23:55:59] Window sized to 1536x1140, foreground=True
+[23:56:02] SHOT 01-launch.png [1536x1140, PrintWindow, fp=1536x1140/26] initial main window
+[23:56:04] SHOT 02-mode-switch.png [1536x1140, PrintWindow, fp=1536x1140/31] after clicking composer + Shift+Tab (next chat mode)
+[23:56:05] SHOT 03-mode-picker.png [1536x1140, PrintWindow, fp=1536x1140/36] after clicking composer mode pill at 1173,639
+[23:56:07] SHOT 04-command-palette.png [1536x1140, PrintWindow, fp=1536x1140/47] after Ctrl+Shift+P (command palette)
+[23:56:10] SHOT 05-settings.png [1536x1140, PrintWindow, fp=1536x1140/31] after clicking sidebar gear (settings) at 734,1109
+[23:56:13] App closed.
+[23:56:13] Snapshot before %USERPROFILE%\.1t-code: 1t.md, config.json, credentials.json, logs, orchestrator, projects, session, settings.json
+[23:56:13] Snapshot after  %USERPROFILE%\.1t-code: 1t.md, config.json, credentials.json, logs, orchestrator, projects, session, settings.json
+[23:56:13] Snapshot before %APPDATA%\1t-code:     <missing>
+[23:56:13] Snapshot after  %APPDATA%\1t-code:     <missing>
+[23:56:13] HOME data dir unchanged.
+[23:56:13] APPDATA dir unchanged.
+[23:56:13] Isolated data dir contents (C:\Users\31702\AppData\Local\Temp\1t-code-shots-data-44376): bots, cache, claude, kernels, logs, state, User

@@ -1,0 +1,9 @@
+{
+  "name": "dev.baocode.browser",
+  "description": "1t-code",
+  "path": "baocode-browser-host.exe",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://jfjagocghaaheooicmdnhcholmgdkngk/"
+  ]
+}

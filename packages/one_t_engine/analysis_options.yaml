@@ -1,0 +1,12 @@
+# The engine sources are restored verbatim from the legacy 1t-code tree
+# (git tag legacy/pre-baocode) and intentionally left untouched. Newer SDKs
+# added these style lints after the legacy code was written; they are pure
+# style suggestions, so they are disabled for this package only.
+linter:
+  rules:
+    empty_catches: false
+    prefer_initializing_formals: false
+    prefer_typing_uninitialized_variables: false
+    unintended_html_in_doc_comment: false
+    unnecessary_string_interpolations: false
+    use_null_aware_elements: false

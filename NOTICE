@@ -1,0 +1,53 @@
+1t-code
+Copyright (C) 2026 1Titan (https://github.com/1Titan/1t-code)
+
+This product is a desktop coding agent derived from BaoCode v2.0.19
+(https://github.com/baocode-dev/baocode), ported and modified by 1Titan.
+The application as a whole is distributed under the GNU General Public
+License, version 3 only (GPL-3.0-only); see LICENSE. The original BaoCode
+copyright and license notices are retained below and in the source tree.
+Modifications by 1Titan include: product identity (1t-code name, icons,
+window titles, data directory ~/.1t-code), the restored one_t_engine
+backend (packages/one_t_engine), and localization/brand updates.
+
+Upstream BaoCode:
+  Copyright (C) 2026 BaoCode contributors
+  License: GPL-3.0-only (see LICENSE, kept verbatim)
+
+MIT-licensed local packages (Copyright (c) 2026 BaoCode; each keeps its
+own LICENSE file in its directory, MIT terms apply to those packages):
+  - packages/bao_editor   (Monaco/VS Code-derived portions retain their
+                           own notices in lib/monaco/LICENSE.txt,
+                           assets/monaco/LICENSE.txt,
+                           assets/textmate/LICENSE.txt and
+                           native/oniguruma/ — Oniguruma / MIT)
+  - packages/bao_xterm    (xterm.js-derived portions retain their notices
+                           in lib/LICENSE.txt and plugin directories)
+  - packages/bao_pty
+  - packages/bao_conpty
+  - packages/bao_iroh     (iroh crates: MIT / Apache-2.0)
+
+Other local workspace packages (part of the GPL-3.0-only application unless
+noted): bao_agent, bao_link, bao_markdown, bao_remote, bao_sampler,
+bao_screen, bao_websearch (its NOTICE.md notes a Dart port of cursor-byok,
+MIT), one_t_engine.
+
+Third-party Dart/Flutter dependencies (declared in pubspec.yaml; full
+license texts ship in the pub cache / packages and are available from
+pub.dev):
+  - MIT: bonsoir, flutter_svg, mermaid_core, mermaid_flutter, pinenacl,
+         quill_native_bridge, super_sliver_list, xml, image, katex_dart,
+         vector_graphics_compiler
+  - Apache-2.0: clock, flutter_math_fork
+  - BSD-3-Clause: crypto, csslib, html, intl, markdown, path, qr, yaml,
+                  vm_service, flutter_lints
+  - Flutter SDK / Dart SDK: flutter, flutter_localizations, flutter_test
+    (BSD-3-Clause, the Flutter Authors)
+
+Bundled assets and kernels carry their own notices:
+  - assets/codicons/LICENSE, assets/emoji/LICENSE, assets/keymaps/LICENSES/,
+    assets/lsp/LICENSE-helix, assets/lsp/LICENSE-mason-registry
+  - kernels/ (GPL-3.0-only, part of BaoCode)
+  - assets/kernel_host/ includes the Bun runtime and bundled plugins; see
+    their bundled license files.
+  - browser_extension/ carries its own manifest/license metadata.

@@ -1,53 +1,16 @@
 <!--
-用途：PR 描述模板（目的、变更内容、验证方式、风险、回滚、未覆盖项、DoD 检查项）。
-生成到：.github/pull_request_template.md（合并到默认分支后，新建 PR 时自动填入正文）
-占位符：无
-规范：.claude/skills/modern-2026/platforms/github.md（平台规范）；.claude/skills/modern-2026/quality/100k-quality-spec.md（阈值与 DoD 唯一来源）；.claude/skills/modern-2026/deployment/standards.md（CI 门禁清单）
-生成后验证：模板没有独立校验命令；合并到默认分支后打开 New pull request，确认正文自动带出本模板。
+Read CONTRIBUTING.md first. Large pull requests, and changes not discussed in an issue first, are not accepted.
+请先阅读 CONTRIBUTING.md。太大的 PR、未经讨论的 PR，不会被接受。
 -->
 
-## 目的
+Issue: #
 
-关联 Issue：Closes #<!-- 填写 Issue 编号；无关联 Issue 时删除本行并在下方说明原因 -->
+## What and why / 改了什么、为什么
 
-- 要解决的问题 / 为什么做：
+## How it was tested / 怎么测的
 
-## 变更内容
+## Checklist / 检查
 
-- 一个 PR 只做一件事（重构与功能分开，禁止夹带无关格式化或重排）：
-
-## 验证方式
-
-- [ ] 全部门禁通过：格式化、lint、类型检查 / 静态分析、单元与集成测试、覆盖率门槛、架构边界检查、构建、依赖漏洞审计、制品扫描（如适用）、密钥泄露扫描
-- [ ] 集成测试 / E2E 通过（如适用）
-- 执行的命令与结果（项目统一验证命令，如 `make verify`；CI 与本地使用同一套配置）：
-- 手动验证步骤与结果：
-
-## 风险
-
--
-
-## 回滚
-
-- 回滚方式（revert / 关闭功能开关 / 重新部署上一版本）：
-- 数据迁移是否可回滚：
-
-## 未覆盖 / 不确定项
-
-- 未覆盖项：
-- 不确定项：
-- 豁免项（按质量规范第 12 节登记，无则写“无”）：
-
-## 检查项（对应质量规范 DoD）
-
-- [ ] 文件、符号、函数、参数、复杂度、嵌套、导入数、模块规模均在当前档位阈值内
-- [ ] 无循环依赖；依赖方向符合分层；边界检查通过
-- [ ] 无无理由逃逸类型、忽略注释、关闭规则；无空 catch；无魔法数字；无垃圾注释
-- [ ] 新增代码有测试（含失败路径）；bug 修复带复现测试；覆盖率不低于门槛
-- [ ] 有效变更 ≤ 400 行（生成代码、lockfile、迁移文件不计）；超出已说明拆分原因
-- [ ] 架构决策已写 ADR（docs/adr/NNNN-title.md，如适用）
-- [ ] 破坏性变更已标注（Conventional Commits 的 `!` 与 `BREAKING CHANGE:` 脚注）并提供迁移说明
-- [ ] 提交信息结尾携带项目要求的 `Signed-off-by:` 与 `Co-authored-by:` 署名（见 AGENTS.md 第七节）
-- [ ] 安全与隐私规则通过；无密钥、调试代码、个人敏感信息泄露
-- [ ] 配置齐全；文档 / README / 契约 / CHANGELOG 已同步
-- [ ] 交付说明已如实列出验证结果、豁免项、未覆盖项、不确定项
+- [ ] Discussed and agreed in the linked issue, or a typo / translation / docs / small obvious fix. 已在关联 Issue 中讨论并认可，或属于错别字/翻译/文档/小而明确的修复。
+- [ ] Does one thing, about 400 changed lines at most, not counting tests and generated files. 只做一件事，改动不超过约 400 行（不含测试和生成文件）。
+- [ ] `dart format`, `flutter analyze` and the related tests pass. `dart format`、`flutter analyze` 和相关测试通过。

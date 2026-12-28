@@ -1,0 +1,17 @@
+name: one_t_engine
+description: >-
+  1t-code's own Dart agent engine: models, providers, tools, permissions,
+  sessions, sandbox, extensions, MCP, orchestrator and the main loop. Pure
+  Dart (no Flutter, no third-party dependencies), restored from the legacy
+  1t-code tree so BaoCode's AgentKernel can adapt to it.
+version: 0.3.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.4
+
+dependencies: {}
+
+dev_dependencies:
+  test: ^1.25.0
