@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/1Titan/1t-code/releases/latest">下载</a> ·
+  <a href="gui/README.md">桌面 GUI</a> ·
   <a href="docs/implementation-plan.md">实现文档</a> ·
   <a href="docs/BENCHMARKS.md">基准数据</a> ·
   <a href="LICENSE">开源协议</a>
@@ -76,6 +77,18 @@ TUI 里常用命令：
 | `/orchestrator <愿望>` | 开启多 agent 许愿式编程模式；点击顶部标签 / `Ctrl+G` 查看子代理，`Esc` 返回主会话 |
 | `/stats` `/context` `/cost` | 查看会话统计、上下文与用量（弹窗展示） |
 | `/mcp` | 查看 MCP 服务器与工具状态 |
+
+## 桌面 GUI（Flutter）
+
+`gui/` 提供 1t-code 的 Flutter/Dart 桌面界面（Material 3 Expressive，无 HTML/JS/WebView，零第三方状态库），与 TUI 共用同一引擎、事件流、会话存储与 `~/.1t-code` 配置，支持流式对话、思考与工具卡片、权限与提问、斜杠命令、模型与会话、Orchestrator 面板、设置与引导、中英文与亮/暗主题。
+
+```bash
+export PATH="/d/DevTool/flutter/bin:$PATH"
+cd gui && flutter pub get && flutter run -d windows
+# 发布构建：flutter build windows --release → build/windows/x64/runner/Release/one_t_code_gui.exe
+```
+
+详见 [gui/README.md](gui/README.md)（构建、快捷键、已知限制）与 [gui/docs/design/architecture.md](gui/docs/design/architecture.md)（分层与冻结契约），文档索引见 [gui/docs/README.md](gui/docs/README.md)。
 
 ## 配置
 

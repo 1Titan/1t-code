@@ -839,3 +839,49 @@
 - 版本号统一升至 0.3.0（`pubspec.yaml`、`appVersion`、安装脚本默认版本、打包脚本默认值）；重新编译 `build/1t.exe` 与安装程序基座，生成 `dist/1t-setup.exe`（15.1 MB）并更新根目录 `manifest.json`，提交并发布 GitHub Release v0.3.0。
 - 本版本包含：Orchestrator 多 agent 许愿式编程模式（提示词、`DispatchTasks`、右侧可点击子代理卡片、子代理默认 auto 权限、积极派发与自动提醒）、启动动画、通过用户 API Key 获取模型列表与 `/model` 选择器、`/resume` 仅列当前目录会话、记忆后台静默更新、流式思考重复修复、网络/TLS 瞬时错误可重试。
 - 测试 265 个全部通过，`dart analyze` 0 issues。
+
+### 14.30 桌面 GUI（Flutter/Dart）与 modern-2026 审计（2026-12-28）
+
+完成项：
+
+- **modern-2026 全量审计**：17 个审计分片报告写入 `docs/audit/parts/audit-*.md`（acp/app/config/config-repo/context/core/cross/engine/entry-tool/extensions/mcp/orchestrator/providers/sessions/tools/tui-a/tui-b），汇总为 `docs/audit-report.md`（P0=5、P1=72、P2=227，仓库配置缺失 P0=1/P1=12/P2=8）；延后项登记 `docs/tech-debt.md`（`TD-001`–`TD-236`，无 `EX-*` 豁免）。审计发现的 P0 中，WriteTool 落盘字节损坏已修复；TUI `lib/src/tui/app.dart` 4 项 P0（单文件 2078 行与 `_renderNow`/`_handleKey`/`_handleBuiltin` 超长）保留在摘要中，拆分工作按 P1/P2 登记 TD 延后。
+- **P0 修复（WriteTool）**：`lib/src/tools/file_tools.dart` 的 `WriteTool.run` 统一 `lastWriteIdx = rawLines.length - 1`，修复以 `\n` 结尾内容多写一个空行导致落盘字节与传入 `content` 不一致；`test/tools_test.dart` 新增 2 个用例（落盘字节精确断言覆盖 `'a\n'`/`'a'`/`'a\nb\n'`/`'a\nb'`/`''`/`'\n'`/`'a\n\n'`，以及逐行进度回调断言）。`dart analyze` 0 issues、`dart test` 267 通过。
+- **仓库工程配置补齐**：新增 `.editorconfig`、`.env.example`、`analysis_options.yaml`（`strict-casts` + 零告警 lint 规则集）、`Makefile`（`verify` 聚合安装/格式/分析/测试/审计/密钥扫描/构建，含 `gui-*` 目标）、`lefthook.yml`（pre-commit）、`.github/workflows/ci.yml`（Dart 根包 job + Flutter `gui` job，含 Windows release 构建 job）、`.github/CODEOWNERS`、`.github/dependabot.yml`、`.github/pull_request_template.md`、`.github/ISSUE_TEMPLATE/{bug_report,feature_request,question}.md`、`SECURITY.md`、`CHANGELOG.md`（Unreleased + 0.2.0/0.3.0）、`docs/adr/0000-template.md`，并补全 `.gitignore`。
+- **设计系统与契约**：`gui/design/tokens.json`（W3C DTCG 三层令牌，亮/暗主题映射）、`gui/docs/design/tokens.md`（含 WCAG 对比度实测表）、`gui/docs/design/architecture.md`（冻结架构契约 v1）、`gui/docs/adr/0001-flutter-desktop-gui.md`（采用 Flutter 3.50.4 + `material_ui ^1.14.0`，否决 WebView/Tauri/Electron/FFI/第三方状态库），以及 `shell.md`、`chat.md`、`composer.md`、`dialogs.md`、`orchestrator.md`、`a11y-i18n.md` 设计稿。
+- **GUI 包实现（`gui/`，pubspec name `one_t_code_gui`）**：新增 `gui/` Flutter 包（依赖仅 `flutter`、`material_ui ^1.14.0`、`one_t_code: {path: ../}`；dev 仅 `flutter_test`、`flutter_lints ^6.0.0`；移除模板 `cupertino_icons`）。
+  - domain（纯 Dart）：`engine_contract`（26 类事件常量与根包逐字一致）、`transcript_item`、`transcript_model`（事件投影与 replay）、`tool_summary`、`format`、`slash_commands`（18 条命令）、`settings_view`、`orchestrator_view`。
+  - infrastructure：`engine_gateway.dart` 作为唯一 `import 'package:one_t_code'` 的端口文件，定义 `EngineGateway`/`EngineBinding`/`OrchestratorBinding` 与 `OneTEngineGateway` 真实实现（复用 `bootstrap()`、`Engine` 事件流、`SessionStore`、`ModelLister`、`OrchestratorManager`、i18n）。
+  - application：4 个 `ChangeNotifier` 控制器（`AppController`/`ChatController`/`SessionController`/`OrchestratorController`），微任务合并通知、权限/提问队列、斜杠命令分派与自定义命令/skill 展开、会话切换/fork/rewind 串行化。
+  - ui：`theme`（`AppTokens` 四套主题与 `AppTheme`）、`shared`（`AppButton`/`AppDialog`/`StatusBadge`/`StateViews`/`FocusRing`/`CodeBlock`/自研 `MarkdownView`/`ToolCard`）、`features/{shell,chat,composer,dialogs,sessions,orchestrator,settings}` 全部界面。
+  - i18n：根包新增 `lib/src/i18n/gui_messages.dart`（`gui.*` 文案 zh/en 成对）与 `test/i18n_gui_test.dart`；GUI 经 `lib/src/l10n.dart` 的 `tr()` 读取。
+  - 文档：`gui/README.md` 重写为项目介绍，新增 `gui/docs/README.md` 文档索引；根 `README.md` 增加「桌面 GUI（Flutter）」章节；各模块目录补齐 `README.md`。
+- **测试数变化**：根包 265 → 267（审计后 WriteTool 修复 +2）→ **273**（i18n GUI key 测试等）；`gui/` `flutter test` 全量 **458 passed**（2026-12-28 全量验收），`flutter analyze` 0 issues，`dart format --output=none --set-exit-if-changed lib test` 通过；`flutter test --coverage`：`lib/` 行覆盖 93.1%（8481/9110），`domain + application` 96.0%（1496/1558）。`flutter pub get` / `flutter analyze` / `flutter test` 之后新增的架构边界测试（`gui/test/architecture_layers_test.dart`）与 Windows release 构建/冒烟结果见后续记录（写本节时 verify-build 尚未完成）。
+- **未验证项（如实列出）**：
+  - 真实 API 网络调用（Anthropic/OpenAI 真实流式、模型列表拉取、真实工具执行）未在 GUI 中端到端验证，测试全部基于 `MockProvider`、`FakeEngineGateway` 与本地夹具。
+  - 真实桌面/终端人工走查未执行（GUI 键盘全流程走查、拖选复制、输入法 composing、高对比主题实机观感、真实窗口截图确认）。
+  - Windows release 构建产物与冒烟运行结果由 verify-build 补记（见后续记录）；macOS/Linux 构建不支持且未验证。
+  - 真实 MCP 服务器、真实插件/skill/自定义命令发现、`Task` 子代理与 Orchestrator 全链路仅在 fake/本地夹具层面覆盖，未接真实模型与外部 MCP 进程验证。
+  - `Makefile` 目标与 `lefthook.yml` 未验证（本机未安装 make/lefthook，未执行 `lefthook validate`/`install`）；`analysis_options.yaml` 生效后根包 `dart analyze` 0 issues 已验证。
+  - 根包 `dart format --output=none --set-exit-if-changed lib bin tool test` 未基线化：本轮实测退出码 1（108/115 文件不符合默认格式），CI 根包 job 暂不阻断格式检查（见 `.github/workflows/ci.yml` 注释）；GUI 包格式检查已通过。
+  - 架构边界检查配置（`docs/tech-debt.md` `TD-234`）与 `pubspec.yaml` SDK 约束收紧（`TD-233`）仍为 open 技术债。
+
+### 14.31 最终全量门禁复验（final-gate，2026-12-28）
+
+所有实现与修复结束后，由 final-gate 逐条实跑（无其他 worker 并行），实测结果如下：
+
+- **根包（`D:/31702/1t-code`）**
+  - `dart analyze`：退出码 0，`No issues found!`。
+  - `dart test`：退出码 0，**273 passed**（stderr 仅 2 条预期的配置字段警告）。
+  - `dart compile exe bin/1t.dart -o build/1t.exe`：退出码 0，产物 `build/1t.exe` 8,933,888 字节（约 8.9 MB）。
+- **GUI（`gui/`，Flutter 3.50.4）**
+  - `flutter pub get`：退出码 0。
+  - `flutter analyze`：退出码 0，`No issues found!`。
+  - `dart format --output=none --set-exit-if-changed lib test tool`：退出码 0（136 文件 0 changed）。
+  - `flutter test`：退出码 0，**499 passed**。
+  - `flutter test --coverage` + `dart run tool/check_coverage.dart`：退出码 0；总体行覆盖 **8640/9265 = 93.3%**（阈值 ≥70%），核心层（domain+application）**1521/1584 = 96.0%**（阈值 ≥85%）；分支覆盖不可用（lcov BRDA 0 条，`TD-237`）。
+  - `dart run tool/check_coverage.dart --self-test`：退出码 0（`ok/coreFail/overallFail/empty` 四项 ok）。
+  - `flutter build windows --release`：退出码 0，产物 `gui/build/windows/x64/runner/Release/one_t_code_gui.exe`（90,624 字节），Release 目录 30,329,418 字节（约 29 MB）。
+- **桌面冒烟**：以 `ONE_T_HOME=%TEMP%\one_t_gui_smoke_final` 隔离启动 `one_t_code_gui.exe`，8 秒后进程存活、`MainWindowTitle=1t-code`、`Responding=True`，随后 `Stop-Process` 结束。
+- **规范自查**：`gui/lib` 有效代码行 >400 的文件 0 个（最大 `ui/shared/tool_card.dart` 400 行）；`// ignore` 0 处；`ui/features` 与 `ui/shared` 硬编码 `Color(0x`/`Colors.` 0 处；启发式扫描 >50 行函数命中 2 处（`app_tokens.dart` `AppTokens.copyWith` 签名约 91 行、函数体 47 行，属 `ThemeExtended` 公开令牌字段保留；`shell_dialogs.dart` `showRequestedDialog` 约 94 行，为 switch 分派器，已如实记录在复核报告）；根包 `git status --short` 共 21 项改动（5 项修改 + 16 项新增），无 Node/Python 脚本改写 Dart 的痕迹。
+- **文档一致性**：`gui/README.md` 覆盖率数字按实测更正为 8640/9265 = 93.3%；`CHANGELOG.md` `[Unreleased]` 含 GUI 条目；`docs/audit-report.md` 第 6 节含 WriteTool 修复与工程配置补齐记录；`gui/docs/review-2026-12-28.md` 末尾追加「复核结果（final-gate）」章节。
+- **未闭环 / 遗留**：根包 `dart format` 未基线化；根包架构边界检查仍为占位（`TD-234`，CI `Architecture boundaries` 步骤仍为 echo）；`gui/lib/src/ui/features/dialogs/question_dialog.dart:156` 仍有中文字面量比较（P1-5 部分）；无 Windows 桌面 E2E 与 CI 独立 a11y 扫描（`TD-238`）；`Makefile`/`lefthook` 本机未验证。
