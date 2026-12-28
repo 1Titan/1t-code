@@ -299,8 +299,8 @@ void main() {
     });
   });
 
-  group('已知缺陷（记录当前行为）', () {
-    testWidgets('无前置可恢复焦点时关闭权限/提问弹窗焦点落回根作用域而非 composer', (tester) async {
+  group('已修复缺陷回归', () {
+    testWidgets('无前置可恢复焦点时关闭权限/提问弹窗焦点归还 composer', (tester) async {
       final r = await pumpShell(tester);
       expect(
         focusWithin(tester, find.byKey(const Key('composer-input'))),
@@ -314,12 +314,11 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(PermissionDialog), findsNothing);
-      // 缺陷：overlay 弹窗关闭后没有把焦点显式交还 composer，而是落回根 ModalScope。
+      // D-03 已修复：overlay 弹窗关闭后焦点显式归还 composer。
       expect(
         focusWithin(tester, find.byKey(const Key('composer-input'))),
-        isFalse,
+        isTrue,
       );
-      expect(describeFocus(), contains('_ModalScopeState'));
 
       final askUser = r.gateway.openRequests.single.askUser!;
       final answer = askUser(
@@ -336,13 +335,11 @@ void main() {
       expect(await answer, isNull);
       expect(
         focusWithin(tester, find.byKey(const Key('composer-input'))),
-        isFalse,
+        isTrue,
       );
-      expect(describeFocus(), contains('_ModalScopeState'));
     });
 
-    testWidgets('QuestionDialog 中 Enter 被 _onKey 吞掉，无法选中聚焦选项', (tester) async {
-      final handle = tester.ensureSemantics();
+    testWidgets('QuestionDialog 中 Enter 选中聚焦选项并提交', (tester) async {
       final r = await pumpShell(tester);
       final askUser = r.gateway.openRequests.single.askUser!;
       final answer = askUser(
@@ -361,20 +358,10 @@ void main() {
         isTrue,
       );
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      // 缺陷：_onKey 对 Enter 无条件返回 handled，但 _value 为空时 _submit 是空操作，
-      // 结果聚焦选项既没被选中、弹窗也没提交。
-      expect(find.byType(QuestionDialog), findsOneWidget);
-      expect(
-        tester.getSemantics(
-          find.byKey(const ValueKey('question-option-Alpha')),
-        ),
-        isSemantics(isSelected: false),
-      );
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(await answer, isNull);
-      handle.dispose();
+      // D-02 已修复：Enter 不再被 _onKey 吞掉，选中聚焦选项并提交答案。
+      expect(find.byType(QuestionDialog), findsNothing);
+      expect(await answer, 'Alpha');
     });
   });
 }

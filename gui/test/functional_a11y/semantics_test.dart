@@ -78,7 +78,7 @@ void main() {
   });
 
   group('会话列表项', () {
-    testWidgets('按钮/label/tap 达标；选中态位于父节点而非按钮节点（缺陷记录）', (tester) async {
+    testWidgets('按钮/label/tap 达标；选中态位于按钮自身且标题不重复', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpShell(tester);
 
@@ -87,19 +87,22 @@ void main() {
       );
       expect(
         selected,
-        isSemantics(isButton: true, isEnabled: true, hasTapAction: true),
+        isSemantics(
+          isButton: true,
+          isEnabled: true,
+          hasTapAction: true,
+          isSelected: true,
+          hasSelectedState: true,
+        ),
       );
       expect(selected.label, contains('当前会话'));
       expect(selected.label, contains('claude-sonnet-4-5'));
-      // 缺陷：Semantics(selected:) 包在 FocusableAction（container:true）外层，
-      // 选中标志落在无 label 的父节点上，按钮节点本身没有 isSelected。
-      expect(selected, isNot(isSemantics(isSelected: true)));
+      // D-04 已修复：selected 语义位于按钮节点自身，而非无 label 的父节点。
       expect(
-        selected.parent,
-        isSemantics(isSelected: true, hasSelectedState: true),
+        '当前会话'.allMatches(selected.label).length,
+        1,
+        reason: '会话标题在语义 label 中只应出现一次',
       );
-      // 缺陷：title 在 label 中重复两次（semanticLabel 与子 Text 未去重）。
-      expect('当前会话'.allMatches(selected.label).length, 2);
 
       final other = tester.getSemantics(
         find.byKey(const Key('session-item-session-2')),
@@ -107,22 +110,23 @@ void main() {
       expect(other, isSemantics(isButton: true, hasTapAction: true));
       expect(other.label, contains('历史会话'));
       expect(other, isNot(isSemantics(isSelected: true)));
-      expect(other.parent, isNot(isSemantics(isSelected: true)));
 
-      // 选中态不只靠颜色：当前会话带勾选图标，其他会话不带。
-      expect(
+      // 选中态不只靠颜色：当前会话标题加粗，且行左侧有选中指示条。
+      final selectedTitle = tester.widget<Text>(
         find.descendant(
           of: find.byKey(const Key('session-item-session-1')),
-          matching: find.byIcon(Icons.check_circle_outline),
+          matching: find.text('当前会话'),
         ),
-        findsOneWidget,
       );
-      expect(
+      final otherTitle = tester.widget<Text>(
         find.descendant(
           of: find.byKey(const Key('session-item-session-2')),
-          matching: find.byIcon(Icons.check_circle_outline),
+          matching: find.text('历史会话'),
         ),
-        findsNothing,
+      );
+      expect(
+        selectedTitle.style?.fontWeight,
+        isNot(otherTitle.style?.fontWeight),
       );
       handle.dispose();
     });
@@ -179,12 +183,12 @@ void main() {
           reason: entry.key,
         );
       }
-      // 风险等级：图标 + 文字 + 语义 label，不仅靠颜色。
-      final riskLabel = tr('gui.dialog.permission.risk.medium');
+      // 风险等级：图标 + 文字 + 语义 label，不仅靠颜色（新版风险横幅显示提示文案）。
+      final riskHint = tr('gui.dialog.permission.risk.medium.hint');
       expect(
         find.descendant(
           of: find.byType(PermissionDialog),
-          matching: find.text(riskLabel),
+          matching: find.text(riskHint),
         ),
         findsOneWidget,
       );
@@ -196,10 +200,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(
-          of: find.byType(PermissionDialog),
-          matching: find.bySemanticsLabel(riskLabel),
-        ),
+        find.bySemanticsLabel(riskHint),
         findsOneWidget,
       );
       handle.dispose();
@@ -289,12 +290,12 @@ void main() {
           isExpanded: false,
         ),
       );
-      // 缺陷：头部 label 重复拼接了可见标题与 Tooltip 文本（Bash ls 出现两次）。
+      // D-10 已修复：头部 label 只拼接一次摘要与状态，不再重复名称。
       expect(
         headerNode.label,
-        startsWith('Bash ls, ${tr('gui.chat.tool.status.success')}'),
+        'Bash ls, ${tr('gui.chat.tool.status.success')}',
       );
-      expect(headerNode.label, contains('\nBash ls'));
+      expect('Bash ls'.allMatches(headerNode.label).length, 1);
       expect(find.text(tr('gui.chat.tool.status.success')), findsOneWidget);
       expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
 
@@ -362,8 +363,8 @@ void main() {
     });
   });
 
-  group('已知缺陷（记录当前行为）', () {
-    testWidgets('ChatView 未渲染 ToolItem，对话中看不到工具卡片', (tester) async {
+  group('已修复缺陷回归', () {
+    testWidgets('ChatView 渲染 ToolItem，对话中显示工具卡片', (tester) async {
       final r = await pumpShell(tester);
       final binding = r.gateway.lastBinding!;
       binding.emitAll([
@@ -374,8 +375,14 @@ void main() {
       ]);
       await tester.pumpAndSettle();
       expect(r.controller.chat.items.whereType<ToolItem>(), hasLength(1));
-      // 缺陷：MessageTile 没有 ToolItem 分支，工具事件在 transcript 中空白。
-      expect(find.byType(ToolCard), findsNothing);
+      // D-01 已修复：MessageTile 渲染 ToolItem 分支，transcript 内出现工具卡片。
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('chat-list')),
+          matching: find.byType(ToolCard),
+        ),
+        findsOneWidget,
+      );
     });
   });
 }
