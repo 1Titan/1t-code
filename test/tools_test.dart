@@ -33,6 +33,29 @@ void main() {
     expect(r.content, contains('offset=3'));
   });
 
+  test('Write 落盘字节与传入 content 完全一致', () async {
+    for (final content in ['a\n', 'a', 'a\nb\n', 'a\nb', '', '\n', 'a\n\n']) {
+      final path = '${tmp.path}/exact.txt';
+      final r = await reg['Write']!.execute({'file_path': path, 'content': content}, ctx());
+      expect(r.isError, isFalse, reason: 'content=$content');
+      expect(File(path).readAsStringSync(), content, reason: 'content=$content');
+      expect(File(path).readAsBytesSync(), content.codeUnits, reason: 'content=$content');
+    }
+  });
+
+  test('Write 逐行回调进度', () async {
+    final events = <Map<String, dynamic>>[];
+    final ctx2 = ToolContext(
+      cwd: tmp.path,
+      cancel: CancelToken(),
+      onProgress: (e) async => events.add(e),
+    );
+    final r = await reg['Write']!.execute({'file_path': 'p.txt', 'content': 'a\nb\n'}, ctx2);
+    expect(r.isError, isFalse);
+    expect(events.map((e) => e['line']).toList(), [1, 2]);
+    expect(events.every((e) => e['total'] == 2 && e['phase'] == 'write'), isTrue);
+  });
+
   test('Read 不存在的文件返回错误结果而不是抛异常', () async {
     final r = await reg['Read']!.execute({'file_path': 'missing.txt'}, ctx());
     expect(r.isError, isTrue);

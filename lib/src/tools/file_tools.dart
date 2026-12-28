@@ -179,8 +179,7 @@ class WriteTool extends BaseTool {
     var written = 0;
     try {
       if (rawLines.isNotEmpty) {
-        final hasTrailingNewline = content.endsWith('\n');
-        final lastWriteIdx = hasTrailingNewline ? rawLines.length : rawLines.length - 1;
+        final lastWriteIdx = rawLines.length - 1;
         for (var i = 0; i < rawLines.length; i++) {
           if (ctx.cancel.isCancelled) {
             await sink.close();
