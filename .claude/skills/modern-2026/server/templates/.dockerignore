@@ -1,0 +1,39 @@
+# 用途：缩小镜像构建上下文并阻止版本库、密钥与本地产物进入构建上下文。
+# 生成位置：.dockerignore（与 Dockerfile 同目录；多 Dockerfile 时可用 <Dockerfile名>.dockerignore 覆盖）
+# 适用版本：所有 BuildKit 版本（Docker Engine 23+）；语法为 Go filepath.Match + Docker 扩展 `**`
+# 规范：../standards.md · 官方文档：https://docs.docker.com/build/building/context/#dockerignore-files
+# 占位符（应填什么 | 怎么取值 | 怎么验证）：
+#   <DEPENDENCY_DIR>  需要排除的依赖/产物目录名，每个目录各写一行（相对构建上下文根，与 Dockerfile 同名占位符取同一个值）| 如 node_modules、.venv、vendor、target；没有则删除本行 | docker buildx build --progress=plain --no-cache --target deps . > build.log 2>&1，grep 'transferring context' build.log 显示的上下文体积应远小于仓库体积；最终镜像中不得出现 .env、.git
+# 语法要点：`#` 仅在行首为注释，行内 # 不是注释；首尾 `/` 被忽略；`**` 匹配零到多层目录；命中多条规则时以最后一条为准，`!` 例外必须写在其排除规则之后。
+# Dockerfile 与 .dockerignore 本身始终发送给 builder（构建需要），但被排除后无法被 COPY/ADD 进镜像。
+
+.git
+**/.git
+.github
+.gitlab
+.gitignore
+.vscode
+.idea
+.claude
+.agent
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+<DEPENDENCY_DIR>
+dist
+build
+out
+coverage
+.cache
+*.log
+*.tmp
+tmp
+.DS_Store
+Thumbs.db
+docs
+README.md
+Dockerfile
+compose.yaml

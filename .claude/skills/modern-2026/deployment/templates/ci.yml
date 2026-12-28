@@ -1,0 +1,66 @@
+# 用途：PR 与 main 推送的强制 CI 门禁（静态检查 → 单测 → 审计 → 构建 → E2E，顶层只读权限）。
+# 生成到：.github/workflows/ci.yml
+# 占位符：<SETUP_TOOLCHAIN_AT_PINNED_VERSION_COMMAND> <INSTALL_FROZEN_LOCKFILE_COMMAND> <FORMAT_CHECK_COMMAND> <LINT_COMMAND> <TYPECHECK_COMMAND> <BOUNDARY_CHECK_COMMAND> <TEST_WITH_COVERAGE_COMMAND> <DEPENDENCY_AUDIT_COMMAND> <SECRET_SCAN_COMMAND> <BUILD_COMMAND> <ARTIFACT_SCAN_COMMAND> <E2E_TEST_COMMAND> <A11Y_TEST_COMMAND>
+# 规范：../standards.md
+# Action 使用 2026-12 核实的 commit SHA，注释为对应官方 Release；生成时按官方最新 Release 核对。
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup toolchain
+        run: <SETUP_TOOLCHAIN_AT_PINNED_VERSION_COMMAND>
+      - name: Install dependencies
+        run: <INSTALL_FROZEN_LOCKFILE_COMMAND>
+      - name: Format check
+        run: <FORMAT_CHECK_COMMAND>
+      - name: Lint
+        run: <LINT_COMMAND>
+      - name: Type check / static analysis
+        run: <TYPECHECK_COMMAND>
+      - name: Architecture boundaries
+        run: <BOUNDARY_CHECK_COMMAND>
+      - name: Tests with coverage
+        run: <TEST_WITH_COVERAGE_COMMAND>
+      - name: Dependency audit
+        run: <DEPENDENCY_AUDIT_COMMAND>
+      - name: Secret scan
+        run: <SECRET_SCAN_COMMAND>
+      - name: Build
+        run: <BUILD_COMMAND>
+      - name: Artifact scan
+        run: <ARTIFACT_SCAN_COMMAND>
+
+  e2e:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    needs: quality
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup toolchain
+        run: <SETUP_TOOLCHAIN_AT_PINNED_VERSION_COMMAND>
+      - name: Install dependencies
+        run: <INSTALL_FROZEN_LOCKFILE_COMMAND>
+      - name: End-to-end tests
+        run: <E2E_TEST_COMMAND>
+      - name: Accessibility audit
+        run: <A11Y_TEST_COMMAND>

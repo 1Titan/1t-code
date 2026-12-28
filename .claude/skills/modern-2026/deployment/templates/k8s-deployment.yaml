@@ -1,0 +1,111 @@
+# 用途：无状态服务 Deployment 基线（三类探针、非 root、只读根文件系统、资源限制、拓扑打散、优雅关闭）。
+# 生成到：deploy/k8s/deployment.yaml
+# 占位符：<APP_NAME> <IMAGE_REPOSITORY> <IMAGE_DIGEST> <CONTAINER_PORT> <CONFIG_MAP_NAME> <SECRET_NAME>
+# 规范：../standards.md
+# 加固：Pod 级 seccompProfile 已启用；集群支持 AppArmor 时必须在容器 securityContext 补 appArmorProfile.type: RuntimeDefault。
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: <APP_NAME>
+  labels:
+    app.kubernetes.io/name: <APP_NAME>
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5
+  minReadySeconds: 5
+  progressDeadlineSeconds: 300
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: <APP_NAME>
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: <APP_NAME>
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: <APP_NAME>
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: <APP_NAME>
+      containers:
+        - name: app
+          image: "<IMAGE_REPOSITORY>@sha256:<IMAGE_DIGEST>"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: <CONTAINER_PORT>
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: <CONFIG_MAP_NAME>
+            - secretRef:
+                name: <SECRET_NAME>
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 1
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

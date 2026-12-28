@@ -1,0 +1,71 @@
+# 用途：Dependabot 版本更新配置（按生态分组、冷却期、Conventional Commits 提交前缀）。
+# 生成到：.github/dependabot.yml（必须位于默认分支才生效）
+# 占位符：
+#   <PACKAGE_ECOSYSTEM>：必填，按项目锁文件 / manifest 填写一个生态的 YAML 取值，例如
+#     npm（同时覆盖 pnpm 与 yarn）、pip（poetry 也用 pip）、uv、bun、cargo、gomod、maven、gradle、
+#     nuget、bundler、composer、docker、docker-compose、terraform、github-actions、devcontainers、
+#     helm、swift、pub、mix、rust-toolchain、pre-commit 等，完整取值表见
+#     https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#package-ecosystem
+#     多生态时复制整个 updates 条目，每个条目只填一个生态；删除项目不使用的条目（如没有 Dockerfile 时删除 docker 条目）。
+# 规范：../../github.md
+# 说明：
+#   - 版本更新由本文件生效；Dependabot alerts 与 security updates 需在仓库 Settings → Security and quality 中开启，本文件无法开启。
+#   - cooldown 与 open-pull-requests-limit 只作用于版本更新；security updates 的并发 PR 上限固定为 10 且不可配置。
+#   - groups 按“第一个匹配的组”归类：minor-and-patch 在前、major 在后，避免 major 更新被并入 minor/patch 组。
+#   - commit-message.prefix 写 "chore" 并配合 include: "scope" 才会生成 "chore(deps): bump ..."；把 scope 写进 prefix 会重复成 "chore(deps)(deps): ..."。
+#   - 依赖文件不在仓库根时修改 directory；monorepo 的多个目录改用 directories 列表。
+# 生成后验证：
+#   1. YAML 语法：npx --yes prettier --check .github/dependabot.yml（或项目已有的 yamllint / prettier 等价命令）退出码为 0。
+#   2. 提交到默认分支后，在 Insights → Dependency graph → Dependabot 确认 “Last checked” 无配置错误，并点开 “Recent update jobs” 查看首次版本更新 job log。
+#   3. 确认仓库已开启 Dependabot alerts 与 Dependabot security updates（Settings → Security and quality）。
+
+version: 2
+updates:
+  - package-ecosystem: "<PACKAGE_ECOSYSTEM>"
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    labels: ["dependencies"]
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      major:
+        patterns: ["*"]
+        update-types: ["major"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    labels: ["dependencies"]
+    groups:
+      github-actions:
+        patterns: ["*"]
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    labels: ["dependencies"]
+    groups:
+      docker:
+        patterns: ["*"]

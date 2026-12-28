@@ -1,0 +1,67 @@
+# 用途：忽略依赖、构建产物、密钥、日志与本地编辑器文件。
+# 生成位置：仓库根目录 .gitignore
+# 占位符：无（按项目语言与工具链在对应分组追加模式，追加时按下方规则写独占一行注释）
+# 规范：../100k-quality-spec.md（语法：https://git-scm.com/docs/gitignore ）
+#
+# 语法与生效范围（gitignore 手册）：
+# - 只对未跟踪文件生效；已被跟踪的文件先 git rm --cached，再由本文件阻止重新加入。
+# - 同一文件内后出现的模式覆盖先出现的模式；! 取反无法重新包含“父目录已被忽略”的文件。
+# - 含 / 的模式（行首或行中）相对本文件所在目录；行尾 / 只匹配目录；* 不匹配 /；** 规则见手册。
+# - 注释必须独占一行（行首 #）；行内 # 不是注释，会成为模式的一部分。
+# - 锁文件必须提交，不得加入本文件。
+# 验证（在仓库根运行）：
+# - git check-ignore -q .env：退出码 0 表示 .env 被忽略。
+# - git check-ignore -q .env.example：退出码 1 表示 .env.example 未被忽略；git check-ignore -v .env.example 应输出命中的 !.env.example 取反规则。
+# - git check-ignore -q node_modules/：退出码 0 表示依赖目录被忽略。
+# - git ls-files -ci --exclude-standard：应无输出；有输出说明文件已被跟踪，需 git rm --cached。
+# - 已跟踪文件判断规则命中需加 --no-index；git status --ignored 列出当前被忽略项。
+
+# Node.js / 前端依赖与构建产物；非 JS 项目删除对应行。新增构建工具（Vite/Turborepo/Next/Nuxt 等）换输出目录时在此追加并验证。
+node_modules/
+dist/
+build/
+out/
+.turbo/
+.next/
+.nuxt/
+.cache/
+
+# Rust（target/）、Java/Maven（target/）、.NET（/obj/、/bin/）构建产物；仅对应语言项目保留。
+# /obj/ 与 /bin/ 带前导斜杠只忽略仓库根目录，避免误伤源码中同名的 src/bin/ 目录。
+target/
+/obj/
+/bin/
+
+# 依赖目录 vendor/；项目决定提交 vendor/（如离线构建的 Go 项目）时删除本行并在评审中说明。
+vendor/
+
+# Python 虚拟环境与字节码；均为本地产物，始终忽略。
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# 环境与密钥：.env 及所有变体都不提交，.env.example 必须提交。
+# !.env.example 能生效是因为父目录未被忽略；不要在本组上方加 .env*/ 之类的目录级规则。
+# 验证：git check-ignore -q .env 退出码 0；git check-ignore -v .env.example 输出 !.env.example（取反命中即未被忽略）。
+.env
+.env.*
+!.env.example
+
+# 日志与临时文件；只忽略未跟踪文件，已提交的示例日志需 git rm --cached。
+*.log
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db
+
+# 编辑器与 IDE 本地文件。.vscode/* 只忽略目录内子项，才能用 ! 保留推荐扩展；
+# 不要改成 .vscode/：目录整体被忽略后无法再用 ! 取反（父目录被忽略规则）。
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# 测试产物（Playwright 默认输出目录等）；禁止提交。
+test-results/
+playwright-report/
+coverage/

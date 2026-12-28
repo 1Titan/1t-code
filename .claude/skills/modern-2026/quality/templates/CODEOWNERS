@@ -1,0 +1,48 @@
+# 用途：按路径声明评审负责人，核心目录与 CI 配置的变更必须经对应负责人批准。
+# 生成位置：.github/CODEOWNERS
+# 占位符：<ORG>、<USERNAME>
+#   <ORG>：组织或顶层群组路径，不含 @，如 acme；取值：平台组织设置页的路径；验证：用它拼出的 @<ORG>/maintainers 等团队真实存在，团队对仓库可见且有 write 权限（GitLab 为项目成员或被邀请群组）。
+#   <USERNAME>：个人账号用户名，不含 @，如 octocat；取值：平台个人资料页；验证：该用户对仓库有显式 write 权限；个人仓库无组织时把全部 @<ORG>/maintainers 等团队写法改为 @<USERNAME>。
+# 规范：../../platforms/github.md、../100k-quality-spec.md
+#       GitHub：https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+#
+# GitHub 语法（本文件以此为准）：
+# - 查找顺序：.github/CODEOWNERS → 仓库根 CODEOWNERS → docs/CODEOWNERS，只用第一个找到的文件（本模板生成到 .github/CODEOWNERS）。
+# - 每行“模式 负责人...”；同一模式的多个负责人必须写在同一行，分写两行只有最后一行生效。
+# - 最后一个匹配的模式生效：默认规则 * 必须写在最前，越具体的规则越靠下。
+# - 不支持 ! 取反、[ ] 字符范围、\# 转义；路径区分大小写；语法错误的行会被整行忽略（仓库 CODEOWNERS 页面会高亮错误）。
+# - 负责人必须对仓库有显式 write 权限；团队必须可见且有 write 权限，写成 @org/team-name。
+# - 文件必须小于 3 MB；仅当分支保护/Ruleset 开启 “Require review from Code Owners” 后才强制生效。
+# - GitHub 支持行内 # 注释，但 GitLab 不支持，故本模板注释一律独占一行。
+#
+# GitLab 差异（需 Premium/Ultimate；生成到 GitLab 时复制为根目录 CODEOWNERS 或 .gitlab/CODEOWNERS 并按此调整）：
+# - 查找顺序：./CODEOWNERS、./docs/CODEOWNERS、./.gitlab/CODEOWNERS，只用第一个找到的；不读 .github/。
+# - 支持 [Section] 分段，段标题行可写该段默认负责人；^[Section] 为可选审批段，[Section][N] 指定审批数；可用 @@role 与邮箱。
+# - 每段内最后匹配生效；未分段规则同属默认段，默认段内同样最后匹配生效；同一文件可命中多个段，各段分别生效。
+# - 支持 ! 排除（GitLab 17.11+ 正式可用，段内生效，排除后同段内不能再包含）；不支持行内注释，且注释里出现的 @ 仍会被解析为负责人。
+# - 不以 / 开头的相对路径按 **/ 处理（匹配任意深度）；核心目录规则必须保留前导 /。
+# - 负责人须为项目成员（Developer/Maintainer/Owner 角色）或被邀请的群组；群组只含其直接成员。
+# - 按目标分支读取 CODEOWNERS；无匹配规则的文件不要求 Code Owner 审批，需要全覆盖时保留顶部 * 规则。
+#
+# 验证：
+# - 生成后：grep -nE '^[^#]*<[A-Z_]+>' .github/CODEOWNERS 应无输出（退出码 1）。
+# - GitHub：仓库 CODEOWNERS 页面无报错高亮；向核心目录提交测试 PR，确认 Reviewers 自动请求了对应负责人。
+# - GitLab：MR 页面的 Code Owners 区域显示对应审批人；受保护分支开启 Code Owner 审批后缺失审批无法合并。
+
+# 默认负责人（兜底）：何时必须改：初始化时替换为真实维护团队；团队名必须是本组织内可见且有 write 权限的团队。
+*                               @<ORG>/maintainers
+
+# 核心分层目录（对应规范的依赖分层）；何时必须改：目录名按项目实际分层调整，团队名换成真实存在的团队，不存在的目录删除该行。
+/src/domain/                    @<ORG>/domain-owners
+/src/application/               @<ORG>/application-owners
+/src/infrastructure/            @<ORG>/platform-owners
+/src/ui/                        @<ORG>/ui-owners
+
+# 架构决策与 CI 配置；何时必须改：路径按项目实际调整，团队名换成真实存在的团队，不存在的路径删除该行。
+/docs/adr/                      @<ORG>/architects
+# GitHub Actions 路径；GitLab 项目改为 /.gitlab-ci.yml 并追加 /.gitlab/ 规则。
+/.github/workflows/             @<ORG>/platform-owners
+
+# 保护本文件自身：GitHub 建议改为仓库所有者个人账号（@<USERNAME>），只有其能批准对本文件的修改；
+# 生成到 GitLab 时路径改为 /CODEOWNERS 或 /.gitlab/CODEOWNERS。
+/.github/CODEOWNERS             @<USERNAME>

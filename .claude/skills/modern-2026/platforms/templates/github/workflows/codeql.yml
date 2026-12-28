@@ -1,0 +1,63 @@
+# 用途：CodeQL 代码扫描（main 分支 push、PR 与每周定时）。
+# 生成到：.github/workflows/codeql.yml
+# 占位符：
+#   <CODEQL_LANGUAGE>：单个语言标识，取值 c-cpp | csharp | go | java-kotlin | javascript-typescript | python | ruby | rust | swift | actions（GitHub Actions 工作流）；
+#     多语言复制 include 条目，每个语言一条，可各自设置 build-mode。
+#   <CODEQL_BUILD_MODE>：none | autobuild | manual。
+#     - 解释型语言（javascript-typescript、python、ruby）只能填 none；actions（GitHub Actions 工作流）无需构建，按 GitHub 默认生成的工作流使用 none。
+#     - 编译型语言：c-cpp、csharp、rust 以及仅含 Java 的 java-kotlin 可用 none；go、含 Kotlin 的 java-kotlin、swift 不支持 none，填 autobuild 或 manual；
+#       autobuild 失败或需要最精确结果时填 manual，并在 init 与 analyze 之间插入项目构建步骤。
+#     - swift 必须把 runs-on 改为 macos-latest（Swift 分析不支持 Ubuntu runner）。
+# 规范：../../../github.md
+# 依赖：github/codeql-action 当前主版本 v4（v4.39.7 为 2026-12 核实的最新 v4 Release，对应 commit 536ab0cf61cdc964bbc218ac93b5274e7c297b2c）；
+#       actions/checkout 当前最新 v7.0.1（commit 3d3c42e5aac5ba805825da76410c181273ba90b1）。两者均固定到完整 commit SHA，
+#       升级时按 GitHub Release 同时替换 SHA 与行尾版本注释。
+# 生成后验证：
+#   1. 本地校验：actionlint .github/workflows/codeql.yml 退出码为 0（仅校验 YAML 语法可用 npx --yes prettier --check .github/workflows/codeql.yml）。
+#   2. 提交后：gh workflow view codeql.yml --yaml 确认 GitHub 已识别该工作流；gh run list -w codeql.yml 查看最近运行；gh run watch 跟踪当前运行。
+#   3. 运行成功后，在 Security and quality → Code scanning 查看告警与语言识别结果，或用 gh api repos/{owner}/{repo}/code-scanning/alerts 查询告警。
+#   4. 失败排查：提示 build-mode 与语言不兼容时按上方对应关系修改 <CODEQL_BUILD_MODE>；manual 模式缺少构建步骤时在 init 与 analyze 之间补齐。
+# 说明：
+#   - 顶层只读权限，security-events: write 仅提升到 analyze job；pull_request 触发时 GitHub 允许上传该 PR 的扫描结果。
+#   - 若仓库已启用 CodeQL default setup，需先在 Settings 中关闭，否则与 advanced setup 工作流冲突。
+
+name: codeql
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "23 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: "<CODEQL_LANGUAGE>"
+            build-mode: "<CODEQL_BUILD_MODE>"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+      # build-mode 为 manual 时，在此处插入项目构建步骤（如 make build、npm ci && npm run build），再执行 analyze。
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7

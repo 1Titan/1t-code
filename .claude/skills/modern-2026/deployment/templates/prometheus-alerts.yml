@@ -1,0 +1,90 @@
+# 用途：SLO 多窗口多燃烧率告警、延迟与实例存活告警、容器内存饱和度告警（含 runbook 链接）。
+# 生成到：deploy/observability/alerts.yml
+# 占位符：<SERVICE_NAME> <SLO_ERROR_BUDGET_RATIO> <LATENCY_SLO_THRESHOLD_SECONDS> <RUNBOOK_BASE_URL> <OWNER_TEAM>
+# 规范：../standards.md
+# 阈值按 99.9% 可用性 SLO（错误预算 0.001）与 Google SRE Workbook 表 5-9 的 14.4 / 6 / 1 倍燃烧率设置。
+groups:
+  - name: <SERVICE_NAME>-slo-recording
+    rules:
+      - record: slo:http_errors:ratio_rate5m
+        expr: sum by (job) (rate(http_requests_total{job="<SERVICE_NAME>",status=~"5.."}[5m])) / sum by (job) (rate(http_requests_total{job="<SERVICE_NAME>"}[5m]))
+      - record: slo:http_errors:ratio_rate30m
+        expr: sum by (job) (rate(http_requests_total{job="<SERVICE_NAME>",status=~"5.."}[30m])) / sum by (job) (rate(http_requests_total{job="<SERVICE_NAME>"}[30m]))
+      - record: slo:http_errors:ratio_rate1h
+        expr: sum by (job) (rate(http_requests_total{job="<SERVICE_NAME>",status=~"5.."}[1h])) / sum by (job) (rate(http_requests_total{job="<SERVICE_NAME>"}[1h]))
+      - record: slo:http_errors:ratio_rate6h
+        expr: sum by (job) (rate(http_requests_total{job="<SERVICE_NAME>",status=~"5.."}[6h])) / sum by (job) (rate(http_requests_total{job="<SERVICE_NAME>"}[6h]))
+      - record: slo:http_errors:ratio_rate3d
+        expr: sum by (job) (rate(http_requests_total{job="<SERVICE_NAME>",status=~"5.."}[3d])) / sum by (job) (rate(http_requests_total{job="<SERVICE_NAME>"}[3d]))
+
+  - name: <SERVICE_NAME>-slo-alerts
+    rules:
+      - alert: ErrorBudgetFastBurn
+        expr: |
+          slo:http_errors:ratio_rate1h{job="<SERVICE_NAME>"} > (14.4 * <SLO_ERROR_BUDGET_RATIO>)
+          and
+          slo:http_errors:ratio_rate5m{job="<SERVICE_NAME>"} > (14.4 * <SLO_ERROR_BUDGET_RATIO>)
+        labels:
+          severity: critical
+          team: "<OWNER_TEAM>"
+        annotations:
+          summary: "1 小时内燃烧 2% 错误预算（14.4x），5 分钟内仍在继续"
+          runbook_url: "<RUNBOOK_BASE_URL>/error-budget-fast-burn"
+
+      - alert: ErrorBudgetMediumBurn
+        expr: |
+          slo:http_errors:ratio_rate6h{job="<SERVICE_NAME>"} > (6 * <SLO_ERROR_BUDGET_RATIO>)
+          and
+          slo:http_errors:ratio_rate30m{job="<SERVICE_NAME>"} > (6 * <SLO_ERROR_BUDGET_RATIO>)
+        labels:
+          severity: critical
+          team: "<OWNER_TEAM>"
+        annotations:
+          summary: "6 小时内燃烧 5% 错误预算（6x），30 分钟内仍在继续"
+          runbook_url: "<RUNBOOK_BASE_URL>/error-budget-medium-burn"
+
+      - alert: ErrorBudgetSlowBurn
+        expr: |
+          slo:http_errors:ratio_rate3d{job="<SERVICE_NAME>"} > (1 * <SLO_ERROR_BUDGET_RATIO>)
+          and
+          slo:http_errors:ratio_rate6h{job="<SERVICE_NAME>"} > (1 * <SLO_ERROR_BUDGET_RATIO>)
+        labels:
+          severity: warning
+          team: "<OWNER_TEAM>"
+        annotations:
+          summary: "3 天内燃烧 10% 错误预算（1x），6 小时内仍在继续"
+          runbook_url: "<RUNBOOK_BASE_URL>/error-budget-slow-burn"
+
+      - alert: HighLatencyP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="<SERVICE_NAME>"}[5m]))) > <LATENCY_SLO_THRESHOLD_SECONDS>
+        for: 10m
+        labels:
+          severity: warning
+          team: "<OWNER_TEAM>"
+        annotations:
+          summary: "p95 延迟超过 SLO 阈值 10 分钟"
+          runbook_url: "<RUNBOOK_BASE_URL>/high-latency"
+
+      - alert: TargetDown
+        expr: up{job="<SERVICE_NAME>"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: "<OWNER_TEAM>"
+        annotations:
+          summary: "采集目标 {{ $labels.instance }} 不可达 2 分钟"
+          runbook_url: "<RUNBOOK_BASE_URL>/target-down"
+
+      - alert: ContainerMemoryNearLimit
+        expr: |
+          container_memory_working_set_bytes{container!=""}
+          /
+          (container_spec_memory_limit_bytes{container!=""} > 0)
+          > 0.9
+        for: 10m
+        labels:
+          severity: warning
+          team: "<OWNER_TEAM>"
+        annotations:
+          summary: "容器 {{ $labels.namespace }}/{{ $labels.pod }}/{{ $labels.container }} 内存工作集超过 limit 的 90%"
+          runbook_url: "<RUNBOOK_BASE_URL>/container-memory-high"
