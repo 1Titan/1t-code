@@ -668,10 +668,11 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
   /// Toggle Side Panel, as the title bars' toggles show it: shown where it
   /// gave way, it is asked for again. Of agents side by side, the focused
   /// one's.
-  void _toggleSidePanel() =>
-      _sidePanel.isShown && !_sidePanelHidden && !_sidePanel.givenWay
-      ? _sidePanel.hide()
-      : _sidePanel.show();
+  void _toggleSidePanel() {
+    _sidePanel.isShown && !_sidePanelHidden && !_sidePanel.givenWay
+        ? _sidePanel.hide()
+        : _sidePanel.show();
+  }
 
   /// Whether the side panel shows for [thread]: of agents side by side, its
   /// pane's own; else the window's, the focused agent's.
@@ -4121,7 +4122,8 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
           : _toggleTerminal,
       sidePanelShown:
           _sidePanel.isShown && !_sidePanelHidden && !_sidePanel.givenWay,
-      onToggleSidePanel: ide || (agent ?? _workspace.current) == null
+      onToggleSidePanel:
+          ide || (agent ?? _workspace.current) == null
           ? null
           : _toggleSidePanel,
       chatTools: ide || (!_toolsInPanes && _titleInHeader),
@@ -5109,7 +5111,10 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
     return store.commandFile(name, project: RemoteLocation.pathOf(location));
   }
 
-  FileLinkTarget _fileLinks(AgentThread thread, {required bool embedded}) {
+  FileLinkTarget _fileLinks(
+    AgentThread thread, {
+    required bool embedded,
+  }) {
     final (:files, :paths) = _projectFiles(thread);
     return FileLinkTarget(
       open: embedded
@@ -5358,7 +5363,9 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
       }
     }
     final grid = _workspace.grid;
-    if (grid.isEmpty) return _buildChat(showToggle: showToggle);
+    if (grid.isEmpty) {
+      return _buildChat(showToggle: showToggle);
+    }
     return ChatGridView(
       grid: grid,
       drag: _drag,
@@ -5785,7 +5792,8 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
             : null,
         onOpenChange: (change, original) =>
             _openChange(thread, change, original),
-        onOpenCode: (path, start, end) => _openCode(thread, path, start, end),
+        onOpenCode: (path, start, end) =>
+            _openCode(thread, path, start, end),
         fileLinks: _fileLinks(thread, embedded: embedded),
         followPlan: () => _windowInFront,
         onOpenTerminalTask: embedded
@@ -6036,7 +6044,9 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
   /// the files page, where it is edited (its cursor and selection with
   /// it); on the changes page, whose changes show.
   OpenEditor? _sidePanelEditor(AgentThread thread) {
-    if (!_sidePanelShownFor(thread) || _replacingChat) return null;
+    if (!_sidePanelShownFor(thread) || _replacingChat) {
+      return null;
+    }
     if (!_panesSidePanels &&
         !identical(_agentThread ?? _workspace.current, thread)) {
       return null;

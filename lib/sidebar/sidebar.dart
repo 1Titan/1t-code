@@ -3518,7 +3518,9 @@ class _SidebarState extends State<Sidebar>
 
   int get _archivedCount {
     final here = _here;
-    return _workspace.threads.where((t) => t.archived && here(t)).length;
+    return _workspace.threads
+        .where((t) => t.archived && here(t))
+        .length;
   }
 
   /// The archived toggle, when there are archived agents, an update's
@@ -3722,7 +3724,8 @@ class _SidebarState extends State<Sidebar>
   void _deleteArchived({bool Function(AgentThread thread)? where}) {
     final archived = [
       for (final thread in _workspace.threads)
-        if (thread.archived && (where ?? _here)(thread)) thread,
+        if (thread.archived && (where ?? _here)(thread))
+          thread,
     ];
     _delete(archived);
     if (_archivedCount == 0) _workspace.showArchived = false;
