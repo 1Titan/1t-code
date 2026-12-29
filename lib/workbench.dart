@@ -1747,10 +1747,17 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
     _openAgent(panes[((at < 0 ? 0 : at) + step) % panes.length]);
   }
 
-  void _newAgent() {
+  /// Opens a new conversation in [project], the current one by default.
+  /// With no folder at all it asks for one first, as the sidebar's New chat
+  /// button does.
+  void _newAgent([Project? project]) {
     _closeDrawer();
     _closeCustomize();
-    _focusChat(_workspace.create());
+    if (project == null && _workspace.projects.isEmpty) {
+      if (WindowControls.canPickDirectory) unawaited(_openFolder());
+      return;
+    }
+    _focusChat(_workspace.create(project: project));
   }
 
   /// The search palette, on its agents.
