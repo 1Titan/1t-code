@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:bao_remote/client.dart' show SshServer;
+import 'package:bao_remote/local.dart'
+    show ClaudeEnvironment;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show TextSelection;
 import 'package:path/path.dart' as p;
@@ -36,6 +39,7 @@ import 'chat_grid.dart';
 import 'editor_launcher.dart';
 import 'preference_store.dart';
 import 'project_workspace.dart';
+import 'session_watcher.dart';
 import 'temp_folder_stub.dart' if (dart.library.io) 'temp_folder_io.dart';
 import 'welcome.dart';
 
@@ -304,6 +308,20 @@ class AgentThread {
   DateTime? get runningSince => _runningSince;
   DateTime? _runningSince;
 
+  /// When its kept session's file was last written out here (e.g. by
+  /// BaoCode): shown as running for a moment after the last write.
+  DateTime? _externalActiveAt;
+
+  /// Until when writes to its session here are this app's own (its agent
+  /// running, or just stopped), not another program's.
+  DateTime? _localWritesUntil;
+
+  /// Whether another program was seen writing its session just now.
+  bool get externallyActive => switch (_externalActiveAt) {
+    final at? => DateTime.now().difference(at) < Workspace.externalActive,
+    null => false,
+  };
+
   /// The pending approval or question, without opening a closed session.
   InteractionRequest? get pendingInteraction => _session?.pendingInteraction;
 
@@ -333,6 +351,7 @@ class AgentThread {
       return ThreadStatus.needsInput;
     }
     if (session?.isStreaming ?? false) return ThreadStatus.running;
+    if (externallyActive) return ThreadStatus.running;
     if (unread) return ThreadStatus.unread;
     return ThreadStatus.idle;
   }
@@ -462,6 +481,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     this.workspaceDirectories = const ProjectWorkspaceDirectories(),
     ResumeAfterReset? resumes,
     this.welcome,
+    this.sessionWatchRoots,
   }) : _projects = [...projects],
        resumes = resumes ?? ResumeAfterReset.current,
        icons = icons ?? IconLibrary(),
@@ -494,6 +514,13 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
   /// What a new user is set up with, the first time: a folder to work in
   /// and the demo conversation there (see [_welcomeNew]). None, nothing.
   final Welcome? welcome;
+
+  /// Where session transcripts changed by other programs (BaoCode, Claude
+  /// Code in a terminal) are watched; null watches Claude Code's own
+  /// projects folder. Empty watches nothing. Under `flutter test` nothing is
+  /// watched unless this is given, so tests never see the machine's own
+  /// sessions.
+  final List<String> Function()? sessionWatchRoots;
 
   List<Project> get projects => List.unmodifiable(_projects);
   final List<Project> _projects;
@@ -626,6 +653,9 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       _ensureIdeChat(folder);
     }
     _restoreChatView();
+    // Changes made to the sessions out here (BaoCode, Claude Code in a
+    // terminal): listed, read anew and shown as they happen.
+    unawaited(_watchSessionFiles());
     if (!_disposed) resumes.resume = _resumeAfterReset;
     if (_selected == null && demo != null) {
       select(demo);
@@ -767,7 +797,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
   Future<void> _refresh() async {
     if (_loading) return;
     final before = _threads.length;
-    var goneOn = false;
+    var changed = false;
     for (final kernel in kernels) {
       final List<ProjectRecord> records;
       try {
@@ -785,13 +815,144 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
             ..insert(0, project);
         }
         for (final session in record.sessions) {
-          if (_noteGoneOn(session)) goneOn = true;
+          if (_noteGoneOn(session)) changed = true;
+          if (_noteKeptChanged(session)) changed = true;
           _addKept(kernel, project, session);
         }
       }
     }
-    if (_threads.length != before || goneOn) notifyListeners();
+    if (_threads.length != before || changed) notifyListeners();
     _reloadGoneOn();
+  }
+
+  /// Notes what changed in [record]'s kept session for the thread already
+  /// listing it — talked in, renamed, or titled out here (e.g. in BaoCode):
+  /// its time, its title unless named here, and a closed thread's last
+  /// message; whether anything shown changed.
+  bool _noteKeptChanged(SessionRecord record) {
+    var noted = false;
+    for (final thread in _threads) {
+      if (thread.record?.id != record.id) continue;
+      if (record.updatedAt.isAfter(thread.updatedAt)) {
+        thread.updatedAt = record.updatedAt;
+        noted = true;
+      }
+      if (!thread._named &&
+          !thread._titledByApp &&
+          _names[record.id] == null &&
+          record.title.isNotEmpty &&
+          record.title != thread._title) {
+        thread._title = record.title;
+        noted = true;
+      }
+      if (!thread.isOpen) {
+        final preview = plainUserMessagePreview(record.lastUserMessage);
+        if (preview != null && preview != thread._lastUserMessage) {
+          thread._lastUserMessage = preview;
+          noted = true;
+        }
+      }
+    }
+    return noted;
+  }
+
+  /// How long a session written by another program is shown as running
+  /// after its last change.
+  static const externalActive = Duration(seconds: 2);
+
+  /// How long after this app's own agent stops writing its session, writes
+  /// arriving are still taken for its own rather than another program's.
+  static const _localWriteLag = Duration(seconds: 3);
+
+  SessionFileWatcher? _sessionWatcher;
+  final Set<String> _watchedSessionRoots = {};
+  final Map<AgentThread, Timer> _externalActivityTimers = {};
+
+  /// Watches session transcript folders for changes made by other programs
+  /// (BaoCode, Claude Code in a terminal): new sessions are listed, titles
+  /// and previews updated, and conversations open here read anew as their
+  /// files grow.
+  Future<void> _watchSessionFiles() async {
+    if (_disposed) return;
+    final configured = sessionWatchRoots?.call();
+    if (configured == null && Platform.environment.containsKey('FLUTTER_TEST')) {
+      return;
+    }
+    final roots = <String>{};
+    if (configured != null) {
+      for (final root in configured) {
+        if (root.trim().isNotEmpty) roots.add(root);
+      }
+    } else {
+      try {
+        final config = await ClaudeEnvironment.configDir();
+        if (config.isNotEmpty) roots.add(p.join(config, 'projects'));
+      } on Object {
+        // No config folder to watch: sessions are still listed on resume.
+      }
+    }
+    // Sessions already listed, wherever their kernel keeps them.
+    for (final thread in _threads) {
+      final path = thread.record?.path;
+      if (path == null || path.isEmpty || RemoteLocation.isRemote(path)) {
+        continue;
+      }
+      final folder = p.dirname(path);
+      if (Directory(folder).existsSync()) roots.add(folder);
+    }
+    if (roots.isEmpty || _disposed) return;
+    final watcher = _sessionWatcher ??= SessionFileWatcher(
+      onChanged: _onSessionFilesChanged,
+    );
+    for (final root in roots) {
+      if (_watchedSessionRoots.add(p.normalize(root))) watcher.addRoot(root);
+    }
+  }
+
+  void _onSessionFilesChanged(Set<String> paths) {
+    if (_disposed || paths.isEmpty) return;
+    unawaited(_sessionsChangedElsewhere(paths));
+  }
+
+  /// Its session's file changed out here: listed anew (a new conversation,
+  /// a title or a preview), and one open here and idle read anew right away,
+  /// so what is said elsewhere shows as it is said.
+  Future<void> _sessionsChangedElsewhere(Set<String> paths) async {
+    if (_disposed) return;
+    final changed = {for (final path in paths) p.normalize(path)};
+    // New sessions, titles, previews and times first: the thread a newly
+    // started conversation gets is marked active below too.
+    await refresh();
+    if (_disposed) return;
+    final now = DateTime.now();
+    var noted = false;
+    for (final thread in [..._threads]) {
+      final path = thread.record?.path;
+      if (path == null || !changed.contains(p.normalize(path))) continue;
+      if (thread._localWritesUntil?.isAfter(now) ?? false) continue;
+      if (thread.isOpen) {
+        if (thread.session.isStreaming || !canReload(thread)) continue;
+        _markExternalActivity(thread, now);
+        reload(thread);
+        noted = true;
+      } else {
+        _markExternalActivity(thread, now);
+        noted = true;
+      }
+    }
+    if (noted && !_disposed) notifyListeners();
+  }
+
+  void _markExternalActivity(AgentThread thread, DateTime at) {
+    thread._externalActiveAt = at;
+    _externalActivityTimers.remove(thread)?.cancel();
+    _externalActivityTimers[thread] = Timer(externalActive, () {
+      _externalActivityTimers.remove(thread);
+      if (!_disposed && _threads.contains(thread)) {
+        thread._externalActiveAt = null;
+        notifyListeners();
+      }
+    });
   }
 
   /// Reads anew the ones talked in elsewhere since they were read here, as
@@ -4187,6 +4348,8 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     if (session.isStreaming) {
       thread._quietSince = null;
       thread._goneOnElsewhere = false;
+      // Its own agent writes its session file: not another program's.
+      thread._localWritesUntil = DateTime.now().add(_localWriteLag);
     } else {
       thread._quietSince ??= DateTime.now();
     }
@@ -5933,6 +6096,13 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
   @override
   void dispose() {
     _disposed = true;
+    _sessionWatcher?.dispose();
+    _sessionWatcher = null;
+    _watchedSessionRoots.clear();
+    for (final timer in _externalActivityTimers.values) {
+      timer.cancel();
+    }
+    _externalActivityTimers.clear();
     // Not done, then: nothing of them changed (see [_later]).
     for (final timer in _waiting) {
       timer.cancel();
