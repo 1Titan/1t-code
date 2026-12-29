@@ -171,7 +171,13 @@ enum OrchestratorEventType {
   resume,
   merge,
   kill,
-  close;
+  close,
+
+  /// Plan-first gate: `text` carries the JSON-encoded accepted plan.
+  plan,
+
+  /// QA review of a plan: `text` carries the JSON-encoded review record.
+  review;
 
   static OrchestratorEventType? parse(Object? raw) {
     if (raw is! String) return null;
@@ -195,6 +201,82 @@ enum OrchestratorLiveStatus {
   bool get isAlive => this != killed;
 }
 
+/// Role of an orchestrator member on the board.
+///
+/// Planners are read-only planning-phase members that draft and iterate on
+/// plan proposals (`orchestrator_plan`) and never edit code; workers are
+/// spawned after the plan is approved and implement the plan tasks.
+enum OrchestratorMemberRole {
+  worker,
+  planner,
+  qa;
+
+  static OrchestratorMemberRole parse(Object? raw) {
+    if (raw is String) {
+      switch (raw.trim().toLowerCase()) {
+        case 'planner':
+          return OrchestratorMemberRole.planner;
+        case 'qa':
+        case 'reviewer':
+          return OrchestratorMemberRole.qa;
+      }
+    }
+    return OrchestratorMemberRole.worker;
+  }
+}
+
+/// Whether `session_new` targets a read-only planning-phase member (planner
+/// or QA reviewer) that never edits code and holds no worktree.
+bool isReadOnlyPlanningRole(OrchestratorMemberRole role) =>
+    role == OrchestratorMemberRole.planner || role == OrchestratorMemberRole.qa;
+
+/// Whether a `session_new` request targets a planning-phase planner member.
+///
+/// Marked explicitly by `[planner]` / `role: planner` / `role=planner` /
+/// `规划型成员` / `规划成员` in the brief, or a name starting with `planner`
+/// (e.g. `planner-arch`) or equal to `规划者`/`规划师`.
+bool isPlannerSpawnRequest({String? requestedName, String? brief}) {
+  final text = (brief ?? '').toLowerCase();
+  if (RegExp(
+    r'\[\s*(?:planner|规划|规划师|规划者)\s*\]|'
+    r'role\s*[:=]\s*(?:planner|规划|规划师|规划者)|'
+    r'规划型成员|规划成员|架构规划|planner\b',
+  ).hasMatch(text)) {
+    return true;
+  }
+  final name = (requestedName ?? '').trim().toLowerCase();
+  if (name.isEmpty) return false;
+  return name.startsWith('planner') ||
+      name.startsWith('规划') ||
+      name.startsWith('架构师') ||
+      name == '规划者' ||
+      name == '规划师' ||
+      name == '架构';
+}
+
+/// Whether a `session_new` request targets a planning-phase QA reviewer.
+///
+/// Marked explicitly by `[qa]` / `[reviewer]` / `[评审]` / `role: qa` /
+/// `质检` / `质量编排` / `评审` in the brief, or a name starting with `qa`,
+/// `reviewer`, `质检`, `评审`, `质量`.
+bool isQaSpawnRequest({String? requestedName, String? brief}) {
+  final text = (brief ?? '').toLowerCase();
+  if (RegExp(
+    r'\[\s*(?:qa|reviewer?|质检|质量编排|质量评审|评审)\s*\]|'
+    r'role\s*[:=]\s*(?:qa|reviewer?|质检|质量编排|评审)|'
+    r'质检员|质量编排|质量评审|qa\s*(?:reviewer|评审|编排)|qa\s*review\b',
+  ).hasMatch(text)) {
+    return true;
+  }
+  final name = (requestedName ?? '').trim().toLowerCase();
+  if (name.isEmpty) return false;
+  return name.startsWith('qa') ||
+      name.startsWith('reviewer') ||
+      name.startsWith('质检') ||
+      name.startsWith('评审') ||
+      name.startsWith('质量');
+}
+
 /// One immutable event persisted as a single JSON line in `<key>.board.jsonl`.
 @immutable
 class OrchestratorEvent {
@@ -212,6 +294,7 @@ class OrchestratorEvent {
     this.worktreePath,
     List<String> filesOwned = const [],
     this.brief,
+    this.role,
     this.from,
     this.text,
     List<String> mentions = const [],
@@ -240,6 +323,10 @@ class OrchestratorEvent {
   final String? worktreePath;
   final List<String> filesOwned;
   final String? brief;
+
+  /// Member role for `spawn` events (`planner` / `worker`); null on legacy
+  /// and non-spawn events.
+  final String? role;
   final String? from;
   final String? text;
   final List<String> mentions;
@@ -270,6 +357,7 @@ class OrchestratorEvent {
     if (worktreePath != null) 'worktreePath': worktreePath,
     if (filesOwned.isNotEmpty) 'filesOwned': filesOwned,
     if (brief != null) 'brief': brief,
+    if (role != null) 'role': role,
     if (from != null) 'from': from,
     if (text != null) 'text': text,
     if (mentions.isNotEmpty) 'mentions': mentions,
@@ -319,6 +407,7 @@ class OrchestratorEvent {
       worktreePath: optStr(json['worktreePath']),
       filesOwned: stringList(json['filesOwned']),
       brief: optStr(json['brief']),
+      role: optStr(json['role']),
       from: optStr(json['from']),
       text: optStr(json['text']),
       mentions: stringList(json['mentions']),
@@ -360,6 +449,7 @@ class OrchestratorEvent {
       other.worktreePath == worktreePath &&
       listEquals(other.filesOwned, filesOwned) &&
       other.brief == brief &&
+      other.role == role &&
       other.from == from &&
       other.text == text &&
       listEquals(other.mentions, mentions) &&
@@ -384,6 +474,7 @@ class OrchestratorEvent {
     worktreePath,
     Object.hashAll(filesOwned),
     brief,
+    role,
     from,
     text,
     Object.hashAll(mentions),
@@ -512,6 +603,7 @@ class OrchestratorMemberView {
     this.worktreePath,
     List<String> filesOwned = const [],
     this.brief = '',
+    this.role = OrchestratorMemberRole.worker,
     required this.status,
     this.paused = false,
     this.taskDone = false,
@@ -539,7 +631,17 @@ class OrchestratorMemberView {
   final String? worktreePath;
   final List<String> filesOwned;
   final String brief;
+  final OrchestratorMemberRole role;
   final OrchestratorLiveStatus status;
+
+  /// Whether this member is a read-only planning-phase planner.
+  bool get isPlanner => role == OrchestratorMemberRole.planner;
+
+  /// Whether this member is a read-only QA reviewer (quality orchestration).
+  bool get isQa => role == OrchestratorMemberRole.qa;
+
+  /// Whether this member is read-only during planning (planner or QA).
+  bool get isReadOnlyPlanningMember => isReadOnlyPlanningRole(role);
   final bool paused;
   final bool taskDone;
   final bool merged;
@@ -574,6 +676,7 @@ class OrchestratorMemberView {
       other.worktreePath == worktreePath &&
       listEquals(other.filesOwned, filesOwned) &&
       other.brief == brief &&
+      other.role == role &&
       other.status == status &&
       other.paused == paused &&
       other.taskDone == taskDone &&
@@ -602,6 +705,7 @@ class OrchestratorMemberView {
     worktreePath,
     Object.hashAll(filesOwned),
     brief,
+    role,
     status,
     paused,
     taskDone,
@@ -804,23 +908,21 @@ class OrchestratorSnapshot {
   );
 }
 
-/// Maximum number of live (open, non-`paused`, non-`killed`) teammates an
-/// `isAll` broadcast may wake directly — including recently `[done]` teammates
-/// still open in memory so small teams keep natural all-hands sync.
-///
-/// Boards with more than [orchestratorAllBroadcastCap] live candidates first
-/// narrow to active (`!taskDone`) teammates; if active targets still exceed
-/// this cap, the broadcast fan-out is rejected so the caller addresses specific
-/// `@name` targets instead.
+/// Threshold (NOT a hard rejection cap) for `isAll` broadcasts: on teams with
+/// at most this many live teammates every live member (including recently
+/// `[done]` ones) is woken; on larger boards `@all` narrows to active
+/// (`!taskDone`) teammates and wakes ALL of them — large teams (e.g. the user
+/// asked for 20 workers) are never rejected.
 const int orchestratorAllBroadcastCap = 8;
 
 /// Delivery plan for an `isAll` broadcast across [members] (already projected
 /// with live `status` and `taskDone`).
 ///
-/// Always excludes [from], `killed`, `paused`, and `stopped` members. Live and
-/// active candidate counts are evaluated **before** removing
-/// [explicitMentions] so combining `@all` with `@name` on a large board cannot
-/// bypass [orchestratorAllBroadcastCap].
+/// Always excludes [from], `killed`, `paused`, and `stopped` members. Never
+/// rejects a broadcast: on large boards it wakes every active target (there is
+/// no hard fan-out cap — the user's requested worker count is always honored).
+/// Live and active candidate counts are evaluated **before** removing
+/// [explicitMentions].
 ({
   List<String> targetNames,
   List<String> skippedDone,
@@ -890,18 +992,20 @@ planOrchestratorBroadcast({
     }
   }
   if (active.length > orchestratorAllBroadcastCap) {
+    // Large active team (e.g. 20 workers): wake ALL active targets. There is
+    // no hard fan-out cap; `@all` is never rejected.
     return (
-      targetNames: const [],
-      skippedDone: skippedDone,
-      skippedStopped: skippedStopped,
-      skippedOverCap: [
+      targetNames: [
         for (final m in active)
           if (!explicitLower.contains(m.name.toLowerCase())) m.name,
       ],
+      skippedDone: skippedDone,
+      skippedStopped: skippedStopped,
+      skippedOverCap: const [],
       liveCandidateCount: live.length,
       activeCandidateCount: active.length,
-      narrowedToActive: false,
-      rejectedOverCap: true,
+      narrowedToActive: skippedDone.isNotEmpty,
+      rejectedOverCap: false,
     );
   }
   return (
@@ -1241,6 +1345,7 @@ class _MutableMember {
     this.worktreePath,
     List<String> filesOwned = const [],
     this.brief = '',
+    this.role = OrchestratorMemberRole.worker,
     required this.spawnSeq,
   }) : filesOwned = List<String>.of(filesOwned);
 
@@ -1254,6 +1359,7 @@ class _MutableMember {
   String? worktreePath;
   List<String> filesOwned;
   String brief;
+  OrchestratorMemberRole role;
   final int spawnSeq;
 
   bool killed = false;
@@ -1348,6 +1454,7 @@ OrchestratorSnapshot foldOrchestratorBoard(
                 normalizeOrchestratorScopePath(f),
           ],
           brief: event.brief?.trim() ?? '',
+          role: OrchestratorMemberRole.parse(event.role),
           spawnSeq: event.seq,
         );
         if (existing != null &&
@@ -1529,6 +1636,12 @@ OrchestratorSnapshot foldOrchestratorBoard(
           target.paused = false;
         }
 
+      case OrchestratorEventType.plan:
+      case OrchestratorEventType.review:
+        // Plans and QA reviews are consumed by OrchestratorRuntime (gate
+        // state); they do not create board messages or members here.
+        break;
+
       case OrchestratorEventType.close:
         closed = true;
         final closeText = (event.summary ?? event.text ?? '').trim();
@@ -1650,6 +1763,7 @@ OrchestratorSnapshot foldOrchestratorBoard(
         worktreePath: m.worktreePath,
         filesOwned: m.filesOwned,
         brief: m.brief,
+        role: m.role,
         status: status,
         paused: m.killed ? false : m.paused,
         taskDone: m.taskDone,
