@@ -1460,8 +1460,10 @@ class WorkspaceOrchestratorHost implements OrchestratorHostDelegate {
       final head = _runtime?.snapshot.head ?? 0;
       final prompt = trimmed.isNotEmpty
           ? trimmed
-          : 'Orchestration resumed (board head #$head). Continue coordinating '
-                'or call `board_read(status: true)` to inspect team status.';
+          : '<agent-message from="system">Orchestration resumed (board head '
+                '#$head). Continue coordinating or call '
+                '`board_read(status: true)` to inspect team status.'
+                '</agent-message>';
       final reminder = _runtime?.buildCoordinatorReminder();
       coord.session.send(
         ComposerMessage(text: prompt),
