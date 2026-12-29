@@ -13,6 +13,7 @@ import 'package:baocode/kernel/kernel_event.dart';
 import 'package:baocode/kernel/kernel_types.dart';
 import 'package:baocode/kernel/plugins/plugin_model_ref.dart';
 import 'package:baocode/orchestrator/orchestrator_host.dart';
+import 'package:baocode/orchestrator/orchestrator_plan.dart';
 import 'package:baocode/orchestrator/orchestrator_runtime.dart';
 import 'package:baocode/orchestrator/orchestrator_tools.dart';
 import 'package:baocode/usage/usage_ledger.dart';
@@ -23,6 +24,27 @@ import 'package:baocode/workspace/workspace.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+
+/// The plan-first gate requires a plan before any worker is spawned.
+Future<void> _submitTestPlan(OrchestratorRuntime runtime) async {
+  await runtime.submitPlan(
+    OrchestratorPlan(
+      goal: 'test goal',
+      architecture: 'test architecture',
+      plan: 'PLAN: single worker slice.',
+      spec: 'SPEC: worker implements slice with tests.',
+      tasks: const [
+        OrchestratorPlanTask(id: 'T1', title: 'worker slice', role: 'worker'),
+      ],
+    ),
+  );
+  await runtime.submitReview(
+    reviewer: 'qa-评审',
+    score: 90,
+    verdict: OrchestratorReviewVerdict.pass,
+  );
+  await runtime.approvePlan();
+}
 
 void main() {
   final launches = <ClaudeLaunch>[];
@@ -767,6 +789,7 @@ void main() {
       cwd: app,
     );
     runtime.enter();
+    await _submitTestPlan(runtime);
     addTearDown(() {
       runtime.dispose();
       OrchestratorRuntimeRegistry.clear();
@@ -905,6 +928,8 @@ void main() {
       );
       runtime1.enter();
       runtime2.enter();
+      await _submitTestPlan(runtime1);
+      await _submitTestPlan(runtime2);
       addTearDown(() {
         runtime1.dispose();
         runtime2.dispose();
