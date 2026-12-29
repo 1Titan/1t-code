@@ -91,9 +91,7 @@ class FakePptService extends PptService {
           index: i,
           title: '${m['title'] ?? ''}',
           subtitle: '${m['subtitle'] ?? ''}',
-          bullets: [
-            for (final b in (m['bullets'] as List? ?? const [])) '$b',
-          ],
+          bullets: [for (final b in (m['bullets'] as List? ?? const [])) '$b'],
           notes: '${m['notes'] ?? ''}',
         ),
       );
@@ -146,7 +144,8 @@ class FakePptService extends PptService {
         for (var i = 0; i < slides.length; i++) {
           final s = slides[i];
           String r(String v) => v.replaceAll(find, repl);
-          final has = s.title.contains(find) ||
+          final has =
+              s.title.contains(find) ||
               s.bullets.any((b) => b.contains(find)) ||
               s.notes.contains(find);
           if (has) {
@@ -169,7 +168,9 @@ class FakePptService extends PptService {
           PptSlide(
             index: pos,
             title: '${act['title'] ?? ''}',
-            bullets: [for (final b in (act['bullets'] as List? ?? const [])) '$b'],
+            bullets: [
+              for (final b in (act['bullets'] as List? ?? const [])) '$b',
+            ],
             notes: '${act['notes'] ?? ''}',
           ),
         );
@@ -187,7 +188,8 @@ class FakePptService extends PptService {
         summary = 'added slide at position $pos';
       case 'delete_slide':
         final idx = (act['slide'] as num).toInt();
-        if (slides.length <= 1) throw PptException('cannot delete the only slide');
+        if (slides.length <= 1)
+          throw PptException('cannot delete the only slide');
         slides.removeAt(idx - 1);
         for (var i = 0; i < slides.length; i++) {
           final s = slides[i];
@@ -223,16 +225,78 @@ class FakePptService extends PptService {
   }
 }
 
+/// Serializes PowerPoint COM work across test files: `flutter test` runs test
+/// files in parallel isolates, and concurrent PowerPoint automation makes COM
+/// fail with "The RPC server is unavailable" (0x800706BA). COM tests take
+/// this cross-process lock (an exclusively created lock file in the temp dir)
+/// for the duration of their COM calls.
+class PptComLock {
+  PptComLock._(this._file);
+
+  final File _file;
+
+  Future<void> release() async {
+    try {
+      if (_file.existsSync()) _file.deleteSync();
+    } catch (_) {
+      // Best effort: a stale lock is broken by age on the next acquire.
+    }
+  }
+}
+
+const _pptComLockPath = '1t-code-ppt-com.test.lock';
+const _pptComStaleAfter = Duration(minutes: 6);
+
+Future<PptComLock> acquirePptComLock({
+  Duration timeout = const Duration(minutes: 4),
+}) async {
+  final file = File(p.join(Directory.systemTemp.path, _pptComLockPath));
+  final watch = Stopwatch()..start();
+  while (true) {
+    try {
+      file.createSync(exclusive: true);
+      file.writeAsStringSync(
+        '${pid} ${DateTime.now().toIso8601String()}',
+        flush: true,
+      );
+      return PptComLock._(file);
+    } on FileSystemException {
+      try {
+        final age = DateTime.now().difference(file.lastModifiedSync());
+        if (age > _pptComStaleAfter) {
+          file.deleteSync();
+          continue;
+        }
+      } catch (_) {
+        // The holder released it between the create and the stat: retry.
+        continue;
+      }
+      if (watch.elapsed > timeout) {
+        throw StateError('Timed out waiting for the PPT COM test lock');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+    }
+  }
+}
+
+Future<T> withPptComLock<T>(
+  Future<T> Function() body, {
+  Duration timeout = const Duration(minutes: 4),
+}) async {
+  final lock = await acquirePptComLock(timeout: timeout);
+  try {
+    return await body();
+  } finally {
+    await lock.release();
+  }
+}
+
 /// Builds a simple outline with [count] slides titled `Slide N`.
 PptOutline makeOutline(String path, int count) => PptOutline(
   path: path,
   slides: [
     for (var i = 1; i <= count; i++)
-      PptSlide(
-        index: i,
-        title: '标题 $i',
-        bullets: ['要点 ${i}a', '要点 ${i}b'],
-      ),
+      PptSlide(index: i, title: '标题 $i', bullets: ['要点 ${i}a', '要点 ${i}b']),
   ],
   slideWidthEmu: 12192000,
   slideHeightEmu: 6858000,

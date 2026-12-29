@@ -10,6 +10,8 @@
 ///   (`List<ClaudeSdkTool>`, register with `ClaudeSdkTools.register`).
 library;
 
+export 'live/ppt_work_bus.dart';
+export 'live/ppt_work_controller.dart';
 export 'ppt/ppt_models.dart';
 export 'ppt/ppt_service.dart';
 export 'ppt/ppt_tools.dart';

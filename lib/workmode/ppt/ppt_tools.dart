@@ -6,7 +6,12 @@ import 'package:path/path.dart' as p;
 
 import '../../chat/chat_models.dart' show ToolKind;
 import '../../kernel/claude_code/claude_sdk_tools.dart';
+import '../live/ppt_work_bus.dart';
 import 'ppt_service.dart';
+
+/// Error shown when a tool call omits `path` and no PPT is open in the sidebar.
+const String kPptNoActivePathMessage =
+    '未打开 PPT：请先在侧边栏打开或新建演示文稿，或传入 path';
 
 /// Maximum slides rendered (and returned as images) by one tool call.
 const int kPptMaxRenderSlides = 8;
@@ -54,6 +59,7 @@ const String kPptToolDescription =
     'slides 为页码数组（从 1 开始），省略时渲染前 $kPptMaxRenderSlides 页；'
     '单次最多渲染 $kPptMaxRenderSlides 页，超出请分批用 slides 指定。'
     'width 为 PNG 宽度（默认 $kPptDefaultRenderWidth，高度按 16:9 计算）。\n'
+    'path 省略时使用侧边栏当前打开的 PPT。\n'
     '$_workflowRule 本工具为只读，不修改文件。';
 
 const String kPptEditToolDescription =
@@ -68,6 +74,7 @@ const String kPptEditToolDescription =
     'delete_slide=删除页（需 slide，至少保留 1 页）；'
     'set_title=只改某页标题（slide + title）；'
     'set_layout=调整某页版式（slide + layout：title|section|title_only|title_content|blank|two_content）。\n'
+    'path 省略时使用侧边栏当前打开的 PPT（create 除外，create 需指定新文件 path）。\n'
     '$_workflowRule '
     '编辑已有 PPT 时保留原模板/母版/字体/配色，做最小必要修改，禁止盲改或整页重排（除非用户明确要求）。'
     '本工具为写操作。';
@@ -77,7 +84,8 @@ const Map<String, dynamic> kPptToolSchema = {
   'properties': {
     'path': {
       'type': 'string',
-      'description': 'PPTX 文件路径（相对工作目录或绝对路径）',
+      'description':
+          'PPTX 文件路径（相对工作目录或绝对路径）；省略时使用侧边栏当前打开的 PPT',
     },
     'action': {
       'type': 'string',
@@ -97,7 +105,7 @@ const Map<String, dynamic> kPptToolSchema = {
       'description': 'PNG 宽度像素，默认 $kPptDefaultRenderWidth，高度按 16:9 计算',
     },
   },
-  'required': ['path', 'action'],
+  'required': ['action'],
   'additionalProperties': false,
 };
 
@@ -106,7 +114,9 @@ const Map<String, dynamic> kPptEditToolSchema = {
   'properties': {
     'path': {
       'type': 'string',
-      'description': 'PPTX 文件路径（create 时为要生成的新文件路径；其余为已有文件）',
+      'description':
+          'PPTX 文件路径（create 时为要生成的新文件路径；其余为已有文件）；'
+          '省略时使用侧边栏当前打开的 PPT',
     },
     'action': {
       'type': 'string',
@@ -158,7 +168,7 @@ const Map<String, dynamic> kPptEditToolSchema = {
       'description': '编辑后重新渲染 PNG 的宽度，默认 $kPptDefaultRenderWidth',
     },
   },
-  'required': ['path', 'action'],
+  'required': ['action'],
   'additionalProperties': false,
 };
 
@@ -168,6 +178,22 @@ String resolvePptPath(String cwd, String path) {
   if (raw.isEmpty) return raw;
   if (p.isAbsolute(raw)) return p.normalize(raw);
   return p.normalize(p.join(cwd, raw));
+}
+
+/// Effective `path` input: explicit `input['path']`, else the sidebar's
+/// currently open PPT from [PptWorkBus.activePath]. Null when neither exists.
+String? _resolveToolPath(Map<String, Object?> input, String cwd) {
+  final explicit = '${input['path'] ?? ''}'.trim();
+  if (explicit.isNotEmpty) return explicit;
+  final active = PptWorkBus.instance.activePath?.trim();
+  if (active != null && active.isNotEmpty) return active;
+  return null;
+}
+
+int? _parseSlideOrNull(Object? raw) {
+  if (raw == null) return null;
+  if (raw is num) return raw.toInt();
+  return int.tryParse('$raw'.trim());
 }
 
 List<int>? _parseSlides(Object? raw) {
@@ -317,9 +343,9 @@ Future<PptToolOutput> runPptView({
   required PptService service,
 }) async {
   try {
-    final rawPath = '${input['path'] ?? ''}'.trim();
-    if (rawPath.isEmpty) {
-      return const PptToolOutput(text: '缺少 path 参数（PPTX 文件路径）', isError: true);
+    final rawPath = _resolveToolPath(input, cwd);
+    if (rawPath == null) {
+      return const PptToolOutput(text: kPptNoActivePathMessage, isError: true);
     }
     final absPath = resolvePptPath(cwd, rawPath);
     final action = '${input['action'] ?? 'outline'}'.trim();
@@ -402,21 +428,86 @@ Future<PptToolOutput> runPptEdit({
   required Map<String, Object?> input,
   required PptService service,
 }) async {
+  final rawPath = _resolveToolPath(input, cwd);
+  if (rawPath == null) {
+    return const PptToolOutput(text: kPptNoActivePathMessage, isError: true);
+  }
+  final action = '${input['action'] ?? ''}'.trim();
+  final resolved = resolvePptPath(cwd, rawPath);
+  final bus = PptWorkBus.instance;
+  final reportedPath = action == 'create'
+      ? _createTargetPath(resolved)
+      : p.normalize(p.absolute(resolved));
+  final slideArg = _parseSlideOrNull(input['slide']);
+  final activityInput = <String, dynamic>{
+    for (final e in input.entries) e.key: e.value,
+  };
+  bus.reportActivity(
+    PptToolActivity(
+      phase: PptActivityPhase.started,
+      tool: 'ppt_edit',
+      path: reportedPath,
+      action: action,
+      slide: slideArg,
+      input: activityInput,
+    ),
+  );
+  PptToolOutput fail(String message) {
+    bus.reportActivity(
+      PptToolActivity(
+        phase: PptActivityPhase.completed,
+        tool: 'ppt_edit',
+        path: reportedPath,
+        action: action,
+        slide: slideArg,
+        input: activityInput,
+        ok: false,
+        message: message,
+      ),
+    );
+    return PptToolOutput(text: message, isError: true);
+  }
+
+  PptToolOutput succeed(
+    PptToolOutput out, {
+    int? page,
+    String? path,
+    String? message,
+  }) {
+    final edited = path ?? reportedPath;
+    bus.reportActivity(
+      PptToolActivity(
+        phase: PptActivityPhase.completed,
+        tool: 'ppt_edit',
+        path: edited,
+        action: action,
+        slide: slideArg,
+        input: activityInput,
+        ok: true,
+        message: message,
+        page: page,
+      ),
+    );
+    bus.reportFilesChanged(edited);
+    return out;
+  }
+
   try {
-    final rawPath = '${input['path'] ?? ''}'.trim();
-    if (rawPath.isEmpty) {
-      return const PptToolOutput(text: '缺少 path 参数（PPTX 文件路径）', isError: true);
-    }
-    final action = '${input['action'] ?? ''}'.trim();
     final width = _parseWidth(input['width']);
-    final resolved = resolvePptPath(cwd, rawPath);
 
     if (action == 'create') {
-      return await _runCreate(
+      final out = await _runCreate(
         service: service,
         resolvedPath: resolved,
         input: input,
         width: width,
+      );
+      if (out.isError) return fail(out.text);
+      return succeed(
+        out,
+        page: 1,
+        path: _createTargetPath(resolved),
+        message: '已创建演示文稿',
       );
     }
 
@@ -428,24 +519,19 @@ Future<PptToolOutput> runPptEdit({
       'set_title',
       'set_layout',
     }.contains(action)) {
-      return PptToolOutput(
-        text:
-            '不支持的 action: "$action"（可用: create, update_slide, replace_text, '
-            'add_slide, delete_slide, set_title, set_layout）',
-        isError: true,
+      return fail(
+        '不支持的 action: "$action"（可用: create, update_slide, replace_text, '
+        'add_slide, delete_slide, set_title, set_layout）',
       );
     }
 
     // Validate the target file up front (clear error before touching PowerPoint).
     final absPath = p.normalize(p.absolute(resolved));
     if (p.extension(absPath).toLowerCase() != '.pptx') {
-      return PptToolOutput(text: '不是 .pptx 文件: $absPath', isError: true);
+      return fail('不是 .pptx 文件: $absPath');
     }
     if (!File(absPath).existsSync()) {
-      return PptToolOutput(
-        text: 'PPT 文件不存在: $absPath（新建请用 action: create）',
-        isError: true,
-      );
+      return fail('PPT 文件不存在: $absPath（新建请用 action: create）');
     }
 
     int? readSlide() {
@@ -463,10 +549,7 @@ Future<PptToolOutput> runPptEdit({
       case 'update_slide':
         final slide = readSlide();
         if (slide == null) {
-          return const PptToolOutput(
-            text: 'update_slide 需要 slide 参数（页码，从 1 开始）',
-            isError: true,
-          );
+          return fail('update_slide 需要 slide 参数（页码，从 1 开始）');
         }
         actionMap['slide'] = slide;
         var any = false;
@@ -483,19 +566,13 @@ Future<PptToolOutput> runPptEdit({
           any = true;
         }
         if (!any) {
-          return const PptToolOutput(
-            text: 'update_slide 至少需要 title / bullets / notes 之一',
-            isError: true,
-          );
+          return fail('update_slide 至少需要 title / bullets / notes 之一');
         }
         break;
       case 'set_title':
         final slide = readSlide();
         if (slide == null || input['title'] == null) {
-          return const PptToolOutput(
-            text: 'set_title 需要 slide 与 title 参数',
-            isError: true,
-          );
+          return fail('set_title 需要 slide 与 title 参数');
         }
         actionMap['slide'] = slide;
         actionMap['title'] = '${input['title']}';
@@ -503,10 +580,7 @@ Future<PptToolOutput> runPptEdit({
       case 'replace_text':
         final find = '${input['find'] ?? ''}';
         if (find.isEmpty) {
-          return const PptToolOutput(
-            text: 'replace_text 需要非空的 find 参数',
-            isError: true,
-          );
+          return fail('replace_text 需要非空的 find 参数');
         }
         actionMap['find'] = find;
         actionMap['replace'] = '${input['replace'] ?? ''}';
@@ -534,7 +608,7 @@ Future<PptToolOutput> runPptEdit({
         if (afterRaw != null) {
           final n = afterRaw is num ? afterRaw.toInt() : int.tryParse('$afterRaw');
           if (n == null || n < 1) {
-            return PptToolOutput(text: 'afterSlide 参数无效: $afterRaw', isError: true);
+            return fail('afterSlide 参数无效: $afterRaw');
           }
           actionMap['afterSlide'] = n;
         }
@@ -542,10 +616,7 @@ Future<PptToolOutput> runPptEdit({
       case 'delete_slide':
         final slide = readSlide();
         if (slide == null) {
-          return const PptToolOutput(
-            text: 'delete_slide 需要 slide 参数（页码，从 1 开始）',
-            isError: true,
-          );
+          return fail('delete_slide 需要 slide 参数（页码，从 1 开始）');
         }
         actionMap['slide'] = slide;
         break;
@@ -553,10 +624,7 @@ Future<PptToolOutput> runPptEdit({
         final slide = readSlide();
         final layout = input['layout'];
         if (slide == null || layout == null) {
-          return const PptToolOutput(
-            text: 'set_layout 需要 slide 与 layout 参数',
-            isError: true,
-          );
+          return fail('set_layout 需要 slide 与 layout 参数');
         }
         actionMap['slide'] = slide;
         actionMap['layout'] = layout is num ? layout.toInt() : '$layout';
@@ -581,6 +649,7 @@ Future<PptToolOutput> runPptEdit({
 
     final summary = _describeEdit(action, actionMap, result, total);
     final noop = action == 'replace_text' && result.affectedSlides.isEmpty;
+    final page = affected.isEmpty ? null : affected.first;
 
     if (renderSlides.isEmpty) {
       final b = StringBuffer();
@@ -593,7 +662,13 @@ Future<PptToolOutput> runPptEdit({
         b.writeln();
         b.writeln('（没有可重新渲染的受影响页；如需确认版式请调用 ppt render。）');
       }
-      return PptToolOutput(text: b.toString().trimRight(), isError: noop);
+      if (noop) return fail(b.toString().trimRight());
+      return succeed(
+        PptToolOutput(text: b.toString().trimRight()),
+        page: page,
+        path: absPath,
+        message: summary,
+      );
     }
 
     final header = buildEditHeader(summary, affected, renderSlides.length);
@@ -608,14 +683,22 @@ Future<PptToolOutput> runPptEdit({
           '请仔细检查以上渲染图：文字是否溢出/重叠/截断、对齐与边距、字号层级与对比度是否正确；'
           '如有问题请继续用 ppt_edit 修改并再次查看，确认视觉无误后再结束。',
     );
-    return PptToolOutput(
-      text: out.text,
-      isError: out.isError,
-      images: out.images,
+    if (out.isError) return fail(out.text);
+    return succeed(
+      PptToolOutput(text: out.text, isError: out.isError, images: out.images),
+      page: page,
+      path: absPath,
+      message: summary,
     );
   } on PptException catch (e) {
-    return PptToolOutput(text: e.message, isError: true);
+    return fail(e.message);
   }
+}
+
+String _createTargetPath(String resolvedPath) {
+  var outAbs = p.normalize(p.absolute(resolvedPath));
+  if (p.extension(outAbs).toLowerCase() != '.pptx') outAbs = '$outAbs.pptx';
+  return outAbs;
 }
 
 String buildEditHeader(String summary, List<int> affected, int renderedCount) {
@@ -685,8 +768,7 @@ Future<PptToolOutput> _runCreate({
     return const PptToolOutput(text: 'create 的 outline 不能为空', isError: true);
   }
 
-  var outAbs = p.normalize(p.absolute(resolvedPath));
-  if (p.extension(outAbs).toLowerCase() != '.pptx') outAbs = '$outAbs.pptx';
+  final outAbs = _createTargetPath(resolvedPath);
   if (Directory(outAbs).existsSync()) {
     return PptToolOutput(text: '输出路径是目录: $outAbs', isError: true);
   }

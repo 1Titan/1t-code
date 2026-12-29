@@ -16458,4 +16458,77 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workModeSwitchedBack => 'Switched back to Coding mode';
+
+  @override
+  String get workSurfaceCoding => 'Code';
+
+  @override
+  String get workSurfaceWork => 'Work';
+
+  @override
+  String get workSurfaceToggleTooltip => 'Switch between coding and work';
+
+  @override
+  String get pptSidebarTitle => 'PPT workspace';
+
+  @override
+  String get pptSidebarEmpty =>
+      'Ask the model to create or edit a PPT in the chat, or use New/Open below';
+
+  @override
+  String get pptSidebarNew => 'New presentation';
+
+  @override
+  String get pptSidebarOpen => 'Open PPT…';
+
+  @override
+  String get pptSidebarClose => 'Close';
+
+  @override
+  String get pptSidebarRefresh => 'Refresh';
+
+  @override
+  String get pptSidebarTitleField => 'Title';
+
+  @override
+  String get pptSidebarBulletsField => 'Bullets (one per line)';
+
+  @override
+  String get pptSidebarNotesField => 'Notes';
+
+  @override
+  String get pptSidebarAddSlide => 'Add slide';
+
+  @override
+  String get pptSidebarDeleteSlide => 'Delete slide';
+
+  @override
+  String pptSidebarPage(int n) {
+    return 'Slide $n';
+  }
+
+  @override
+  String pptSidebarModelEditing(int n) {
+    return 'The model is editing slide $n…';
+  }
+
+  @override
+  String get pptSidebarSaving => 'Saving…';
+
+  @override
+  String get pptSidebarSaved => 'Saved and preview refreshed';
+
+  @override
+  String get pptSidebarHint =>
+      'The model edits the current PPT directly; every change is saved and previewed here';
+
+  @override
+  String pptSidebarOpenFailed(String error) {
+    return 'Could not open the presentation: $error';
+  }
+
+  @override
+  String pptSidebarSaveFailed(String error) {
+    return 'Save failed: $error';
+  }
 }

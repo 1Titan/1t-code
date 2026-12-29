@@ -130,6 +130,8 @@ import 'settings/pages/upstream_import_dialog.dart';
 import 'settings/settings_dialog.dart';
 import 'settings/shell_command_actions.dart';
 import 'sidebar/sidebar.dart';
+import 'sidebar/work_surface_toggle.dart' show syncWorkSurfaceSessions;
+import 'workmode/live/ppt_work_controller.dart';
 import 'theme/code_font.dart';
 import 'theme/codicons.dart';
 import 'icons/project_icon_view.dart';
@@ -340,6 +342,13 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
 
   /// Pointer and sidebar width when the resize drag began.
   ({double x, double width})? _dragOrigin;
+
+  /// The PPT work panel behind the sidebar's work surface; created with the
+  /// workbench and released with it.
+  final PptWorkController _pptController = PptWorkController();
+
+  /// Whether a post-frame session sync of the work surface is pending.
+  bool _workSurfaceSyncScheduled = false;
 
   /// Shown beside the chat (wide window), as asked; see [_sidebarDocked].
   bool _docked = true;
@@ -829,6 +838,19 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
     _workspace.addListener(_reloadedElsewhere);
     _workspace.addListener(_syncChatNavigation);
     _syncChatNavigation();
+    _workspace.addListener(_scheduleWorkSurfaceSync);
+    _scheduleWorkSurfaceSync();
+  }
+
+  /// Brings every open conversation to the workspace's work surface after the
+  /// frame that opened it (threads open their sessions lazily while built).
+  void _scheduleWorkSurfaceSync() {
+    if (_workSurfaceSyncScheduled) return;
+    _workSurfaceSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _workSurfaceSyncScheduled = false;
+      if (mounted) syncWorkSurfaceSessions(_workspace);
+    });
   }
 
   final ValueNotifier<({bool back, bool forward})> _chatNavigation =
@@ -1300,7 +1322,9 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
     _workspace.removeListener(_syncWorkspaceFolders);
     _workspace.removeListener(_reloadedElsewhere);
     _workspace.removeListener(_syncChatNavigation);
+    _workspace.removeListener(_scheduleWorkSurfaceSync);
     _chatNavigation.dispose();
+    _pptController.dispose();
     _givingWayTimer?.cancel();
     _sidePanel
       ..removeListener(_sidePanelChanged)
@@ -3873,6 +3897,7 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
       atRight: _sidebarAtRight,
       showTopBar: false,
       workspace: _workspace,
+      pptController: _pptController,
       current: agent,
       onSelect: agent == null ? null : _showInWindow,
       onNewAgent: agent == null

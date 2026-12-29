@@ -15514,4 +15514,75 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get workModeSwitchedBack => '已切回编程模式';
+
+  @override
+  String get workSurfaceCoding => '编程';
+
+  @override
+  String get workSurfaceWork => '工作';
+
+  @override
+  String get workSurfaceToggleTooltip => '切换编程/工作界面';
+
+  @override
+  String get pptSidebarTitle => 'PPT 工作台';
+
+  @override
+  String get pptSidebarEmpty => '在对话里让模型创建或修改 PPT，或点击下方新建/打开';
+
+  @override
+  String get pptSidebarNew => '新建演示文稿';
+
+  @override
+  String get pptSidebarOpen => '打开 PPT…';
+
+  @override
+  String get pptSidebarClose => '关闭';
+
+  @override
+  String get pptSidebarRefresh => '刷新';
+
+  @override
+  String get pptSidebarTitleField => '标题';
+
+  @override
+  String get pptSidebarBulletsField => '要点（每行一条）';
+
+  @override
+  String get pptSidebarNotesField => '备注';
+
+  @override
+  String get pptSidebarAddSlide => '添加页';
+
+  @override
+  String get pptSidebarDeleteSlide => '删除当前页';
+
+  @override
+  String pptSidebarPage(int n) {
+    return '第 $n 页';
+  }
+
+  @override
+  String pptSidebarModelEditing(int n) {
+    return '模型正在编辑第 $n 页…';
+  }
+
+  @override
+  String get pptSidebarSaving => '保存中…';
+
+  @override
+  String get pptSidebarSaved => '已保存并刷新预览';
+
+  @override
+  String get pptSidebarHint => '模型直接修改当前 PPT；每次修改自动保存并刷新预览';
+
+  @override
+  String pptSidebarOpenFailed(String error) {
+    return '无法打开演示文稿：$error';
+  }
+
+  @override
+  String pptSidebarSaveFailed(String error) {
+    return '保存失败：$error';
+  }
 }

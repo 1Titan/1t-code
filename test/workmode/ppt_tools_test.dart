@@ -23,6 +23,7 @@ void main() {
       outlines: {deckAbs: makeOutline(deckAbs, 2)},
     );
     File(deckAbs).writeAsBytesSync([]);
+    PptWorkBus.instance.setActivePath(null);
   });
   tearDown(() {
     if (tmp.existsSync()) tmp.deleteSync(recursive: true);
@@ -130,6 +131,7 @@ void main() {
         service: fake,
       );
       expect(noPath.isError, isTrue);
+      expect(noPath.text, contains('未打开 PPT'));
 
       final badAction = await runPptView(
         cwd: tmp.path,
@@ -430,7 +432,11 @@ void main() {
       expect(tools.every((t) => t.alwaysLoad), isTrue);
       expect(tools[0].kind, ToolKind.read);
       expect(tools[1].kind, ToolKind.edit);
-      expect(tools[0].inputSchema['required'], contains('path'));
+      // `path` is optional now: omitted means the sidebar's active PPT.
+      expect(tools[0].inputSchema['required'], isNot(contains('path')));
+      expect(tools[0].inputSchema['required'], contains('action'));
+      expect(tools[1].inputSchema['required'], isNot(contains('path')));
+      expect(tools[0].inputSchema['properties'], contains('path'));
       expect(tools[1].inputSchema['properties'], contains('outline'));
     });
 

@@ -10321,5 +10321,109 @@
   "workModeSwitchedBack": "Switched back to Coding mode",
   "@workModeSwitchedBack": {
     "description": "A brief notice after switching from work mode back to the agent (coding) mode."
+  },
+  "workSurfaceCoding": "Code",
+  "@workSurfaceCoding": {
+    "description": "Label of the coding surface in the work bench sidebar toggle."
+  },
+  "workSurfaceWork": "Work",
+  "@workSurfaceWork": {
+    "description": "Label of the work surface in the work bench sidebar toggle."
+  },
+  "workSurfaceToggleTooltip": "Switch between coding and work",
+  "@workSurfaceToggleTooltip": {
+    "description": "Tooltip of the sidebar switch between the coding and work surfaces."
+  },
+  "pptSidebarTitle": "PPT workspace",
+  "@pptSidebarTitle": {
+    "description": "Title of the PPT workspace sidebar."
+  },
+  "pptSidebarEmpty": "Ask the model to create or edit a PPT in the chat, or use New/Open below",
+  "@pptSidebarEmpty": {
+    "description": "Empty state of the PPT workspace sidebar."
+  },
+  "pptSidebarNew": "New presentation",
+  "@pptSidebarNew": {
+    "description": "Button that creates a new PPT presentation."
+  },
+  "pptSidebarOpen": "Open PPT…",
+  "@pptSidebarOpen": {
+    "description": "Button that opens an existing PPT presentation."
+  },
+  "pptSidebarClose": "Close",
+  "@pptSidebarClose": {
+    "description": "Button that closes the PPT workspace sidebar."
+  },
+  "pptSidebarRefresh": "Refresh",
+  "@pptSidebarRefresh": {
+    "description": "Button that refreshes the PPT preview."
+  },
+  "pptSidebarTitleField": "Title",
+  "@pptSidebarTitleField": {
+    "description": "Label of the slide title field."
+  },
+  "pptSidebarBulletsField": "Bullets (one per line)",
+  "@pptSidebarBulletsField": {
+    "description": "Label of the slide bullets field."
+  },
+  "pptSidebarNotesField": "Notes",
+  "@pptSidebarNotesField": {
+    "description": "Label of the slide notes field."
+  },
+  "pptSidebarAddSlide": "Add slide",
+  "@pptSidebarAddSlide": {
+    "description": "Button that adds a slide to the presentation."
+  },
+  "pptSidebarDeleteSlide": "Delete slide",
+  "@pptSidebarDeleteSlide": {
+    "description": "Button that deletes the current slide."
+  },
+  "pptSidebarPage": "Slide {n}",
+  "@pptSidebarPage": {
+    "description": "Label of slide number {n}.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pptSidebarModelEditing": "The model is editing slide {n}…",
+  "@pptSidebarModelEditing": {
+    "description": "Shown while the model edits slide {n}.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pptSidebarSaving": "Saving…",
+  "@pptSidebarSaving": {
+    "description": "Shown while the PPT is being saved."
+  },
+  "pptSidebarSaved": "Saved and preview refreshed",
+  "@pptSidebarSaved": {
+    "description": "Shown after the PPT was saved and the preview refreshed."
+  },
+  "pptSidebarHint": "The model edits the current PPT directly; every change is saved and previewed here",
+  "@pptSidebarHint": {
+    "description": "Hint at the bottom of the PPT workspace sidebar."
+  },
+  "pptSidebarOpenFailed": "Could not open the presentation: {error}",
+  "@pptSidebarOpenFailed": {
+    "description": "Error shown when a presentation cannot be opened.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "pptSidebarSaveFailed": "Save failed: {error}",
+  "@pptSidebarSaveFailed": {
+    "description": "Error shown when saving the presentation fails.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   }
 }

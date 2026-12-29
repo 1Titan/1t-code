@@ -16488,4 +16488,78 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get workModeSwitchedBack => 'Đã chuyển lại chế độ lập trình';
+
+  @override
+  String get workSurfaceCoding => 'Lập trình';
+
+  @override
+  String get workSurfaceWork => 'Làm việc';
+
+  @override
+  String get workSurfaceToggleTooltip =>
+      'Chuyển giữa giao diện lập trình và làm việc';
+
+  @override
+  String get pptSidebarTitle => 'Bảng làm việc PPT';
+
+  @override
+  String get pptSidebarEmpty =>
+      'Hãy nhờ mô hình tạo hoặc sửa PPT trong cuộc trò chuyện, hoặc nhấn Tạo mới/Mở bên dưới';
+
+  @override
+  String get pptSidebarNew => 'Bài trình chiếu mới';
+
+  @override
+  String get pptSidebarOpen => 'Mở PPT…';
+
+  @override
+  String get pptSidebarClose => 'Đóng';
+
+  @override
+  String get pptSidebarRefresh => 'Làm mới';
+
+  @override
+  String get pptSidebarTitleField => 'Tiêu đề';
+
+  @override
+  String get pptSidebarBulletsField => 'Ý chính (mỗi dòng một ý)';
+
+  @override
+  String get pptSidebarNotesField => 'Ghi chú';
+
+  @override
+  String get pptSidebarAddSlide => 'Thêm trang';
+
+  @override
+  String get pptSidebarDeleteSlide => 'Xóa trang hiện tại';
+
+  @override
+  String pptSidebarPage(int n) {
+    return 'Trang $n';
+  }
+
+  @override
+  String pptSidebarModelEditing(int n) {
+    return 'Mô hình đang chỉnh sửa trang $n…';
+  }
+
+  @override
+  String get pptSidebarSaving => 'Đang lưu…';
+
+  @override
+  String get pptSidebarSaved => 'Đã lưu và làm mới bản xem trước';
+
+  @override
+  String get pptSidebarHint =>
+      'Mô hình chỉnh sửa trực tiếp PPT hiện tại; mỗi thay đổi được tự động lưu và làm mới bản xem trước';
+
+  @override
+  String pptSidebarOpenFailed(String error) {
+    return 'Không thể mở bản trình chiếu: $error';
+  }
+
+  @override
+  String pptSidebarSaveFailed(String error) {
+    return 'Lưu thất bại: $error';
+  }
 }

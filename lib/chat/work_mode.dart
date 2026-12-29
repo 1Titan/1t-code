@@ -35,6 +35,14 @@ const KernelOption kDefaultWorkModeOption = KernelOption(
 bool hasNativeWorkMode(List<KernelOption> options) =>
     options.any((option) => option.id == kWorkModeId);
 
+/// [options] without work mode: the composer no longer offers work mode in
+/// its mode picker (the sidebar toggle switches the work surface instead,
+/// whether the kernel lists `work` or not).
+List<KernelOption> withoutWorkModeOption(List<KernelOption> options) => [
+  for (final option in options)
+    if (option.id != kWorkModeId) option,
+];
+
 /// [options] with work mode present, placed right after programming mode
 /// (`agent`), so Shift+Tab moves straight from programming to work mode:
 /// `agent → work → ask → plan`.

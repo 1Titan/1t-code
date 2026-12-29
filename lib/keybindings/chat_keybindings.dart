@@ -94,6 +94,11 @@ abstract final class ChatCommandIds {
   static const search = 'baocode.chat.search';
   static const openIde = 'baocode.chat.openIde';
 
+  // Switch interfaces independently of the focused conversation.
+  static const surfaceAgent = 'baocode.surface.agent';
+  static const surfaceWork = 'baocode.surface.work';
+  static const surfaceIde = 'baocode.surface.ide';
+
   /// The side panel at the right of the conversations: the focused
   /// agent's changes and the files opened from its conversation.
   static const toggleSidePanel = 'baocode.chat.toggleSidePanel';

@@ -7,6 +7,8 @@ import 'package:baocode/workmode/workmode.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import 'ppt_test_support.dart' show withPptComLock;
+
 /// Skip reason for tests that need real Microsoft PowerPoint.
 final String? kNoPowerPointSkip =
     Platform.isWindows && PptService.detectPowerPoint()
@@ -207,7 +209,9 @@ void main() {
           encoding: utf8,
         );
       final outPptx = p.join(tmp.path, 'real.pptx');
-      final summary = await service.create(outlineJson.path, outPptx);
+      final summary = await withPptComLock(
+        () => service.create(outlineJson.path, outPptx),
+      );
       expect(summary, contains('2 页'));
       expect(File(outPptx).existsSync(), isTrue);
 
@@ -221,5 +225,6 @@ void main() {
       expect(outline.aspectRatio, '16:9');
     },
     skip: kNoPowerPointSkip,
+    timeout: const Timeout(Duration(minutes: 3)),
   );
 }

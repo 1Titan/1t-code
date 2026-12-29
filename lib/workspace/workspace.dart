@@ -42,6 +42,9 @@ import 'welcome.dart';
 /// The arrangement of the project and its conversation in the window.
 enum WorkspaceLayout { chat, ide }
 
+/// The top-level interface shown by the workspace.
+enum WorkspaceSurface { agent, work, ide }
+
 /// A directory agents work in: on this machine, or on a host reached over
 /// SSH ([host]), its [path] then a location (see [RemoteLocation]).
 class Project {
@@ -1658,6 +1661,24 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
   }
 
   // --- Preferences ------------------------------------------------------------
+
+  /// The interface selected by the current layout and chat surface.
+  WorkspaceSurface get surface => _layout == WorkspaceLayout.ide
+      ? WorkspaceSurface.ide
+      : _workSurface
+      ? WorkspaceSurface.work
+      : WorkspaceSurface.agent;
+
+  /// Selects an interface, keeping the chat surface as return memory in IDE.
+  Future<void> setSurface(WorkspaceSurface surface) async {
+    if (surface == WorkspaceSurface.ide) {
+      layout = WorkspaceLayout.ide;
+      return;
+    }
+    final updated = setWorkSurface(surface == WorkspaceSurface.work);
+    layout = WorkspaceLayout.chat;
+    await updated;
+  }
 
   WorkspaceLayout get layout => _layout;
   WorkspaceLayout _layout = WorkspaceLayout.chat;
@@ -3740,6 +3761,9 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       _preferredEditor = editor;
     }
     _paneTabs = kept['paneTabs'] == true;
+    _workSurface = kept['ui'] is Map
+        ? (kept['ui'] as Map)['workSurface'] == true
+        : kept['workSurface'] == true;
     if (kept['layout'] == WorkspaceLayout.ide.name) {
       _layout = WorkspaceLayout.ide;
     }
@@ -3949,6 +3973,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       'editor': _preferredEditor.name,
       'layout': _layout.name,
       if (_paneTabs) 'paneTabs': true,
+      'ui': {'workSurface': _workSurface},
       'settings': _settings,
       if (_hostModels.isNotEmpty) 'hostModels': _hostModels,
       'contextPicks': 1,
@@ -4626,6 +4651,17 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
 
   /// Whether a pane shows the agents under it as tabs above its
   /// conversation, rather than behind a layers button.
+  /// Whether the work surface (PPT sidebar) is switched on, replacing the
+  /// regular sidebar until switched off. Persisted under `ui.workSurface`.
+  bool get isWorkSurface => _workSurface;
+  bool _workSurface = false;
+  Future<void> setWorkSurface(bool value) async {
+    if (value == _workSurface) return;
+    _workSurface = value;
+    notifyListeners();
+    _save();
+  }
+
   bool get paneTabs => _paneTabs;
   bool _paneTabs = false;
   set paneTabs(bool tabs) {

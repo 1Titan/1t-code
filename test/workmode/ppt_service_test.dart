@@ -5,6 +5,8 @@ import 'package:baocode/workmode/workmode.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import 'ppt_test_support.dart' show PptComLock, acquirePptComLock;
+
 final String? kNoPowerPointSkip =
     Platform.isWindows && PptService.detectPowerPoint()
     ? null
@@ -105,8 +107,14 @@ void main() {
   group('PptService (PowerPoint COM)', () {
     late PptService service;
     late String deckPath;
+    PptComLock? comLock;
+    tearDown(() async {
+      await comLock?.release();
+      comLock = null;
+    });
 
     setUp(() async {
+      comLock = await acquirePptComLock();
       service = PptService(tempRoot: tmp);
       deckPath = p.join(tmp.path, 'deck.pptx');
       final outlineJson = File(p.join(tmp.path, 'outline.json'))
@@ -161,7 +169,7 @@ void main() {
       expect(only2.single.slide, 2);
       expect(only2.single.width, 960);
       expect(only2.single.height, 540);
-    });
+    }, timeout: const Timeout(Duration(minutes: 3)));
 
     test('edit update_slide changes text and re-render differs', () async {
       final before = await service.outline(deckPath);
@@ -189,7 +197,7 @@ void main() {
       expect(afterPng.single.bytes.length, greaterThan(5 * 1024));
       expect(afterPng.single.bytes, isNot(equals(beforePng.single.bytes)));
       expect(File(afterPng.single.path).existsSync(), isTrue);
-    });
+    }, timeout: const Timeout(Duration(minutes: 3)));
 
     test('edit replace_text / add_slide / delete_slide / set_layout', () async {
       // replace_text
@@ -248,7 +256,7 @@ void main() {
       outline = await service.outline(deckPath);
       expect(outline.slideCount, 2);
       expect(outline.slides[1].title, '核心要点');
-    });
+    }, timeout: const Timeout(Duration(minutes: 3)));
 
     test('edit errors: bad slide index, bad action, no match replace', () async {
       final badSlide = await service.writeTempJson({
@@ -277,6 +285,6 @@ void main() {
       // Deck is unchanged and still readable.
       final outline = await service.outline(deckPath);
       expect(outline.slideCount, 2);
-    });
+    }, timeout: const Timeout(Duration(minutes: 3)));
   }, skip: kNoPowerPointSkip);
 }

@@ -58,9 +58,12 @@ import '../workspace/title_bar_double_click.dart';
 import '../workspace/window_controls.dart';
 import '../workspace/workspace.dart';
 import '../workspace/workspace_dialog.dart';
+import '../workmode/live/ppt_work_controller.dart';
+import '../workmode/ui/ppt_sidebar.dart';
 import 'sidebar_attention.dart';
 import 'sidebar_menu.dart';
 import 'sidebar_times.dart';
+import 'work_surface_toggle.dart';
 import '../theme/svg_icons.dart';
 
 enum SidebarGrouping {
@@ -335,7 +338,13 @@ class Sidebar extends StatefulWidget {
     this.surface,
     this.atRight = false,
     this.showTopBar = true,
+    this.pptController,
   });
+
+  /// The PPT work panel shown in place of the conversation list and nav rows
+  /// while the work surface is on (`Workspace.isWorkSurface`). None keeps
+  /// the regular sidebar even on the work surface.
+  final PptWorkController? pptController;
 
   /// Under it: [AppColors.sidebarSurface] by default; none where the
   /// window's own color is under it already.
@@ -1532,6 +1541,8 @@ class _SidebarState extends State<Sidebar>
         _ensureRows();
         final host = _workspace.sidebarHost;
         final needsFolder = _workspace.sidebarProjectsHere.isEmpty;
+        final workSurface =
+            _workspace.isWorkSurface && widget.pptController != null;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1539,6 +1550,19 @@ class _SidebarState extends State<Sidebar>
             // window_header/), which is where this row would have been.
             if (!WindowControls.drawsHeader && widget.showTopBar)
               _buildTopBar(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                8,
+                AppMetrics.contentInset,
+                8,
+                0,
+              ),
+              child: WorkSurfaceToggle(
+                work: _workspace.isWorkSurface,
+                onChanged: (work) =>
+                    unawaited(applyWorkSurface(_workspace, work)),
+              ),
+            ),
             _folderDrop(
               target: _FolderDropTarget.newChat,
               enabled:
@@ -1568,6 +1592,28 @@ class _SidebarState extends State<Sidebar>
                 ),
               ),
             ),
+            if (workSurface) ...[
+              // The work surface: the PPT panel above a compact list of the
+              // project's conversations, so the chat stays reachable.
+              Expanded(
+                flex: 3,
+                child: PptWorkSidebar(controller: widget.pptController!),
+              ),
+              _buildWorkThreadsHeader(),
+              Expanded(
+                flex: 2,
+                child: _folderDrop(
+                  target: _FolderDropTarget.list,
+                  enabled:
+                      (_grouping == SidebarGrouping.project ||
+                          _grouping == SidebarGrouping.folders) &&
+                      _workspace.listsHost(null),
+                  margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  borderRadius: BorderRadius.circular(Islands.controlRadius),
+                  child: _buildList(),
+                ),
+              ),
+            ] else ...[
             if (widget.onPlugins case final plugins?)
               _NavRow(
                 icon: Codicons.extensions,
@@ -1631,12 +1677,31 @@ class _SidebarState extends State<Sidebar>
                 child: _buildList(),
               ),
             ),
+            ],
             _buildFooter(),
           ],
         );
       },
     );
   }
+
+  /// Heading over the compact conversations list under the PPT panel in the
+  /// work surface.
+  Widget _buildWorkThreadsHeader() => Container(
+    margin: const EdgeInsets.only(top: 4),
+    padding: const EdgeInsets.fromLTRB(14, 8, 10, 2),
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: AppColors.border)),
+    ),
+    child: Text(
+      context.l10n.sidebarAgents,
+      style: TextStyle(
+        color: AppColors.textMuted,
+        fontSize: 11.5,
+        fontWeight: FontWeight.w500,
+      ),
+    ),
+  );
 
   /// Under the window's traffic lights; aligned with the IDE's sidebar toggle
   /// right next to the traffic lights on the left (both docked and drawer), or

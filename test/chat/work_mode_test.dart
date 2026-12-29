@@ -1,6 +1,8 @@
-// Work mode (工作模式 · PPT-first): switching between programming mode
-// (`agent`) and work mode (`work`), the per-turn PPT notes injected into
-// `KernelTurn.notes`, and the composer's mode picker entry.
+// Work mode (工作模式 · PPT-first): the sidebar work surface
+// (`ChatSession.setWorkSurface`) drives `isWorkMode` and the per-turn PPT
+// notes injected into `KernelTurn.notes`, while the composer's mode picker no
+// longer offers work mode. Legacy local-overlay behaviour is kept for
+// kernels whose modes still carry `work`.
 
 import 'dart:async';
 
@@ -15,6 +17,7 @@ import 'package:baocode/l10n/l10n.dart';
 import 'package:baocode/orchestrator/orchestrator_runtime.dart';
 import 'package:baocode/theme/app_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _ModeSource implements KernelChoiceSource {
@@ -37,12 +40,11 @@ class _ModeSource implements KernelChoiceSource {
 }
 
 class _FakeWorkKernel implements AgentKernel, SelectsMode {
-  _FakeWorkKernel(this.descriptor, {required this.options, this.sid = 'fake-work-session'});
+  _FakeWorkKernel(this.descriptor, {required this.options});
 
   @override
   final KernelDescriptor descriptor;
   final List<KernelOption> options;
-  final String sid;
 
   final StreamController<KernelEvent> _events =
       StreamController<KernelEvent>.broadcast();
@@ -63,13 +65,15 @@ class _FakeWorkKernel implements AgentKernel, SelectsMode {
   KernelHealth get health => KernelHealth.ready;
 
   @override
-  String? get sessionId => sid;
+  String? get sessionId => 'fake-work-session';
 
   @override
   void send(KernelTurn turn) {
     sentTurns.add(turn);
     _events.add(TurnStarted(++_seq, turn.id));
-    _events.add(ItemUpserted(++_seq, turn.id, UserMessageItem(text: turn.text)));
+    _events.add(
+      ItemUpserted(++_seq, turn.id, UserMessageItem(text: turn.text)),
+    );
     _events.add(TurnEnded(++_seq, turn.id));
   }
 
@@ -122,11 +126,7 @@ const _work = KernelOption(
   'Work on slides and documents (PPT-first)',
 );
 
-({
-  ChatSession session,
-  _FakeWorkKernel kernel,
-})
-_createSession({
+({ChatSession session, _FakeWorkKernel kernel}) _createSession({
   List<KernelOption> options = const [_agent, _ask, _plan, _work],
   KernelContext context = const KernelContext(cwd: '/workspace/work'),
   OrchestratorBoardStore? boardStore,
@@ -154,24 +154,21 @@ void _pickWork(ChatSession session) => session.modes!.onSelected(
   session.modes!.options.firstWhere((option) => option.id == 'work'),
 );
 
-void _pickAgent(ChatSession session) => session.modes!.onSelected(
-  session.modes!.options.firstWhere((option) => option.id == 'agent'),
-);
-
 void main() {
-  test('switches between programming and work mode without losing the '
-      'conversation', () async {
+  test('work surface switch drives isWorkMode without changing the kernel '
+      'mode or losing the conversation', () async {
     final env = _createSession();
     addTearDown(env.session.dispose);
 
-    // Work mode sits right after programming mode, so Shift+Tab moves
-    // agent -> work -> ask -> plan.
+    // The session still exposes `work` in its options for compatibility,
+    // but only the sidebar surface determines it now.
     expect(env.session.modes!.options.map((o) => o.id), [
       'agent',
       'work',
       'ask',
       'plan',
     ]);
+    expect(env.session.workSurface, isFalse);
     expect(env.session.isWorkMode, isFalse);
     expect(env.session.selected(KernelChoiceKind.mode), 'agent');
 
@@ -180,11 +177,12 @@ void main() {
     final itemsBefore = env.session.itemCount;
     expect(itemsBefore, greaterThan(0));
 
-    _pickWork(env.session);
+    env.session.setWorkSurface(true);
+    expect(env.session.workSurface, isTrue);
     expect(env.session.isWorkMode, isTrue);
-    expect(env.kernel.currentModeId, 'work');
-    expect(env.session.modes!.selected.id, 'work');
-    expect(env.session.selected(KernelChoiceKind.mode), 'work');
+    // The kernel's own mode is left alone: surface is a sidebar state.
+    expect(env.kernel.currentModeId, 'agent');
+    expect(env.kernel.selectedCalls, isEmpty);
     // The same conversation stays open: same session id and the same items.
     expect(env.session.sessionId, 'fake-work-session');
     expect(env.session.itemCount, itemsBefore);
@@ -194,16 +192,16 @@ void main() {
     expect(env.kernel.sentTurns, hasLength(2));
     expect(env.session.itemCount, greaterThan(itemsBefore));
 
-    _pickAgent(env.session);
+    env.session.setWorkSurface(false);
+    expect(env.session.workSurface, isFalse);
     expect(env.session.isWorkMode, isFalse);
     expect(env.kernel.currentModeId, 'agent');
-    expect(env.session.selected(KernelChoiceKind.mode), 'agent');
     expect(env.session.sessionId, 'fake-work-session');
     expect(env.kernel.sentTurns, hasLength(2));
   });
 
-  test('kernels without a native work option keep work as a local overlay '
-      'while the kernel stays in agent', () async {
+  test('kernels without a native work option keep the legacy local overlay '
+      'while the kernel stays in agent; the surface replaces it', () async {
     final env = _createSession(options: const [_agent, _ask, _plan]);
     addTearDown(env.session.dispose);
 
@@ -214,8 +212,6 @@ void main() {
       'plan',
     ]);
 
-    // Picking work from plan drops the kernel to agent (programming) but
-    // the session reports work mode.
     env.session.modes!.onSelected(
       env.session.modes!.options.firstWhere((o) => o.id == 'plan'),
     );
@@ -226,26 +222,36 @@ void main() {
     expect(env.kernel.currentModeId, 'agent');
     expect(env.kernel.selectedCalls.last, 'agent');
 
-    _pickAgent(env.session);
-    expect(env.session.isWorkMode, isFalse);
-    expect(env.kernel.currentModeId, 'agent');
+    // Switching the surface on drops the legacy overlay but stays in work
+    // mode and keeps the kernel on agent.
+    env.session.setWorkSurface(true);
+    expect(env.session.isWorkMode, isTrue);
+    expect(env.session.workSurface, isTrue);
     expect(env.session.modes!.selected.id, 'agent');
+    expect(env.kernel.currentModeId, 'agent');
+
+    env.session.setWorkSurface(false);
+    expect(env.session.isWorkMode, isFalse);
   });
 
   test('restores local work overlay from the session settings', () async {
     final env = _createSession(
       options: const [_agent, _ask, _plan],
-      context: const KernelContext(cwd: '/workspace/work', settings: {'mode': 'work'}),
+      context: const KernelContext(
+        cwd: '/workspace/work',
+        settings: {'mode': 'work'},
+      ),
     );
     addTearDown(env.session.dispose);
 
     expect(env.session.isWorkMode, isTrue);
     expect(env.session.modes!.selected.id, 'work');
     expect(env.kernel.currentModeId, 'agent');
+    expect(env.session.workSurface, isFalse);
   });
 
-  test('work mode notes go to the kernel with each turn: entry + reminder '
-      'once, then exit note back in programming mode', () async {
+  test('work surface notes go to the kernel with each turn: entry + reminder '
+      'once, then exit note back in coding mode', () async {
     final env = _createSession();
     addTearDown(env.session.dispose);
 
@@ -253,14 +259,14 @@ void main() {
       (note) => note.contains('Work Mode') || note.contains('工作模式'),
     );
 
-    // Programming mode: no work notes at all.
+    // Programming surface: no work notes at all.
     env.session.send(const ComposerMessage(text: '普通编程任务'));
     await pumpEventQueue();
     expect(workNotesOf(env.kernel.sentTurns.last), isEmpty);
 
-    // Entering work mode: the full workflow entry note plus the short
+    // Switching the surface on: the full workflow entry note plus the short
     // per-turn reminder are attached to this turn.
-    _pickWork(env.session);
+    env.session.setWorkSurface(true);
     env.session.send(const ComposerMessage(text: '把第 3 页标题改一下'));
     await pumpEventQueue();
     final firstNotes = workNotesOf(env.kernel.sentTurns.last).toList();
@@ -273,13 +279,10 @@ void main() {
     expect(entry, contains('改后必看'));
     expect(entry, contains('渲染'));
     expect(entry, contains('never blind-edit'));
-    expect(
-      firstNotes.any((n) => n.contains('工作模式提醒')),
-      isTrue,
-    );
+    expect(firstNotes.any((n) => n.contains('工作模式提醒')), isTrue);
 
-    // Staying in work mode: only the short reminder next turn, not the
-    // full entry note again.
+    // Staying on the work surface: only the short reminder next turn, not
+    // the full entry note again.
     env.session.send(const ComposerMessage(text: '再改第 4 页'));
     await pumpEventQueue();
     final secondNotes = workNotesOf(env.kernel.sentTurns.last).toList();
@@ -288,8 +291,8 @@ void main() {
     expect(secondNotes.single, contains('render'));
     expect(secondNotes.single, isNot(contains('强制工作流程')));
 
-    // Back to programming mode: one shot exit note, then nothing.
-    _pickAgent(env.session);
+    // Back to programming surface: one shot exit note, then nothing.
+    env.session.setWorkSurface(false);
     env.session.send(const ComposerMessage(text: '回到写代码'));
     await pumpEventQueue();
     final exitNotes = workNotesOf(env.kernel.sentTurns.last).toList();
@@ -301,9 +304,11 @@ void main() {
     expect(workNotesOf(env.kernel.sentTurns.last), isEmpty);
   });
 
-  test('entering Orchestrator leaves work mode; picking work from '
-      'Orchestrator exits it', () async {
-    final store = OrchestratorBoardStore(storage: MemoryOrchestratorBoardStorage());
+  test('entering Orchestrator leaves the legacy work overlay; picking work '
+      'from Orchestrator exits it', () async {
+    final store = OrchestratorBoardStore(
+      storage: MemoryOrchestratorBoardStorage(),
+    );
     final env = _createSession(boardStore: store);
     addTearDown(env.session.dispose);
 
@@ -321,8 +326,9 @@ void main() {
     expect(env.kernel.currentModeId, 'work');
   });
 
-  testWidgets('composer mode picker shows the localized 工作模式 option and '
-      'switches to it and back', (tester) async {
+  testWidgets('composer mode picker hides 工作模式 and Shift+Tab skips it', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1100, 820);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -341,37 +347,80 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(env.session.isWorkMode, isFalse);
     final pill = find.byType(ComposerPicker).first;
     expect(
       find.descendant(of: pill, matching: find.text('Agent')),
       findsWidgets,
     );
 
-    // Open the mode picker: the work option is offered in the app language.
+    // Open the mode picker: work mode is not offered here any more.
     await tester.tap(pill);
     await tester.pumpAndSettle();
-    expect(find.text('工作模式'), findsOneWidget);
+    expect(find.text('工作模式'), findsNothing);
+    expect(find.text('Agent'), findsWidgets);
+    expect(find.text('Ask'), findsOneWidget);
+    expect(find.text('Plan'), findsOneWidget);
 
-    await tester.tap(find.text('工作模式'));
+    // Close the picker.
+    await tester.tap(pill);
+    await tester.pumpAndSettle();
+
+    // Shift+Tab cycles through the visible modes only: agent → ask → plan
+    // → Orchestrator → agent.
+    Future<String> next() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+      return tester
+          .widgetList<Text>(
+            find.descendant(of: pill, matching: find.byType(Text)),
+          )
+          .first
+          .data!;
+    }
+
+    expect(
+      [await next(), await next(), await next(), await next()],
+      ['Ask', 'Plan', 'Orchestrator', 'Agent'],
+    );
+    expect(env.session.isWorkMode, isFalse);
+  });
+
+  testWidgets('turning the work surface on does not add work to the composer '
+      'mode picker', (tester) async {
+    tester.view.physicalSize = const Size(1100, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final env = _createSession();
+    addTearDown(env.session.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ChatScreen(session: env.session, title: '模式测试'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    env.session.setWorkSurface(true);
     await tester.pumpAndSettle();
     expect(env.session.isWorkMode, isTrue);
-    expect(env.kernel.currentModeId, 'work');
-    expect(
-      find.descendant(of: pill, matching: find.text('工作模式')),
-      findsOneWidget,
-    );
-
-    // Pick Agent back from the same picker.
-    await tester.tap(pill);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Agent').last);
-    await tester.pumpAndSettle();
-    expect(env.session.isWorkMode, isFalse);
-    expect(env.kernel.currentModeId, 'agent');
+    final pill = find.byType(ComposerPicker).first;
+    // The pill keeps showing the real kernel mode (Agent); work lives in the
+    // sidebar switch instead of the composer.
     expect(
       find.descendant(of: pill, matching: find.text('Agent')),
       findsWidgets,
     );
+    await tester.tap(pill);
+    await tester.pumpAndSettle();
+    expect(find.text('工作模式'), findsNothing);
+    expect(find.text('Ask'), findsOneWidget);
+    expect(find.text('Plan'), findsOneWidget);
   });
 }

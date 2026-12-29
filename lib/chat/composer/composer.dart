@@ -1398,7 +1398,7 @@ class ChatComposerState extends State<ChatComposer>
         ChatCommandIds.acceptPromptSuggestion: _acceptSuggestion,
       if (_modePickerKey.currentState case final picker?)
         ChatCommandIds.openModePicker: picker.toggle,
-      if (widget.session.modes case final modes?)
+      if (_visibleModes case final modes?)
         ChatCommandIds.nextMode: () => _nextMode(modes),
       if (_modelPickerKey.currentState case final picker?)
         ChatCommandIds.openModelPicker: picker.toggle,
@@ -1424,12 +1424,13 @@ class ChatComposerState extends State<ChatComposer>
   /// Picks the mode after the one picked, cycling built-in modes plus
   /// Orchestrator in the main dock composer.
   ///
-  /// The session orders its modes with work mode right after programming
-  /// mode, so Shift+Tab cycles `agent → work → ask → plan`, then
-  /// Orchestrator → `agent` in the dock (wrapping without Orchestrator in
-  /// editors).
+  /// Cycles the visible kernel modes (work mode is hidden: the sidebar
+  /// switch owns the work surface), so Shift+Tab walks `agent → ask → plan`,
+  /// then Orchestrator → `agent` in the dock (wrapping without Orchestrator
+  /// in editors).
   void _nextMode(KernelChoice modes) {
-    final options = modes.options;
+    final options = withoutWorkModeOption(modes.options);
+    if (options.isEmpty) return;
     if (widget.onSubmit != null) {
       final at = options.indexWhere((o) => o.id == modes.selected.id);
       modes.onSelected(options[(at + 1) % options.length]);
@@ -2562,8 +2563,18 @@ class ChatComposerState extends State<ChatComposer>
   ) {
     KernelOption localized(KernelOption option) =>
         _localizedModeOption(option, l10n);
-    final options = [for (final option in mode.options) localized(option)];
-    final selectedMode = localized(mode.selected);
+    final allLocalized = [for (final option in mode.options) localized(option)];
+    final visible = withoutWorkModeOption(allLocalized);
+    final options = visible.isEmpty ? allLocalized : visible;
+    var selectedMode = localized(mode.selected);
+    if (!options.any((option) => option.id == selectedMode.id)) {
+      // The session's selected mode is work (or otherwise not offered):
+      // show the programming mode instead, as work is toggled in the sidebar.
+      selectedMode = options
+              .where((option) => option.id == 'agent')
+              .firstOrNull ??
+          options.first;
+    }
     final workTooltip = l10n.workModeDescription.isNotEmpty
         ? l10n.workModeDescription
         : l10n.workModeName;

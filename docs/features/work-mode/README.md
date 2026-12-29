@@ -118,3 +118,7 @@ flutter analyze lib/workmode lib/chat/work_prompt.dart lib/update tool/release_m
 - PPT 设计器能力有限（按大纲/主题生成基础版式，无复杂图表/动画/图片插入）；单次最多 8 页图片，大文件需分批。
 - 插件模式下 PPT 工具依赖插件自身声明；Codex 内核不注册 PPT 工具。
 - 编辑器内嵌 composer 的 Shift+Tab / 模式菜单工件级测试与 `test/workmode_e2e` 端到端目录尚未建立；`updatePublicKey` 与插件注册表/安装器共用，将来启用独立插件注册表时建议拆分。
+
+## 更新：侧边栏 PPT 工作台（新交互）
+
+工作模式不再从模式选择器选择，改为侧边栏「新对话」上方的「编程 | 工作」切换组件（`lib/sidebar/work_surface_toggle.dart`，持久化 `Workspace.isWorkSurface` / ui.workSurface）。切到工作后侧边栏显示独立 PPT 工作台（`lib/workmode/ui/ppt_sidebar.dart`）：新建/打开 PPT、页码切换、直接编辑标题/要点/备注（500ms 防抖自动保存）、实时渲染预览；模型调用 `ppt`/`ppt_edit` 时 `path` 可省略，默认编辑侧边栏当前打开的 PPT（`lib/workmode/live/ppt_work_bus.dart` + `ppt_work_controller.dart`），编辑过程通过活动事件实时反映在侧栏（模型编辑中的未聚焦字段以预览样式显示新内容），完成后自动刷新预览。相关文档：`impl-surface-state.md`、`impl-ppt-live.md`、`impl-ppt-sidebar-ui.md`、`impl-sidebar-wiring.md`、`impl-l10n-sidebar.md`。

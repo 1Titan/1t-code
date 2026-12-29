@@ -26708,6 +26708,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Switched back to Coding mode'**
   String get workModeSwitchedBack;
+
+  /// Label of the coding surface in the work bench sidebar toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get workSurfaceCoding;
+
+  /// Label of the work surface in the work bench sidebar toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Work'**
+  String get workSurfaceWork;
+
+  /// Tooltip of the sidebar switch between the coding and work surfaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch between coding and work'**
+  String get workSurfaceToggleTooltip;
+
+  /// Title of the PPT workspace sidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'PPT workspace'**
+  String get pptSidebarTitle;
+
+  /// Empty state of the PPT workspace sidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the model to create or edit a PPT in the chat, or use New/Open below'**
+  String get pptSidebarEmpty;
+
+  /// Button that creates a new PPT presentation.
+  ///
+  /// In en, this message translates to:
+  /// **'New presentation'**
+  String get pptSidebarNew;
+
+  /// Button that opens an existing PPT presentation.
+  ///
+  /// In en, this message translates to:
+  /// **'Open PPT…'**
+  String get pptSidebarOpen;
+
+  /// Button that closes the PPT workspace sidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get pptSidebarClose;
+
+  /// Button that refreshes the PPT preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get pptSidebarRefresh;
+
+  /// Label of the slide title field.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get pptSidebarTitleField;
+
+  /// Label of the slide bullets field.
+  ///
+  /// In en, this message translates to:
+  /// **'Bullets (one per line)'**
+  String get pptSidebarBulletsField;
+
+  /// Label of the slide notes field.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get pptSidebarNotesField;
+
+  /// Button that adds a slide to the presentation.
+  ///
+  /// In en, this message translates to:
+  /// **'Add slide'**
+  String get pptSidebarAddSlide;
+
+  /// Button that deletes the current slide.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete slide'**
+  String get pptSidebarDeleteSlide;
+
+  /// Label of slide number {n}.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide {n}'**
+  String pptSidebarPage(int n);
+
+  /// Shown while the model edits slide {n}.
+  ///
+  /// In en, this message translates to:
+  /// **'The model is editing slide {n}…'**
+  String pptSidebarModelEditing(int n);
+
+  /// Shown while the PPT is being saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get pptSidebarSaving;
+
+  /// Shown after the PPT was saved and the preview refreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved and preview refreshed'**
+  String get pptSidebarSaved;
+
+  /// Hint at the bottom of the PPT workspace sidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'The model edits the current PPT directly; every change is saved and previewed here'**
+  String get pptSidebarHint;
+
+  /// Error shown when a presentation cannot be opened.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the presentation: {error}'**
+  String pptSidebarOpenFailed(String error);
+
+  /// Error shown when saving the presentation fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed: {error}'**
+  String pptSidebarSaveFailed(String error);
 }
 
 class _AppLocalizationsDelegate

@@ -240,6 +240,36 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
   /// no `work` option (the kernel then stays in `agent`).
   bool _localWorkMode = false;
 
+  /// Work surface (PPT sidebar) is on for this session. Toggled by the
+  /// sidebar switch; the kernel's own mode is left as is.
+  bool get workSurface => _workSurface;
+  bool _workSurface = false;
+
+  /// Turns the work surface on or off without changing the kernel's mode.
+  ///
+  /// [_toldWorkMode] is left alone: [_workModeNotes] compares it with
+  /// [isWorkMode] on the next send, so the agent gets the entry note after
+  /// switching on and the exit note after switching off.
+  void setWorkSurface(bool value) {
+    if (value == _workSurface) return;
+    _workSurface = value;
+    if (value && _localWorkMode) {
+      // The surface replaces the legacy local work overlay; keep the kernel
+      // in its programming mode (`agent`) unless it natively runs `work`.
+      _localWorkMode = false;
+      if (_kernel case final SelectsMode kernel
+          when !hasNativeWorkMode(kernel.mode.options)) {
+        final agent = kernel.mode.options
+            .where((option) => option.id == 'agent')
+            .firstOrNull;
+        if (agent != null && kernel.mode.selected != agent.id) {
+          kernel.mode.select(agent.id);
+        }
+      }
+    }
+    if (!_disposed) notifyListeners();
+  }
+
   /// Whether the connected kernel offers work mode in its own options.
   bool get _nativeWorkMode => switch (_kernel) {
     final SelectsMode kernel => hasNativeWorkMode(kernel.mode.options),
@@ -600,11 +630,11 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
     _ => null,
   };
 
-  /// Whether this conversation is in work mode (PPT-focused), either the
-  /// kernel's own `work` mode or the session's local overlay for kernels
-  /// that do not offer it.
+  /// Whether this conversation is in work mode (PPT-focused): the sidebar's
+  /// work surface is on, the legacy local overlay is set, or the kernel's
+  /// own selected mode is `work`.
   bool get isWorkMode {
-    if (_localWorkMode) return true;
+    if (_workSurface || _localWorkMode) return true;
     return switch (_kernel) {
       final SelectsMode kernel => kernel.mode.selected == kWorkModeId,
       _ => false,
