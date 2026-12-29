@@ -29,6 +29,8 @@ class _DockHeaderSummary {
     required this.title,
     required this.counts,
     required this.warning,
+    this.planPhase = '',
+    this.planSummary = '',
   });
 
   static const hidden = _DockHeaderSummary(
@@ -43,6 +45,12 @@ class _DockHeaderSummary {
   final String counts;
   final String? warning;
 
+  /// `规划阶段` / `执行阶段` indicator (empty when hidden).
+  final String planPhase;
+
+  /// Plan goal + task count summary when a plan was accepted.
+  final String planSummary;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -50,23 +58,38 @@ class _DockHeaderSummary {
           other.visible == visible &&
           other.title == title &&
           other.counts == counts &&
-          other.warning == warning;
+          other.warning == warning &&
+          other.planPhase == planPhase &&
+          other.planSummary == planSummary;
 
   @override
-  int get hashCode => Object.hash(visible, title, counts, warning);
+  int get hashCode =>
+      Object.hash(visible, title, counts, warning, planPhase, planSummary);
 }
 
 _DockHeaderSummary _computeHeaderSummary(
   OrchestratorSnapshot? snapshot, {
   bool enabled = true,
+  OrchestratorPlan? plan,
+  OrchestratorPlanPhase planPhaseEnum = OrchestratorPlanPhase.planning,
 }) {
   if (!enabled ||
       snapshot == null ||
-      (snapshot.members.isEmpty && snapshot.messages.isEmpty)) {
+      (snapshot.members.isEmpty &&
+          snapshot.messages.isEmpty &&
+          plan == null)) {
     return _DockHeaderSummary.hidden;
   }
   final t = snapshot.title.trim();
   final title = t.isNotEmpty ? t : '编排协作';
+  final planPhase = switch (planPhaseEnum) {
+    OrchestratorPlanPhase.planning => '规划中',
+    OrchestratorPlanPhase.pendingApproval => '待批准',
+    OrchestratorPlanPhase.executing => '执行阶段',
+  };
+  final planSummary = plan == null
+      ? ''
+      : '${plan.goal} · ${plan.tasks.length} 项任务';
 
   final working = snapshot.runningCount;
   final waiting = snapshot.waitingCount;
@@ -128,6 +151,8 @@ _DockHeaderSummary _computeHeaderSummary(
     title: title,
     counts: counts,
     warning: warning,
+    planPhase: planPhase,
+    planSummary: planSummary,
   );
 }
 
@@ -185,6 +210,8 @@ class _OrchestratorBoardDockState extends State<OrchestratorBoardDock> {
     _headerSummary = _computeHeaderSummary(
       runtime == null ? null : _snapshot,
       enabled: runtime?.isEnabled ?? false,
+      plan: runtime?.displayPlan,
+      planPhaseEnum: runtime?.planPhase ?? OrchestratorPlanPhase.planning,
     );
   }
 
@@ -196,6 +223,8 @@ class _OrchestratorBoardDockState extends State<OrchestratorBoardDock> {
     final nextSummary = _computeHeaderSummary(
       nextSnapshot,
       enabled: runtime.isEnabled,
+      plan: runtime.displayPlan,
+      planPhaseEnum: runtime.planPhase,
     );
 
     // When fully collapsed and offstage, skip rebuilds unless the compact
@@ -228,6 +257,8 @@ class _OrchestratorBoardDockState extends State<OrchestratorBoardDock> {
     final nextSummary = _computeHeaderSummary(
       nextSnapshot,
       enabled: runtime.isEnabled,
+      plan: runtime.displayPlan,
+      planPhaseEnum: runtime.planPhase,
     );
     if ((identical(nextSnapshot, _snapshot) || nextSnapshot == _snapshot) &&
         nextSummary == _headerSummary) {
@@ -276,6 +307,8 @@ class _OrchestratorBoardDockState extends State<OrchestratorBoardDock> {
     final latestSummary = _computeHeaderSummary(
       runtime == null ? null : latestSnapshot,
       enabled: runtime?.isEnabled ?? false,
+      plan: runtime?.displayPlan,
+      planPhaseEnum: runtime?.planPhase ?? OrchestratorPlanPhase.planning,
     );
     setState(() {
       _open = nextOpen;
@@ -307,6 +340,8 @@ class _OrchestratorBoardDockState extends State<OrchestratorBoardDock> {
       _headerSummary = _computeHeaderSummary(
         _snapshot,
         enabled: runtime.isEnabled,
+        plan: runtime.displayPlan,
+        planPhaseEnum: runtime.planPhase,
       );
     } else {
       _snapshot = OrchestratorSnapshot.empty;
@@ -639,6 +674,8 @@ class _OrchestratorBoardCardState extends State<_OrchestratorBoardCard> {
             title: header.title,
             counts: header.counts,
             warning: header.warning,
+            planPhase: header.planPhase,
+            planSummary: header.planSummary,
           ),
           if (_hasBeenOpened && expandedChild != null)
             Offstage(
@@ -711,6 +748,8 @@ class _OrchestratorBoardCardState extends State<_OrchestratorBoardCard> {
     required String title,
     required String counts,
     required String? warning,
+    String planPhase = '',
+    String planSummary = '',
   }) {
     if (!widget.open) {
       return HoverBuilder(
@@ -753,6 +792,33 @@ class _OrchestratorBoardCardState extends State<_OrchestratorBoardCard> {
                       ),
                     ),
                   ),
+                  if (planPhase.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    _PlanPhaseBadge(label: planPhase),
+                    if (planSummary.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 170),
+                          child: Text(
+                            planSummary,
+                            key: const ValueKey(
+                              'orchestrator-board-dock-plan',
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.textFaint,
+                              fontSize: 11,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                   if (warning != null) ...[
                     const SizedBox(width: 8),
                     Row(
@@ -826,6 +892,8 @@ class _OrchestratorBoardCardState extends State<_OrchestratorBoardCard> {
             final compactCoord = maxW < 640;
             final compactWorkers = maxW < 460;
             final showCounts = maxW >= 460;
+            final showPlanHeader = maxW >= 720;
+            final showPlanSummary = maxW >= 900;
             final titleMaxW = math.min(180.0, math.max(48.0, maxW * 0.20));
 
             return Row(
@@ -871,6 +939,27 @@ class _OrchestratorBoardCardState extends State<_OrchestratorBoardCard> {
                   ),
                 ),
                 const SizedBox(width: 8),
+                if (planPhase.isNotEmpty && showPlanHeader) ...[
+                  _PlanPhaseBadge(label: planPhase),
+                  if (planSummary.isNotEmpty && showPlanSummary) ...[
+                    const SizedBox(width: 6),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 160),
+                      child: Text(
+                        planSummary,
+                        key: const ValueKey('orchestrator-board-dock-plan'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.textFaint,
+                          fontSize: 11,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 8),
+                ],
                 _TabPill(
                   key: const ValueKey('orchestrator-tab-overview'),
                   label: '总览',
@@ -1807,6 +1896,37 @@ class _InlineMemberActionIcon extends StatelessWidget {
                     ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Small pill showing the plan-first gate phase (`规划中` / `待批准` / `执行阶段`).
+class _PlanPhaseBadge extends StatelessWidget {
+  const _PlanPhaseBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('orchestrator-board-dock-phase'),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.bubbleHover,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        key: const ValueKey('orchestrator-board-dock-phase-label'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: AppColors.textMuted,
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     );
