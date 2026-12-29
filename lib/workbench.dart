@@ -1654,7 +1654,8 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
   /// The agents as the sidebar lists them, top to bottom; without it, as it
   /// would by date (pinned ones first, no archived ones).
   List<AgentThread> _agentsInOrder() {
-    if (_sidebarLink.visibleThreads case final threads?) return threads;
+    final link = _sidebarLink;
+    if (link.visibleThreads case final threads?) return threads;
     final threads = [
       for (final thread in _workspace.threads)
         if (!thread.archived && _workspace.listsInSidebar(thread)) thread,
