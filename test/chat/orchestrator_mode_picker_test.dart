@@ -100,7 +100,9 @@ class _FakeModeKernel implements AgentKernel, SelectsMode {
   void send(KernelTurn turn) {
     sentTurns.add(turn);
     _events.add(TurnStarted(++_seq, turn.id));
-    _events.add(ItemUpserted(++_seq, turn.id, UserMessageItem(text: turn.text)));
+    _events.add(
+      ItemUpserted(++_seq, turn.id, UserMessageItem(text: turn.text)),
+    );
     if (autoEndTurn) {
       _events.add(TurnEnded(++_seq, turn.id));
     }
@@ -432,10 +434,7 @@ void main() {
       env.host.streamingMembers.add('后端');
       env.session.orchestrator.notifyLiveChanged();
 
-      env.kernel.emitItem(
-        'u1',
-        const UserMessageItem(text: '并行实现接口'),
-      );
+      env.kernel.emitItem('u1', const UserMessageItem(text: '并行实现接口'));
       env.kernel.emitItem('a1', const AssistantTextItem('已派出后端，等待进展。'));
       env.kernel.emitItem(
         'peer-1',
@@ -543,10 +542,7 @@ void main() {
           home: ChatScreen(
             session: worker.session,
             title: worker.title,
-            back: (
-              label: resolvedParent!.title,
-              onBack: () => backPressed++,
-            ),
+            back: (label: resolvedParent!.title, onBack: () => backPressed++),
           ),
         ),
       );
@@ -563,82 +559,79 @@ void main() {
     },
   );
 
-  test(
-    'resolveOrchestratorParentThread never eagerly opens closed sidebar threads and falls back to Workspace persisted parent mapping when bridge is null',
-    () async {
-      final tmpDir = Directory.systemTemp
-          .createTempSync('orch-back-lazy')
-          .resolveSymbolicLinksSync();
-      addTearDown(() {
-        if (Directory(tmpDir).existsSync()) {
-          Directory(tmpDir).deleteSync(recursive: true);
-        }
-      });
+  test('resolveOrchestratorParentThread never eagerly opens closed sidebar threads and falls back to Workspace persisted parent mapping when bridge is null', () async {
+    final tmpDir = Directory.systemTemp
+        .createTempSync('orch-back-lazy')
+        .resolveSymbolicLinksSync();
+    addTearDown(() {
+      if (Directory(tmpDir).existsSync()) {
+        Directory(tmpDir).deleteSync(recursive: true);
+      }
+    });
 
-      final openedSids = <String>[];
-      final catalog = _FakeSessionCatalog([
-        SessionRecord(
-          id: 'closed-sibling-sid',
-          title: '普通未打开会话',
-          updatedAt: DateTime(2026, 12, 25, 10, 0),
-          cwd: tmpDir,
-        ),
-        SessionRecord(
-          id: 'closed-coord-sid',
-          title: '冷启动指挥官',
-          updatedAt: DateTime(2026, 12, 25, 10, 5),
-          cwd: tmpDir,
-        ),
-      ]);
+    final openedSids = <String>[];
+    final catalog = _FakeSessionCatalog([
+      SessionRecord(
+        id: 'closed-sibling-sid',
+        title: '普通未打开会话',
+        updatedAt: DateTime(2026, 12, 25, 10, 0),
+        cwd: tmpDir,
+      ),
+      SessionRecord(
+        id: 'closed-coord-sid',
+        title: '冷启动指挥官',
+        updatedAt: DateTime(2026, 12, 25, 10, 5),
+        cwd: tmpDir,
+      ),
+    ]);
 
-      late KernelDescriptor descriptor;
-      descriptor = KernelDescriptor(
-        id: 'claude-code',
-        label: 'Claude Code',
-        icon: Icons.auto_awesome_rounded,
-        description: '',
-        catalog: catalog,
-        create: (ctx) {
-          final sid = ctx.resume?.id ?? 'new-sid';
-          openedSids.add(sid);
-          return _FakeModeKernel(descriptor, sid: sid);
-        },
-      );
+    late KernelDescriptor descriptor;
+    descriptor = KernelDescriptor(
+      id: 'claude-code',
+      label: 'Claude Code',
+      icon: Icons.auto_awesome_rounded,
+      description: '',
+      catalog: catalog,
+      create: (ctx) {
+        final sid = ctx.resume?.id ?? 'new-sid';
+        openedSids.add(sid);
+        return _FakeModeKernel(descriptor, sid: sid);
+      },
+    );
 
-      final project = Project('app', tmpDir);
-      final workspace = Workspace(kernels: [descriptor], projects: [project]);
-      addTearDown(workspace.dispose);
+    final project = Project('app', tmpDir);
+    final workspace = Workspace(kernels: [descriptor], projects: [project]);
+    addTearDown(workspace.dispose);
 
-      await workspace.refresh();
-      final closedSibling = workspace.threads.firstWhere(
-        (t) => t.id == 'closed-sibling-sid',
-      );
-      final closedCoordinator = workspace.threads.firstWhere(
-        (t) => t.id == 'closed-coord-sid',
-      );
-      expect(closedSibling.isOpen, isFalse);
-      expect(closedCoordinator.isOpen, isFalse);
+    await workspace.refresh();
+    final closedSibling = workspace.threads.firstWhere(
+      (t) => t.id == 'closed-sibling-sid',
+    );
+    final closedCoordinator = workspace.threads.firstWhere(
+      (t) => t.id == 'closed-coord-sid',
+    );
+    expect(closedSibling.isOpen, isFalse);
+    expect(closedCoordinator.isOpen, isFalse);
 
-      final worker = workspace.ensureOrchestratorWorkerThread(
-        project,
-        sessionId: 'cold-worker-no-bridge',
-        title: '后端',
-        parentSessionId: 'closed-coord-sid',
-      )!;
-      expect(workspace.parentOf(worker), isNull);
+    final worker = workspace.ensureOrchestratorWorkerThread(
+      project,
+      sessionId: 'cold-worker-no-bridge',
+      title: '后端',
+      parentSessionId: 'closed-coord-sid',
+    )!;
+    expect(workspace.parentOf(worker), isNull);
 
-      final prevBridge = SessionTools.orchestratorBridge;
-      SessionTools.orchestratorBridge = null;
-      addTearDown(() => SessionTools.orchestratorBridge = prevBridge);
+    final prevBridge = SessionTools.orchestratorBridge;
+    SessionTools.orchestratorBridge = null;
+    addTearDown(() => SessionTools.orchestratorBridge = prevBridge);
 
-      final resolved = resolveOrchestratorParentThread(workspace, worker);
-      expect(identical(resolved, closedCoordinator), isTrue);
-      expect(closedSibling.isOpen, isFalse);
-      expect(closedCoordinator.isOpen, isFalse);
-      expect(openedSids, isNot(contains('closed-sibling-sid')));
-      expect(openedSids, isNot(contains('closed-coord-sid')));
-    },
-  );
+    final resolved = resolveOrchestratorParentThread(workspace, worker);
+    expect(identical(resolved, closedCoordinator), isTrue);
+    expect(closedSibling.isOpen, isFalse);
+    expect(closedCoordinator.isOpen, isFalse);
+    expect(openedSids, isNot(contains('closed-sibling-sid')));
+    expect(openedSids, isNot(contains('closed-coord-sid')));
+  });
 }
 
 class _FakeSessionCatalog implements SessionCatalog {
