@@ -5337,7 +5337,10 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
         null => child,
       };
 
-  Widget _buildGrid({required bool showToggle}) {
+  Widget _buildGrid({
+    required bool showToggle,
+    bool showTerminals = true,
+  }) {
     if (_pluginsOpen) {
       if (widget.customizations case final store?) {
         return _footless(_buildPlugins(store, showToggle: showToggle));
@@ -5364,7 +5367,7 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
       paneBuilder: (context, thread, place) {
         // A project's terminals under the first of its panes: the panes of
         // one project show them once.
-        final showsTerminals = _showsTerminals(thread);
+        final showsTerminals = showTerminals && _showsTerminals(thread);
         final chat = _buildChat(
           showToggle: showToggle,
           pane: thread,
