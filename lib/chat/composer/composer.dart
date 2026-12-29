@@ -25,7 +25,6 @@ import '../chat_keys.dart';
 import '../chat_models.dart';
 import '../chat_session.dart';
 import '../open_editor.dart';
-import '../work_mode.dart';
 import '../stop_confirmation.dart';
 import '../floating/floating_layer.dart';
 import '../floating/floating_placement.dart';
@@ -1421,16 +1420,29 @@ class ChatComposerState extends State<ChatComposer>
   @override
   bool get chatComposing => _isComposing;
 
-  /// Picks the mode after the one picked, cycling built-in modes plus
-  /// Orchestrator in the main dock composer.
-  ///
-  /// Cycles the visible kernel modes (work mode is hidden: the sidebar
-  /// switch owns the work surface), so Shift+Tab walks `agent → ask → plan`,
-  /// then Orchestrator → `agent` in the dock (wrapping without Orchestrator
-  /// in editors).
+  /// The picker and Shift+Tab share the same list: a kernel offering no
+  /// modes has none to pick.
+  KernelChoice? get _visibleModes {
+    final modes = widget.session.modes;
+    if (modes == null) return null;
+    final options = modes.options;
+    if (options.isEmpty) return null;
+    return KernelChoice(
+      options: options,
+      selected: options.firstWhere(
+        (option) => option.id == modes.selected.id,
+        orElse: () => options.firstWhere(
+          (option) => option.id == 'agent',
+          orElse: () => options.first,
+        ),
+      ),
+      onSelected: modes.onSelected,
+    );
+  }
+
+  /// Only the dock includes Orchestrator in the cycle.
   void _nextMode(KernelChoice modes) {
-    final options = withoutWorkModeOption(modes.options);
-    if (options.isEmpty) return;
+    final options = modes.options;
     if (widget.onSubmit != null) {
       final at = options.indexWhere((o) => o.id == modes.selected.id);
       modes.onSelected(options[(at + 1) % options.length]);
@@ -1442,6 +1454,7 @@ class ChatComposerState extends State<ChatComposer>
     }
     final at = options.indexWhere((o) => o.id == modes.selected.id);
     if (at >= 0 && at == options.length - 1) {
+      // Both coding and work dock composites offer Orchestrator last.
       widget.session.enterOrchestratorMode();
     } else {
       modes.onSelected(options[(at + 1) % options.length]);
@@ -2370,7 +2383,7 @@ class ChatComposerState extends State<ChatComposer>
     final session = widget.session;
     // Only the dock's composer picks the kernel, and only until it starts.
     final kernel = widget.onSubmit == null ? session.kernelChoice : null;
-    final mode = session.modes;
+    final mode = _visibleModes;
     final permission = session.permissions;
     final model = session.models;
     final context = session.context;
@@ -2421,9 +2434,11 @@ class ChatComposerState extends State<ChatComposer>
                           const SizedBox(width: 2),
                         ],
                         if (mode != null) ...[
-                          _buildModePicker(session, mode, l10n),
+                          _buildModePicker(session, mode),
                           const SizedBox(width: 2),
                         ],
+                        // Work mode reuses the same approval/safety picker as
+                        // coding sessions (逐项批准 / 自动接受编辑 / 仅限已允许 / 完全访问).
                         if (permission != null) ...[
                           ComposerPicker(
                             resetScope: session,
@@ -2535,92 +2550,32 @@ class ChatComposerState extends State<ChatComposer>
     );
   }
 
-  /// Work mode's label and description come from l10n rather than the
-  /// kernel option list, so they read in the app's language on every kernel
-  /// (built-in or plugin).
-  KernelOption _localizedModeOption(
-    KernelOption option,
-    AppLocalizations l10n,
-  ) {
-    if (option.id != kWorkModeId) return option;
-    final name = l10n.workModeName;
-    final description = l10n.workModeDescription;
-    return KernelOption(
-      option.id,
-      name,
-      option.icon,
-      description.isEmpty ? name : description,
-      caution: option.caution,
-      iconBuilder: option.iconBuilder,
-      group: option.group,
-    );
-  }
-
-  Widget _buildModePicker(
-    ChatSession session,
-    KernelChoice mode,
-    AppLocalizations l10n,
-  ) {
-    KernelOption localized(KernelOption option) =>
-        _localizedModeOption(option, l10n);
-    final allLocalized = [for (final option in mode.options) localized(option)];
-    final visible = withoutWorkModeOption(allLocalized);
-    final options = visible.isEmpty ? allLocalized : visible;
-    var selectedMode = localized(mode.selected);
-    if (!options.any((option) => option.id == selectedMode.id)) {
-      // The session's selected mode is work (or otherwise not offered):
-      // show the programming mode instead, as work is toggled in the sidebar.
-      selectedMode = options
-              .where((option) => option.id == 'agent')
-              .firstOrNull ??
-          options.first;
-    }
-    final workTooltip = l10n.workModeDescription.isNotEmpty
-        ? l10n.workModeDescription
-        : l10n.workModeName;
+  Widget _buildModePicker(ChatSession session, KernelChoice mode) {
     final dock = widget.onSubmit == null;
-    if (!dock) {
-      return ComposerPicker(
-        key: _modePickerKey,
-        resetScope: session,
-        options: options,
-        selected: selectedMode,
-        emphasized: true,
-        pillAccent: selectedMode.id == kWorkModeId ? AppColors.accent : null,
-        tooltip: selectedMode.id == kWorkModeId ? workTooltip : _hovers.mode,
-        tapRegionGroupId: widget.tapRegionGroupId,
-        focusNode: _focusNode,
-        onSelected: mode.onSelected,
-      );
-    }
-    final inOrch = session.isOrchestratorMode;
-    final orchOption = _orchestratorModeOption(context);
-    final allOptions = [...options, orchOption];
-    final selectedOption = inOrch ? orchOption : selectedMode;
-    final isWork = selectedOption.id == kWorkModeId;
-
+    // The dock offers Orchestrator last.
+    final offersOrchestrator = dock;
+    final inOrch = offersOrchestrator && session.isOrchestratorMode;
+    final options = [
+      ...mode.options,
+      if (offersOrchestrator) _orchestratorModeOption(context),
+    ];
     return ComposerPicker(
       key: _modePickerKey,
       resetScope: session,
-      options: allOptions,
-      selected: selectedOption,
+      options: options,
+      selected: inOrch ? options.last : mode.selected,
       emphasized: true,
-      pillAccent: inOrch || isWork ? AppColors.accent : null,
-      tooltip: isWork ? workTooltip : _hovers.mode,
+      pillAccent: inOrch ? AppColors.accent : null,
+      tooltip: _hovers.mode,
       tapRegionGroupId: widget.tapRegionGroupId,
       focusNode: _focusNode,
       onSelected: (option) {
-        if (option.id == _orchestratorModeId) {
+        if (dock && option.id == _orchestratorModeId) {
           session.enterOrchestratorMode();
           _focusNode.requestFocus();
           return;
         }
-        // Match back to the session's own option (the localized copy keeps
-        // the id; the session resolves work mode and its overlay).
-        final actual = mode.options
-            .where((o) => o.id == option.id)
-            .firstOrNull;
-        mode.onSelected(actual ?? option);
+        mode.onSelected(option);
       },
     );
   }
