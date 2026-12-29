@@ -15643,14 +15643,34 @@ class AppLocalizationsZh extends AppLocalizations {
     return '保存失败：$error';
   }
 
+  @override
+  String get workOrchestratorTitle => '工作编排';
 
+  @override
+  String get workOrchestratorNewDeck => '一键生成 PPT';
 
+  @override
+  String get workOrchestratorFromOutline => '按大纲生成';
 
+  @override
+  String get workOrchestratorBeautify => '美化当前 PPT';
 
+  @override
+  String get workOrchestratorReview => '审校当前 PPT';
 
+  @override
+  String workOrchestratorActive(int count) {
+    return '编排中 · $count 个成员';
+  }
 
+  @override
+  String get workOrchestratorReady => '已填入编排指令，按 Enter 开始';
 
+  @override
+  String get workOrchestratorRunning => '工作编排中';
 
+  @override
+  String get workOrchestratorStop => '停止编排';
 
 
 

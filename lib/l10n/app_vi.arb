@@ -4472,5 +4472,14 @@
   "pptSidebarSaved": "Đã lưu và làm mới bản xem trước",
   "pptSidebarHint": "Mô hình chỉnh sửa trực tiếp PPT hiện tại; mỗi thay đổi được tự động lưu và làm mới bản xem trước",
   "pptSidebarOpenFailed": "Không thể mở bản trình chiếu: {error}",
-  "pptSidebarSaveFailed": "Lưu thất bại: {error}"
+  "pptSidebarSaveFailed": "Lưu thất bại: {error}",
+  "workOrchestratorTitle": "Điều phối làm việc",
+  "workOrchestratorNewDeck": "Tạo PPT mới",
+  "workOrchestratorFromOutline": "Từ dàn ý",
+  "workOrchestratorBeautify": "Làm đẹp PPT",
+  "workOrchestratorReview": "Kiểm duyệt PPT",
+  "workOrchestratorActive": "Đang điều phối · {count} thành viên",
+  "workOrchestratorReady": "Đã điền lệnh điều phối, nhấn Enter để bắt đầu",
+  "workOrchestratorRunning": "Đang điều phối",
+  "workOrchestratorStop": "Dừng điều phối"
 }

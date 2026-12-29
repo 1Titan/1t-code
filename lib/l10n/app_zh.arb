@@ -4481,5 +4481,14 @@
   "pptSidebarSaved": "已保存并刷新预览",
   "pptSidebarHint": "模型直接修改当前 PPT；每次修改自动保存并刷新预览",
   "pptSidebarOpenFailed": "无法打开演示文稿：{error}",
-  "pptSidebarSaveFailed": "保存失败：{error}"
+  "pptSidebarSaveFailed": "保存失败：{error}",
+  "workOrchestratorTitle": "工作编排",
+  "workOrchestratorNewDeck": "一键生成 PPT",
+  "workOrchestratorFromOutline": "按大纲生成",
+  "workOrchestratorBeautify": "美化当前 PPT",
+  "workOrchestratorReview": "审校当前 PPT",
+  "workOrchestratorActive": "编排中 · {count} 个成员",
+  "workOrchestratorReady": "已填入编排指令，按 Enter 开始",
+  "workOrchestratorRunning": "工作编排中",
+  "workOrchestratorStop": "停止编排"
 }

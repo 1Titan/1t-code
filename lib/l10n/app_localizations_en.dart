@@ -16594,14 +16594,35 @@ class AppLocalizationsEn extends AppLocalizations {
     return 'Save failed: $error';
   }
 
+  @override
+  String get workOrchestratorTitle => 'Work orchestration';
 
+  @override
+  String get workOrchestratorNewDeck => 'New deck';
 
+  @override
+  String get workOrchestratorFromOutline => 'From outline';
 
+  @override
+  String get workOrchestratorBeautify => 'Beautify deck';
 
+  @override
+  String get workOrchestratorReview => 'Review deck';
 
+  @override
+  String workOrchestratorActive(int count) {
+    return 'Orchestrating · $count members';
+  }
 
+  @override
+  String get workOrchestratorReady =>
+      'Orchestration prompt ready — press Enter to start';
 
+  @override
+  String get workOrchestratorRunning => 'Orchestrating';
 
+  @override
+  String get workOrchestratorStop => 'Stop orchestration';
 
 
 

@@ -16626,14 +16626,35 @@ class AppLocalizationsVi extends AppLocalizations {
     return 'Lưu thất bại: $error';
   }
 
+  @override
+  String get workOrchestratorTitle => 'Điều phối làm việc';
 
+  @override
+  String get workOrchestratorNewDeck => 'Tạo PPT mới';
 
+  @override
+  String get workOrchestratorFromOutline => 'Từ dàn ý';
 
+  @override
+  String get workOrchestratorBeautify => 'Làm đẹp PPT';
 
+  @override
+  String get workOrchestratorReview => 'Kiểm duyệt PPT';
 
+  @override
+  String workOrchestratorActive(int count) {
+    return 'Đang điều phối · $count thành viên';
+  }
 
+  @override
+  String get workOrchestratorReady =>
+      'Đã điền lệnh điều phối, nhấn Enter để bắt đầu';
 
+  @override
+  String get workOrchestratorRunning => 'Đang điều phối';
 
+  @override
+  String get workOrchestratorStop => 'Dừng điều phối';
 
 
 

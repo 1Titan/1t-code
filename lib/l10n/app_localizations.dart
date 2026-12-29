@@ -26949,14 +26949,59 @@ abstract class AppLocalizations {
   /// **'Save failed: {error}'**
   String pptSidebarSaveFailed(String error);
 
+  /// Title of the work-orchestration bar in PPT work mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Work orchestration'**
+  String get workOrchestratorTitle;
 
+  /// Orchestration preset: generate a new PPT deck.
+  ///
+  /// In en, this message translates to:
+  /// **'New deck'**
+  String get workOrchestratorNewDeck;
 
+  /// Orchestration preset: generate a deck from an outline.
+  ///
+  /// In en, this message translates to:
+  /// **'From outline'**
+  String get workOrchestratorFromOutline;
 
+  /// Orchestration preset: beautify the current deck.
+  ///
+  /// In en, this message translates to:
+  /// **'Beautify deck'**
+  String get workOrchestratorBeautify;
 
+  /// Orchestration preset: review the current deck.
+  ///
+  /// In en, this message translates to:
+  /// **'Review deck'**
+  String get workOrchestratorReview;
 
+  /// Pill shown while orchestration workers are active.
+  ///
+  /// In en, this message translates to:
+  /// **'Orchestrating · {count} members'**
+  String workOrchestratorActive(int count);
 
+  /// Hint shown after the orchestration prompt is placed in the draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Orchestration prompt ready — press Enter to start'**
+  String get workOrchestratorReady;
 
+  /// Status shown while work orchestration is running without active workers.
+  ///
+  /// In en, this message translates to:
+  /// **'Orchestrating'**
+  String get workOrchestratorRunning;
 
+  /// Button that stops the current work orchestration.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop orchestration'**
+  String get workOrchestratorStop;
 
 
 

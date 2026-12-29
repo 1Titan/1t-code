@@ -10501,5 +10501,46 @@
         "type": "String"
       }
     }
+  },
+  "workOrchestratorTitle": "Work orchestration",
+  "@workOrchestratorTitle": {
+    "description": "Title of the work-orchestration bar in PPT work mode."
+  },
+  "workOrchestratorNewDeck": "New deck",
+  "@workOrchestratorNewDeck": {
+    "description": "Orchestration preset: generate a new PPT deck."
+  },
+  "workOrchestratorFromOutline": "From outline",
+  "@workOrchestratorFromOutline": {
+    "description": "Orchestration preset: generate a deck from an outline."
+  },
+  "workOrchestratorBeautify": "Beautify deck",
+  "@workOrchestratorBeautify": {
+    "description": "Orchestration preset: beautify the current deck."
+  },
+  "workOrchestratorReview": "Review deck",
+  "@workOrchestratorReview": {
+    "description": "Orchestration preset: review the current deck."
+  },
+  "workOrchestratorActive": "Orchestrating · {count} members",
+  "@workOrchestratorActive": {
+    "description": "Pill shown while orchestration workers are active.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workOrchestratorReady": "Orchestration prompt ready — press Enter to start",
+  "@workOrchestratorReady": {
+    "description": "Hint shown after the orchestration prompt is placed in the draft."
+  },
+  "workOrchestratorRunning": "Orchestrating",
+  "@workOrchestratorRunning": {
+    "description": "Status shown while work orchestration is running without active workers."
+  },
+  "workOrchestratorStop": "Stop orchestration",
+  "@workOrchestratorStop": {
+    "description": "Button that stops the current work orchestration."
   }
 }
