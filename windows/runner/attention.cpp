@@ -166,6 +166,113 @@ class Canvas {
     }
   }
 
+  // |icon|'s pixels, |size| square (and the canvas the same), top row
+  // first, as the canvas keeps them: alpha straightened if the icon's are
+  // premultiplied, or taken from its mask if it has none. False if the
+  // icon's colour is not a 32-bit bitmap of that size.
+  bool LoadIcon(HICON icon, int size) {
+    if (icon == nullptr || size != size_) {
+      return false;
+    }
+    ICONINFO info = {};
+    if (!::GetIconInfo(icon, &info)) {
+      return false;
+    }
+    bool loaded = false;
+    if (info.hbmColor != nullptr) {
+      BITMAP bitmap = {};
+      if (::GetObjectW(info.hbmColor, sizeof(bitmap), &bitmap) != 0 &&
+          bitmap.bmWidth == size && bitmap.bmHeight == size &&
+          bitmap.bmBitsPixel == 32) {
+        BITMAPV5HEADER header = {};
+        header.bV5Size = sizeof(header);
+        header.bV5Width = size;
+        header.bV5Height = -size;  // Top row first.
+        header.bV5Planes = 1;
+        header.bV5BitCount = 32;
+        header.bV5Compression = BI_BITFIELDS;
+        header.bV5RedMask = 0x00FF0000;
+        header.bV5GreenMask = 0x0000FF00;
+        header.bV5BlueMask = 0x000000FF;
+        header.bV5AlphaMask = 0xFF000000;
+        std::vector<uint32_t> pixels(static_cast<size_t>(size) * size, 0);
+        HDC screen = ::GetDC(nullptr);
+        const int lines =
+            ::GetDIBits(screen, info.hbmColor, 0, static_cast<UINT>(size),
+                        pixels.data(),
+                        reinterpret_cast<BITMAPINFO*>(&header), DIB_RGB_COLORS);
+        ::ReleaseDC(nullptr, screen);
+        if (lines == size) {
+          bool any_alpha = false;
+          bool over_alpha = false;
+          for (const uint32_t p : pixels) {
+            const uint32_t a = p >> 24;
+            if (a != 0) {
+              any_alpha = true;
+            }
+            if (((p >> 16) & 0xFF) > a || ((p >> 8) & 0xFF) > a ||
+                (p & 0xFF) > a) {
+              over_alpha = true;
+            }
+          }
+          if (!any_alpha) {
+            // No alpha channel in use: an old-style icon, its shape in
+            // the mask (a clear mask pixel is opaque).
+            bool masked = false;
+            if (info.hbmMask != nullptr) {
+              std::vector<uint32_t> mask(pixels.size(), 0);
+              HDC mask_screen = ::GetDC(nullptr);
+              const int mask_lines = ::GetDIBits(
+                  mask_screen, info.hbmMask, 0, static_cast<UINT>(size),
+                  mask.data(), reinterpret_cast<BITMAPINFO*>(&header),
+                  DIB_RGB_COLORS);
+              ::ReleaseDC(nullptr, mask_screen);
+              if (mask_lines == size) {
+                for (size_t i = 0; i < pixels.size(); i++) {
+                  pixels[i] = (pixels[i] & 0x00FFFFFFu) |
+                              ((mask[i] & 0xFF) == 0 ? 0xFF000000u : 0u);
+                }
+                masked = true;
+              }
+            }
+            if (!masked) {
+              for (uint32_t& p : pixels) {
+                p |= 0xFF000000u;
+              }
+            }
+          } else if (!over_alpha) {
+            // Premultiplied: straighten for the canvas.
+            for (uint32_t& p : pixels) {
+              const uint32_t a = p >> 24;
+              if (a == 0) {
+                p = 0;
+                continue;
+              }
+              if (a == 0xFF) {
+                continue;
+              }
+              auto straight = [&](int shift) {
+                const uint32_t c = (p >> shift) & 0xFF;
+                return (std::min)(255u, (c * 255 + a / 2) / a);
+              };
+              p = (a << 24) | (straight(16) << 16) | (straight(8) << 8) |
+                  straight(0);
+            }
+          }
+          pixels_ = std::move(pixels);
+          loaded = true;
+        }
+      }
+    }
+    if (info.hbmColor != nullptr) {
+      ::DeleteObject(info.hbmColor);
+    }
+    if (info.hbmMask != nullptr) {
+      ::DeleteObject(info.hbmMask);
+    }
+    return loaded;
+  }
+
   // An icon of the pixels; the caller destroys it.
   HICON Icon() const {
     BITMAPV5HEADER header = {};
@@ -188,7 +295,25 @@ class Canvas {
     if (color == nullptr) {
       return nullptr;
     }
-    std::memcpy(bits, pixels_.data(), pixels_.size() * sizeof(uint32_t));
+    // Windows' icons are premultiplied: straighten the canvas into one.
+    std::vector<uint32_t> premultiplied(pixels_.size());
+    for (size_t i = 0; i < pixels_.size(); i++) {
+      const uint32_t p = pixels_[i];
+      const uint32_t a = p >> 24;
+      if (a == 0) {
+        premultiplied[i] = 0;
+      } else if (a == 0xFF) {
+        premultiplied[i] = p;
+      } else {
+        auto channel = [&](int shift) {
+          return (((p >> shift) & 0xFF) * a + 127) / 255;
+        };
+        premultiplied[i] = (a << 24) | (channel(16) << 16) |
+                           (channel(8) << 8) | channel(0);
+      }
+    }
+    std::memcpy(bits, premultiplied.data(),
+                premultiplied.size() * sizeof(uint32_t));
     // Unused where the color has alpha, but an icon has one.
     const std::vector<uint8_t> mask_bits(
         static_cast<size_t>((size_ + 15) / 16 * 2) * size_, 0);
@@ -857,6 +982,28 @@ void Attention::SetTray(const flutter::EncodableValue* value) {
 
 HICON Attention::TrayIcon(bool dot) const {
   const int size = ::GetSystemMetrics(SM_CXSMICON);
+  // The app's own icon, a copy this (or its caller) destroys: the shell
+  // keeps its own of what it is handed.
+  const HICON app = static_cast<HICON>(::LoadImageW(
+      ::GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
+      size, size, LR_DEFAULTCOLOR));
+  if (app != nullptr) {
+    if (!dot) {
+      return app;
+    }
+    Canvas canvas(size);
+    if (canvas.LoadIcon(app, size)) {
+      const double radius = size * 0.17;
+      const double cx = size - radius;
+      const double cy = radius;
+      canvas.Disc(cx, cy, radius + (std::max)(1.0, size / 16.0), 0, true);
+      canvas.Disc(cx, cy, radius, kBadgeRed, false);
+      ::DestroyIcon(app);
+      return canvas.Icon();
+    }
+    ::DestroyIcon(app);
+  }
+  // The resource could not be read: the old logo's cells.
   Canvas canvas(size);
   // Whole pixels for each of the logo's 8×6 cells, as large as fit.
   const int cell = (std::max)(1, size / 8);

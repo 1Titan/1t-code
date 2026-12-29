@@ -272,12 +272,13 @@ final class Attention: NSObject, UNUserNotificationCenterDelegate, NSSoundDelega
     NSApp.terminate(nil)
   }
 
-  /// The logo in the menu bar, a template the system draws light or dark
-  /// as the bar is: the 56×42 pixel face of bao.svg, 16pt wide, its cells
-  /// on whole pixels; with [dot], a dot at its top right, cut out of it.
+  /// The app's icon in the menu bar, 18pt square; with [dot], a red dot at
+  /// its top right. Falls back to the old logo's cells if the app has no
+  /// icon image, as a template the system draws light or dark.
   static func trayImage(dot: Bool) -> NSImage {
     let size = NSSize(width: 18, height: 18)
     let image = NSImage(size: size)
+    let source = NSImage(named: "AppIcon") ?? NSApp.applicationIconImage
     for scale in [1, 2, 3] {
       guard let rep = NSBitmapImageRep(
         bitmapDataPlanes: nil, pixelsWide: 18 * scale, pixelsHigh: 18 * scale,
@@ -286,8 +287,18 @@ final class Attention: NSObject, UNUserNotificationCenterDelegate, NSSoundDelega
       else { continue }
       NSGraphicsContext.saveGraphicsState()
       NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-      if let context = NSGraphicsContext.current?.cgContext {
-        drawTray(in: context, pixels: CGFloat(18 * scale), dot: dot)
+      let pixels = CGFloat(18 * scale)
+      if let source {
+        source.draw(
+          in: NSRect(x: 0, y: 0, width: pixels, height: pixels),
+          from: .zero, operation: .sourceOver, fraction: 1,
+          respectFlipped: false,
+          hints: [.interpolation: NSImageInterpolation.high.rawValue])
+      } else if let context = NSGraphicsContext.current?.cgContext {
+        drawTray(in: context, pixels: pixels, dot: false)
+      }
+      if dot, let context = NSGraphicsContext.current?.cgContext {
+        drawDot(in: context, pixels: pixels)
       }
       NSGraphicsContext.restoreGraphicsState()
       // In points only once drawn: a context made for a rep of a size
@@ -295,8 +306,25 @@ final class Attention: NSObject, UNUserNotificationCenterDelegate, NSSoundDelega
       rep.size = size
       image.addRepresentation(rep)
     }
-    image.isTemplate = true
+    image.isTemplate = source == nil
     return image
+  }
+
+  /// The waiting dot over the icon: red with a light rim, top right, in
+  /// the context's (unflipped) pixels.
+  private static func drawDot(in context: CGContext, pixels: CGFloat) {
+    let unit = pixels / 18
+    let center = CGPoint(x: 15.5 * unit, y: pixels - 2.5 * unit)
+    context.setBlendMode(.normal)
+    context.setFillColor(NSColor.white.cgColor)
+    context.fillEllipse(in: CGRect(
+      x: center.x - 3.2 * unit, y: center.y - 3.2 * unit,
+      width: 6.4 * unit, height: 6.4 * unit))
+    context.setFillColor(
+      NSColor(srgbRed: 0.91, green: 0.07, blue: 0.14, alpha: 1).cgColor)
+    context.fillEllipse(in: CGRect(
+      x: center.x - 2.4 * unit, y: center.y - 2.4 * unit,
+      width: 4.8 * unit, height: 4.8 * unit))
   }
 
   /// The logo's cells, in its own 56×42 units (bao.svg).
