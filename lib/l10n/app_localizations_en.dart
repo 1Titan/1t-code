@@ -16624,12 +16624,36 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get workOrchestratorStop => 'Stop orchestration';
 
+  @override
+  String get workSidebarDocs => 'Documents';
 
+  @override
+  String get docWorkTitle => 'Document workspace';
 
+  @override
+  String get docWorkEmpty =>
+      'Open a PDF, Word, Excel, Markdown or text file for the model to read, extract and review';
 
+  @override
+  String get docWorkOpen => 'Open document…';
 
+  @override
+  String get docWorkOpenPath => 'File path';
 
+  @override
+  String docWorkPage(int n) {
+    return 'Page $n';
+  }
 
+  @override
+  String get docWorkSheet => 'Sheet';
 
+  @override
+  String docWorkError(String error) {
+    return 'Could not open the document: $error';
+  }
 
+  @override
+  String get docWorkHint =>
+      'The model can read and review the current document; PDF pages render automatically';
 }

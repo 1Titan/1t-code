@@ -15672,12 +15672,34 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get workOrchestratorStop => '停止编排';
 
+  @override
+  String get workSidebarDocs => '文档';
 
+  @override
+  String get docWorkTitle => '文档工作台';
 
+  @override
+  String get docWorkEmpty => '打开 PDF、Word、Excel、Markdown 或文本文件，让模型阅读、提取与审校';
 
+  @override
+  String get docWorkOpen => '打开文档…';
 
+  @override
+  String get docWorkOpenPath => '文件路径';
 
+  @override
+  String docWorkPage(int n) {
+    return '第 $n 页';
+  }
 
+  @override
+  String get docWorkSheet => '工作表';
 
+  @override
+  String docWorkError(String error) {
+    return '无法打开文档：$error';
+  }
 
+  @override
+  String get docWorkHint => '模型可直接读取与审校当前文档；PDF 页面自动渲染预览';
 }

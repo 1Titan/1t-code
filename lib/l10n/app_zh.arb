@@ -4490,5 +4490,14 @@
   "workOrchestratorActive": "编排中 · {count} 个成员",
   "workOrchestratorReady": "已填入编排指令，按 Enter 开始",
   "workOrchestratorRunning": "工作编排中",
-  "workOrchestratorStop": "停止编排"
+  "workOrchestratorStop": "停止编排",
+  "workSidebarDocs": "文档",
+  "docWorkTitle": "文档工作台",
+  "docWorkEmpty": "打开 PDF、Word、Excel、Markdown 或文本文件，让模型阅读、提取与审校",
+  "docWorkOpen": "打开文档…",
+  "docWorkOpenPath": "文件路径",
+  "docWorkPage": "第 {n} 页",
+  "docWorkSheet": "工作表",
+  "docWorkError": "无法打开文档：{error}",
+  "docWorkHint": "模型可直接读取与审校当前文档；PDF 页面自动渲染预览"
 }

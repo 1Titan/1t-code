@@ -4481,5 +4481,14 @@
   "workOrchestratorActive": "Đang điều phối · {count} thành viên",
   "workOrchestratorReady": "Đã điền lệnh điều phối, nhấn Enter để bắt đầu",
   "workOrchestratorRunning": "Đang điều phối",
-  "workOrchestratorStop": "Dừng điều phối"
+  "workOrchestratorStop": "Dừng điều phối",
+  "workSidebarDocs": "Tài liệu",
+  "docWorkTitle": "Bảng tài liệu",
+  "docWorkEmpty": "Mở tệp PDF, Word, Excel, Markdown hoặc văn bản để mô hình đọc, trích xuất và kiểm duyệt",
+  "docWorkOpen": "Mở tài liệu…",
+  "docWorkOpenPath": "Đường dẫn tệp",
+  "docWorkPage": "Trang {n}",
+  "docWorkSheet": "Trang tính",
+  "docWorkError": "Không thể mở tài liệu: {error}",
+  "docWorkHint": "Mô hình có thể đọc và kiểm duyệt tài liệu hiện tại; trang PDF được tự động hiển thị"
 }

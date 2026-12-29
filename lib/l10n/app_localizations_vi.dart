@@ -16656,12 +16656,36 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get workOrchestratorStop => 'Dừng điều phối';
 
+  @override
+  String get workSidebarDocs => 'Tài liệu';
 
+  @override
+  String get docWorkTitle => 'Bảng tài liệu';
 
+  @override
+  String get docWorkEmpty =>
+      'Mở tệp PDF, Word, Excel, Markdown hoặc văn bản để mô hình đọc, trích xuất và kiểm duyệt';
 
+  @override
+  String get docWorkOpen => 'Mở tài liệu…';
 
+  @override
+  String get docWorkOpenPath => 'Đường dẫn tệp';
 
+  @override
+  String docWorkPage(int n) {
+    return 'Trang $n';
+  }
 
+  @override
+  String get docWorkSheet => 'Trang tính';
 
+  @override
+  String docWorkError(String error) {
+    return 'Không thể mở tài liệu: $error';
+  }
 
+  @override
+  String get docWorkHint =>
+      'Mô hình có thể đọc và kiểm duyệt tài liệu hiện tại; trang PDF được tự động hiển thị';
 }

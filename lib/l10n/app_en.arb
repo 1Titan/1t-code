@@ -10542,5 +10542,51 @@
   "workOrchestratorStop": "Stop orchestration",
   "@workOrchestratorStop": {
     "description": "Button that stops the current work orchestration."
+  },
+  "workSidebarDocs": "Documents",
+  "@workSidebarDocs": {
+    "description": "Work sidebar surface title for documents."
+  },
+  "docWorkTitle": "Document workspace",
+  "@docWorkTitle": {
+    "description": "Title of the document workspace panel."
+  },
+  "docWorkEmpty": "Open a PDF, Word, Excel, Markdown or text file for the model to read, extract and review",
+  "@docWorkEmpty": {
+    "description": "Empty state prompt of the document workspace panel."
+  },
+  "docWorkOpen": "Open document…",
+  "@docWorkOpen": {
+    "description": "Button that opens a document in the document workspace."
+  },
+  "docWorkOpenPath": "File path",
+  "@docWorkOpenPath": {
+    "description": "Label of the file path field for opening a document."
+  },
+  "docWorkPage": "Page {n}",
+  "@docWorkPage": {
+    "description": "Label of a rendered document page.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "docWorkSheet": "Sheet",
+  "@docWorkSheet": {
+    "description": "Label of a spreadsheet sheet tab."
+  },
+  "docWorkError": "Could not open the document: {error}",
+  "@docWorkError": {
+    "description": "Error shown when a document cannot be opened.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "docWorkHint": "The model can read and review the current document; PDF pages render automatically",
+  "@docWorkHint": {
+    "description": "Hint shown in the document workspace panel."
   }
 }

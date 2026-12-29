@@ -27003,14 +27003,59 @@ abstract class AppLocalizations {
   /// **'Stop orchestration'**
   String get workOrchestratorStop;
 
+  /// Work sidebar surface title for documents.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents'**
+  String get workSidebarDocs;
 
+  /// Title of the document workspace panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Document workspace'**
+  String get docWorkTitle;
 
+  /// Empty state prompt of the document workspace panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a PDF, Word, Excel, Markdown or text file for the model to read, extract and review'**
+  String get docWorkEmpty;
 
+  /// Button that opens a document in the document workspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Open document…'**
+  String get docWorkOpen;
 
+  /// Label of the file path field for opening a document.
+  ///
+  /// In en, this message translates to:
+  /// **'File path'**
+  String get docWorkOpenPath;
 
+  /// Label of a rendered document page.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {n}'**
+  String docWorkPage(int n);
 
+  /// Label of a spreadsheet sheet tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Sheet'**
+  String get docWorkSheet;
 
+  /// Error shown when a document cannot be opened.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the document: {error}'**
+  String docWorkError(String error);
 
+  /// Hint shown in the document workspace panel.
+  ///
+  /// In en, this message translates to:
+  /// **'The model can read and review the current document; PDF pages render automatically'**
+  String get docWorkHint;
 }
 
 class _AppLocalizationsDelegate
