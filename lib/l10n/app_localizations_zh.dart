@@ -15516,6 +15516,63 @@ class AppLocalizationsZh extends AppLocalizations {
   String get workModeSwitchedBack => '已切回编程模式';
 
   @override
+  String get cmdSurfaceAgent => '切换到智能体';
+
+  @override
+  String get cmdSurfaceWork => '切换到工作';
+
+  @override
+  String get cmdSurfaceIde => '切换到 Fast Ide';
+
+  @override
+  String get workInterfaceAgent => '智能体';
+
+  @override
+  String get workInterfaceWork => '工作';
+
+  @override
+  String get workInterfaceFastIde => 'Fast Ide';
+
+  @override
+  String get workInterfaceSwitcherTooltip => '切换界面';
+
+  @override
+  String get workTitleBarSubtitle => '演示文稿与文档工作台';
+
+  @override
+  String get workSidebarDecks => '演示文稿';
+
+  @override
+  String get workSidebarChats => '工作对话';
+
+  @override
+  String get workSidebarNewChat => '新建工作对话';
+
+  @override
+  String get workSidebarNoChats => '还没有工作对话';
+
+  @override
+  String get workSidebarOpenSettings => '设置';
+
+  @override
+  String get workChatBannerHint => '先看再改 · 改后核对渲染';
+
+  @override
+  String get workQuickPromptNewDeck => '新建一份 16:9 的演示文稿，先给出 5 页大纲，再逐页生成。';
+
+  @override
+  String get workQuickPromptFromOutline => '按下述大纲生成 PPT：';
+
+  @override
+  String get workQuickPromptBeautify => '美化当前演示文稿：统一配色与字号，精简要点，改善版式。';
+
+  @override
+  String get workQuickPromptCheckLayout => '检查当前 PPT 的每一页，找出并修复溢出、重叠和截断问题。';
+
+  @override
+  String get workQuickPromptAddSlide => '在当前 PPT 末尾添加一页总结页。';
+
+  @override
   String get workSurfaceCoding => '编程';
 
   @override
@@ -15585,4 +15642,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String pptSidebarSaveFailed(String error) {
     return '保存失败：$error';
   }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }

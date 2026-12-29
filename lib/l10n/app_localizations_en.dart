@@ -16460,6 +16460,68 @@ class AppLocalizationsEn extends AppLocalizations {
   String get workModeSwitchedBack => 'Switched back to Coding mode';
 
   @override
+  String get cmdSurfaceAgent => 'Switch to Agent';
+
+  @override
+  String get cmdSurfaceWork => 'Switch to Work';
+
+  @override
+  String get cmdSurfaceIde => 'Switch to Fast Ide';
+
+  @override
+  String get workInterfaceAgent => 'Agent';
+
+  @override
+  String get workInterfaceWork => 'Work';
+
+  @override
+  String get workInterfaceFastIde => 'Fast Ide';
+
+  @override
+  String get workInterfaceSwitcherTooltip => 'Switch interface';
+
+  @override
+  String get workTitleBarSubtitle => 'Presentation & document workspace';
+
+  @override
+  String get workSidebarDecks => 'Presentation';
+
+  @override
+  String get workSidebarChats => 'Work chats';
+
+  @override
+  String get workSidebarNewChat => 'New work chat';
+
+  @override
+  String get workSidebarNoChats => 'No work chats yet';
+
+  @override
+  String get workSidebarOpenSettings => 'Settings';
+
+  @override
+  String get workChatBannerHint =>
+      'Inspect first · verify the render after edits';
+
+  @override
+  String get workQuickPromptNewDeck =>
+      'Create a new 16:9 presentation: outline 5 slides first, then build them one by one.';
+
+  @override
+  String get workQuickPromptFromOutline => 'Build a PPT from this outline:';
+
+  @override
+  String get workQuickPromptBeautify =>
+      'Polish the current deck: unify colors and font sizes, tighten bullets, improve layout.';
+
+  @override
+  String get workQuickPromptCheckLayout =>
+      'Check every slide of the current PPT and fix overflow, overlap and truncation.';
+
+  @override
+  String get workQuickPromptAddSlide =>
+      'Add a summary slide at the end of the current PPT.';
+
+  @override
   String get workSurfaceCoding => 'Code';
 
   @override
@@ -16531,4 +16593,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String pptSidebarSaveFailed(String error) {
     return 'Save failed: $error';
   }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }

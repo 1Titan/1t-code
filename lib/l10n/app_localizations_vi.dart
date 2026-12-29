@@ -16490,6 +16490,69 @@ class AppLocalizationsVi extends AppLocalizations {
   String get workModeSwitchedBack => 'Đã chuyển lại chế độ lập trình';
 
   @override
+  String get cmdSurfaceAgent => 'Chuyển sang tác nhân';
+
+  @override
+  String get cmdSurfaceWork => 'Chuyển sang làm việc';
+
+  @override
+  String get cmdSurfaceIde => 'Chuyển sang Fast Ide';
+
+  @override
+  String get workInterfaceAgent => 'Tác nhân';
+
+  @override
+  String get workInterfaceWork => 'Làm việc';
+
+  @override
+  String get workInterfaceFastIde => 'Fast Ide';
+
+  @override
+  String get workInterfaceSwitcherTooltip => 'Chuyển giao diện';
+
+  @override
+  String get workTitleBarSubtitle =>
+      'Không gian làm việc trình chiếu và tài liệu';
+
+  @override
+  String get workSidebarDecks => 'Bản trình chiếu';
+
+  @override
+  String get workSidebarChats => 'Hội thoại làm việc';
+
+  @override
+  String get workSidebarNewChat => 'Cuộc trò chuyện làm việc mới';
+
+  @override
+  String get workSidebarNoChats => 'Chưa có hội thoại làm việc nào';
+
+  @override
+  String get workSidebarOpenSettings => 'Cài đặt';
+
+  @override
+  String get workChatBannerHint =>
+      'Xem trước khi sửa · kiểm tra bản render sau khi sửa';
+
+  @override
+  String get workQuickPromptNewDeck =>
+      'Tạo bài trình chiếu 16:9 mới: lập dàn ý 5 trang trước rồi dựng từng trang.';
+
+  @override
+  String get workQuickPromptFromOutline => 'Tạo PPT theo dàn ý sau:';
+
+  @override
+  String get workQuickPromptBeautify =>
+      'Làm đẹp bản trình chiếu hiện tại: thống nhất màu sắc và cỡ chữ, gọn ý chính, cải thiện bố cục.';
+
+  @override
+  String get workQuickPromptCheckLayout =>
+      'Kiểm tra từng trang PPT hiện tại, tìm và sửa lỗi tràn, chồng lấn, cắt chữ.';
+
+  @override
+  String get workQuickPromptAddSlide =>
+      'Thêm một trang tóm tắt vào cuối PPT hiện tại.';
+
+  @override
   String get workSurfaceCoding => 'Lập trình';
 
   @override
@@ -16562,4 +16625,22 @@ class AppLocalizationsVi extends AppLocalizations {
   String pptSidebarSaveFailed(String error) {
     return 'Lưu thất bại: $error';
   }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }

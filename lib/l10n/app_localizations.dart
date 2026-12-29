@@ -26709,6 +26709,120 @@ abstract class AppLocalizations {
   /// **'Switched back to Coding mode'**
   String get workModeSwitchedBack;
 
+  /// Command title for switching to the Agent interface.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to Agent'**
+  String get cmdSurfaceAgent;
+
+  /// Command title for switching to the Work interface.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to Work'**
+  String get cmdSurfaceWork;
+
+  /// Command title for switching to the Fast Ide interface.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to Fast Ide'**
+  String get cmdSurfaceIde;
+
+  /// Agent option in the interface switcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent'**
+  String get workInterfaceAgent;
+
+  /// Work option in the interface switcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Work'**
+  String get workInterfaceWork;
+
+  /// Fast Ide option in the interface switcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast Ide'**
+  String get workInterfaceFastIde;
+
+  /// Tooltip for the interface switcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch interface'**
+  String get workInterfaceSwitcherTooltip;
+
+  /// Subtitle in the Work title bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Presentation & document workspace'**
+  String get workTitleBarSubtitle;
+
+  /// Presentation heading in the Work sidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Presentation'**
+  String get workSidebarDecks;
+
+  /// Chat list heading in the Work sidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Work chats'**
+  String get workSidebarChats;
+
+  /// Button to start a work chat.
+  ///
+  /// In en, this message translates to:
+  /// **'New work chat'**
+  String get workSidebarNewChat;
+
+  /// Empty state for the work chat list.
+  ///
+  /// In en, this message translates to:
+  /// **'No work chats yet'**
+  String get workSidebarNoChats;
+
+  /// Settings button in the Work sidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get workSidebarOpenSettings;
+
+  /// Reminder to inspect slides before and after editing.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect first · verify the render after edits'**
+  String get workChatBannerHint;
+
+  /// Quick prompt to outline and create a presentation.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a new 16:9 presentation: outline 5 slides first, then build them one by one.'**
+  String get workQuickPromptNewDeck;
+
+  /// Quick prompt preceding a user-provided outline.
+  ///
+  /// In en, this message translates to:
+  /// **'Build a PPT from this outline:'**
+  String get workQuickPromptFromOutline;
+
+  /// Quick prompt to polish the current presentation.
+  ///
+  /// In en, this message translates to:
+  /// **'Polish the current deck: unify colors and font sizes, tighten bullets, improve layout.'**
+  String get workQuickPromptBeautify;
+
+  /// Quick prompt to check and fix slide layout issues.
+  ///
+  /// In en, this message translates to:
+  /// **'Check every slide of the current PPT and fix overflow, overlap and truncation.'**
+  String get workQuickPromptCheckLayout;
+
+  /// Quick prompt to append a summary slide.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a summary slide at the end of the current PPT.'**
+  String get workQuickPromptAddSlide;
+
   /// Label of the coding surface in the work bench sidebar toggle.
   ///
   /// In en, this message translates to:
@@ -26834,6 +26948,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save failed: {error}'**
   String pptSidebarSaveFailed(String error);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }
 
 class _AppLocalizationsDelegate
