@@ -4398,7 +4398,9 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       thread._runningSince = null;
     }
     // Pinned or archived before its first message gave it an id.
-    if (thread.pinned || thread.archived) _keepMarks(thread);
+    if (thread.pinned || thread.archived) {
+      _keepMarks(thread);
+    }
     // Attached under a parent before its first message gave it an id.
     _keepAside(thread);
     final before = _snapshots[thread];
@@ -5885,7 +5887,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     final id = thread._id;
     if (id == null) return false;
     bool mark(Set<String> ids, bool on) => on ? ids.add(id) : ids.remove(id);
-    // Both, not only the first that changed.
+    // All, not only the first that changed.
     final pinned = mark(_pinned, thread.pinned);
     final archived = mark(_archived, thread.archived);
     // Pinned last, it is on top (see [inPinnedOrder]).
