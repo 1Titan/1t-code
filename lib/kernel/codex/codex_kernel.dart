@@ -41,7 +41,7 @@ class CodexKernel
   );
 
   @override
-  late final KernelChoiceSource mode = LocalChoice(
+  late final KernelChoiceSource mode = KernelModeChoice(
     _modes,
     onChanged: (_) => emitInfoChanged(),
   );
@@ -89,7 +89,6 @@ class CodexKernel
       Icons.chat_bubble_outline_rounded,
       'Read-only: answer questions',
     ),
-    kWorkModeOption,
   ];
 
   @override

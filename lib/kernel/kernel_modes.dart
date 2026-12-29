@@ -1,32 +1,47 @@
 import 'package:flutter/material.dart';
 
+import 'agent_kernel.dart';
 import 'kernel_types.dart';
 
-/// The id of the Work mode option (工作模式) offered beside the programming
-/// (`agent`) mode by the kernels.
-const String kWorkModeId = 'work';
-
-/// The id of the programming mode option (编程模式), the default of every
-/// kernel that offers [kWorkModeId].
+/// Legacy session id written by the removed Work mode. Kept only so old
+/// persisted sessions and settings fall back safely to Agent.
+const String kLegacyWorkModeId = 'work';
 const String kAgentModeId = 'agent';
 
-/// Whether [id] names the Work mode option.
-bool isWorkModeOption(String? id) => id == kWorkModeId;
+bool isLegacyWorkModeId(String? id) => id == kLegacyWorkModeId;
 
-/// The Work mode option shared by the kernels that offer it: work on
-/// slides and documents (PPT-first), editable like Agent.
-const KernelOption kWorkModeOption = KernelOption(
-  kWorkModeId,
-  'Work',
-  Icons.work_outline_rounded,
-  'Work on slides and documents (PPT-first)',
-);
-
-/// The programming mode option for kernels whose mode axis is only
-/// Agent/Work (e.g. 1t-code's own engine).
 const KernelOption kAgentModeOption = KernelOption(
   kAgentModeId,
   'Agent',
   Icons.all_inclusive_rounded,
   'Program as usual',
 );
+
+/// Keeps stale legacy Work mode selections out of kernel and plugin
+/// requests, falling back to Agent.
+class KernelModeChoice extends LocalChoice {
+  KernelModeChoice(super.options, {super.selected, super.onChanged});
+
+  // Plugins can replace the mode list independently of the selected id.
+  @override
+  set options(List<KernelOption> options) {
+    super.options = [
+      for (final option in options)
+        if (!isLegacyWorkModeId(option.id)) option,
+    ];
+  }
+
+  @override
+  String? get selected {
+    final id = super.selected;
+    if (!isLegacyWorkModeId(id)) return id;
+    return options.any((option) => option.id == kAgentModeId)
+        ? kAgentModeId
+        : options.firstOrNull?.id;
+  }
+
+  @override
+  void select(String id) {
+    if (!isLegacyWorkModeId(id)) super.select(id);
+  }
+}

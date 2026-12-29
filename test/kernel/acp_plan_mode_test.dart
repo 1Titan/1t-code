@@ -630,7 +630,7 @@ void main() {
       // Plan mode is selectable on Antigravity ACP.
       expect(
         kernel.mode.options.map((o) => o.id),
-        ['agent', 'ask', 'plan', 'work'],
+        ['agent', 'ask', 'plan'],
       );
 
       // Selecting plan before launch enters plan right after initialize.
