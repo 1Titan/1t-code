@@ -96,8 +96,6 @@ dependencies:
   super_sliver_list: ^0.4.1
   xml: ^7.0.1
   image: ^4.13.1
-  # PPTX outline parsing (zip) for Work Mode (lib/workmode/ppt/ppt_zip.dart).
-  archive: ^4.7.1
 
 dev_dependencies:
   flutter_test:
@@ -148,8 +146,6 @@ flutter:
     # Emojibase's emoji, for project icons (tool/generate_emoji.mjs).
     - assets/emoji/
     - assets/network/
-    # Work Mode PPT PowerShell scripts (lib/workmode/ppt/ppt_service.dart).
-    - assets/workmode/
     # The demo conversation new users first see (tool/welcome_demo/export_test.dart).
     - assets/welcome/
     # Bundled Bun kernel host runtime, official plugins archive, and catalog
