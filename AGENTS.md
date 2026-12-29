@@ -13,7 +13,7 @@ Dart/Flutter 桌面 coding agent。旧 TUI/自研 GUI 版本保存在 git tag
 - `browser_extension/` — 浏览器扩展
 - `test/`、`packages/*/test/` — 测试
 - `tool/` — 构建/资源生成脚本
-- `docs/` — 上游文档；`docs/port/` — 本次移植决策、侦察与 `step-*.md` 实施记录
+- `docs/` — 上游文档；`docs/port/` — 本次移植决策、侦察与 `step-*.md` 实施记录；`docs/architecture/` — 架构文档（`domains/` 领域文档、`data/` 数据 JS）与离线 HTML 架构图（`index.html`）
 - `assets/` — 图标、字体、内核宿主、l10n 等运行时资源
 
 ## 本地运行与构建
@@ -43,8 +43,6 @@ flutter test test/<相关目录>        # 只跑与改动相关的测试，勿�
 - 回复用户使用其当前语言；改完代码只跑相关测试。
 - 产品显示名统一为 `1t-code`；包名 `baocode` 与内核/协议兼容标识按需保留，不要随意改动鉴权、更新地址与协议常量。
 
-## 工作模式与更新约定
+## 更新约定
 
-- 工作模式（id `work`）相关代码：模式常量在 `lib/kernel/kernel_modes.dart`，提示词在 `lib/chat/work_prompt.dart`（经 `turn.notes` 注入），模式选项归一化在 `lib/chat/work_mode.dart`；说明见 `docs/features/work-mode/README.md`。
-- PPT 工具 `ppt` / `ppt_edit` 在 `lib/workmode/`，由 `assets/workmode/*.ps1` 驱动 Windows PowerPoint COM 渲染 PNG；改工具契约时同步 `work_prompt.dart` 提示词与测试（单次最多 8 页；无 PowerPoint 仅文本大纲降级）。
 - 更新源默认 `github.com/1Titan/1t-code` Releases，Ed25519 签名公钥在 `lib/update/update_signature.dart`，私钥为本机 `~/.1t-code/signing.key`（绝不提交）；发布用 `tool/release_manifest.dart` 与推送 `v*` tag 触发 `.github/workflows/release.yml`（secret `ONE_T_SIGNING_KEY`），细节见 `docs/auto-update.md`。

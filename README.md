@@ -62,18 +62,18 @@ flutter test test/<相关目录>
 
 用户数据统一保存在 **`~/.1t-code`**（Windows 为 `%USERPROFILE%\.1t-code`）；远程 server 的安装根为 `~/.1t-code-server`。各平台细节、环境变量与旧数据说明见 [docs/port/step-datadir.md](docs/port/step-datadir.md)。
 
-## 工作模式与 GitHub 更新
+## GitHub 更新
 
-- **工作模式（Work Mode · PPT）**：与 Agent 编程模式可无缝切换（模式选择器 / `Shift+Tab`：
-  `Agent → Work → Ask → Plan → Orchestrator`）。进入后自动注入 PPT 专用规则：改前先 `ppt` 看大纲并渲染，
-  用 `ppt_edit` 做最小必要修改，改后必须查看新渲染图核对版式（不瞎改）。`ppt` / `ppt_edit`
-  通过本机 Microsoft PowerPoint（Windows COM）渲染 PNG 并回传给模型，让模型真正「看到」幻灯片；
-  无 PowerPoint 或非 Windows 时降级为 `.pptx` 文本大纲。详见 [docs/features/work-mode/README.md](docs/features/work-mode/README.md)。
 - **自动更新**：默认从 GitHub Releases
   （[1Titan/1t-code](https://github.com/1Titan/1t-code) 的 `latest/download/update-manifest.json`）
   检查新版本，安装包与清单使用 Ed25519 签名校验；发布时推送 `v<版本>` tag 触发
   `.github/workflows/release.yml` 构建并上传；可用环境变量 `ONE_T_UPDATE_URL` 覆盖更新源。
   详见 [docs/auto-update.md](docs/auto-update.md)。
+
+## 架构文档
+
+- **离线交互式架构图**：[docs/architecture/index.html](docs/architecture/index.html)（用浏览器直接打开，`file://` 离线可用；展示 5 层 10 个领域的分层架构与 F01–F08 跨层流程）。
+- **详细架构文档**：[docs/architecture/README.md](docs/architecture/README.md)（总索引；11 篇领域文档在 `docs/architecture/domains/`，验收见 [docs/architecture/ACCEPTANCE.md](docs/architecture/ACCEPTANCE.md)）。
 
 ## 许可与归属
 
