@@ -11,7 +11,7 @@ import 'orchestrator_skill.dart';
 bool _started = false;
 
 /// Registers orchestrator MCP tools once on desktop outside `FLUTTER_TEST` and
-/// installs/refreshes the built-in `baocode-orchestrator` skill asynchronously.
+/// installs/refreshes the built-in `1t-code-orchestrator` skill asynchronously.
 void startOrchestratorTools(void Function() register) {
   if (_started || Platform.environment.containsKey('FLUTTER_TEST')) return;
   _started = true;
@@ -20,10 +20,16 @@ void startOrchestratorTools(void Function() register) {
 }
 
 /// Writes `SKILL.md` for [OrchestratorSkill] into
-/// `<configDir>/skills/baocode-orchestrator/` when missing or managed & stale.
+/// `<configDir>/skills/1t-code-orchestrator/` when missing or managed & stale,
+/// and removes the legacy `baocode-orchestrator` skill if it is managed.
 Future<void> installOrchestratorSkill({String? configDir}) async {
   try {
     final root = configDir ?? await ClaudeEnvironment.configDir();
+    await _removeLegacyManagedSkill(
+      root,
+      OrchestratorSkill.legacyName,
+      OrchestratorSkill.isManaged,
+    );
     final file = File(
       p.join(root, 'skills', OrchestratorSkill.name, 'SKILL.md'),
     );
@@ -35,4 +41,18 @@ Future<void> installOrchestratorSkill({String? configDir}) async {
   } on Object catch (error) {
     debugPrint('The orchestrator skill was not written: $error');
   }
+}
+
+Future<void> _removeLegacyManagedSkill(
+  String root,
+  String legacyName,
+  bool Function(String?) isManaged,
+) async {
+  final dir = Directory(p.join(root, 'skills', legacyName));
+  if (!await dir.exists()) return;
+  final legacyFile = File(p.join(dir.path, 'SKILL.md'));
+  if (!await legacyFile.exists()) return;
+  final content = await legacyFile.readAsString();
+  if (!isManaged(content)) return;
+  await dir.delete(recursive: true);
 }
