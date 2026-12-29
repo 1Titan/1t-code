@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>1t-code 架构图</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header id="topbar" role="banner">
+      <div class="brand">
+        <h1 id="page-title">1t-code 架构图</h1>
+        <p id="page-subtitle">分层架构与跨层关键流程（离线交互视图）</p>
+        <div id="stats" class="stats" aria-live="polite"></div>
+      </div>
+      <div class="toolbar" role="toolbar" aria-label="视图工具栏">
+        <div class="search-box">
+          <label class="sr-only" for="search-input">搜索领域与流程</label>
+          <input id="search-input" type="search" placeholder="搜索领域、职责、文件路径或流程…" autocomplete="off" spellcheck="false" aria-label="搜索领域与流程">
+        </div>
+        <div id="view-tabs" class="view-tabs" role="tablist" aria-label="视图切换">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-view="arch" aria-label="切换到架构图视图">架构图</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-view="flow" aria-label="切换到流程图视图">流程</button>
+        </div>
+        <div class="zoom-group" role="group" aria-label="缩放控制">
+          <button type="button" id="zoom-out" class="icon-btn" aria-label="缩小" title="缩小">−</button>
+          <span id="zoom-label" class="zoom-label" aria-live="polite">100%</span>
+          <button type="button" id="zoom-in" class="icon-btn" aria-label="放大" title="放大">+</button>
+          <button type="button" id="zoom-reset" class="text-btn" aria-label="重置缩放并居中" title="重置缩放并居中">重置</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <div id="content" class="view-arch">
+        <section id="flow-list-pane" class="flow-list-pane" aria-label="流程列表" hidden>
+          <h2 class="pane-title">跨层关键流程</h2>
+          <div id="flow-list" role="list" aria-label="流程 F01 到 F08"></div>
+        </section>
+
+        <section id="stage" aria-label="分层架构图画布" tabindex="-1">
+          <div id="canvas">
+            <div id="layers"></div>
+            <svg id="edges" aria-hidden="true" focusable="false"></svg>
+          </div>
+        </section>
+
+        <aside id="detail" class="detail" aria-label="领域详情">
+          <button type="button" id="detail-close" class="detail-close" aria-label="关闭详情">×</button>
+          <div id="detail-body" class="detail-body">
+            <p class="detail-empty">点击架构图中的领域卡片查看详情，或使用搜索定位领域与流程。</p>
+          </div>
+        </aside>
+
+        <section id="flow-pane" class="flow-pane" aria-label="流程步骤" hidden>
+          <div class="flow-head">
+            <h2 id="flow-title" class="pane-title">选择左侧流程</h2>
+            <p id="flow-desc" class="flow-desc"></p>
+          </div>
+          <ol id="flow-steps" class="flow-steps" aria-label="流程步骤时间线"></ol>
+          <div class="flow-controls" role="group" aria-label="流程播放控制">
+            <button type="button" id="flow-prev" class="text-btn" aria-label="上一步">上一步</button>
+            <button type="button" id="flow-play" class="text-btn primary" aria-label="自动播放" aria-pressed="false">▶ 播放</button>
+            <button type="button" id="flow-next" class="text-btn" aria-label="下一步">下一步</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="data/D01-shell-ui.js"></script>
+  <script src="data/D02-chat-models.js"></script>
+  <script src="data/D03-kernel-collab.js"></script>
+  <script src="data/D04-ide-editor.js"></script>
+  <script src="data/D05-terminal-native.js"></script>
+  <script src="data/D06-remote-network.js"></script>
+  <script src="data/D07-browser-debug.js"></script>
+  <script src="data/D08-platform-data.js"></script>
+  <script src="data/D09-engine-host.js"></script>
+  <script src="data/D10-build-release.js"></script>
+  <script src="data/D11-flows.js"></script>
+  <script src="data/manifest.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
