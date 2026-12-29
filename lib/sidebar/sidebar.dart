@@ -777,6 +777,10 @@ class _SidebarState extends State<Sidebar>
           identical(thread, _current) ||
           _workspace.grid.contains(thread));
 
+  /// Whether this sidebar lists [thread]: what [Workspace.listsInSidebar]
+  /// does.
+  bool _lists(AgentThread thread) => _workspace.listsInSidebar(thread);
+
   AgentThread? get _current => widget.current ?? _workspace.current;
 
   void _open(AgentThread thread) {
@@ -1291,7 +1295,7 @@ class _SidebarState extends State<Sidebar>
         if ((thread.archived
                 ? _workspace.listsHost(thread.project.host)
                 : _listed(thread)) &&
-            _workspace.listsInSidebar(thread))
+            _lists(thread))
           thread,
     ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     // Sub-conversations (/btw asides and delegated child conversations)
@@ -1304,9 +1308,7 @@ class _SidebarState extends State<Sidebar>
         if (listed.contains(parent))
           parent: [
             for (final aside in asides)
-              if (_workspace.listsInSidebar(aside) &&
-                  aside.archived == parent.archived)
-                aside,
+              if (_lists(aside) && aside.archived == parent.archived) aside,
           ],
     }..removeWhere((_, asides) => asides.isEmpty);
     final nested = {for (final asides in _asides.values) ...asides};
