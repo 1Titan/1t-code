@@ -30,7 +30,7 @@
 - `lib/forge/forge_accounts.dart` — `githubClientId`/`gitlabClientId` 保持 `''`；`startDeviceFlow` 在 client id 为空时抛 `ForgeException` 提示改用 token（禁用设备流，无请求）；`_refresh` 空 client id 时抛错。`lib/forge/forge_api.dart` assets README 链接 → 1t-code 仓库。
 
 ### 4. kernel 署名 / 插件注册表 / 其他外链
-- `lib/kernel/commit_attribution.dart` — `Co-Authored-By: 1t-code <noreply@1t-code.dev>` 与 `Generated with [1t-code](https://github.com/1Titan/1t-code)`；枚举值 `baocode` 保留以兼容已存设置。
+- `lib/kernel/commit_attribution.dart` — 枚举值 `onetcode`/`agent`/`none`（`displayName='1t-code'`）；常量 `commitTrailer='Co-Authored-By: 1t-code <noreply@1t-code.dev>'`、`pullRequestLine='🤖 Generated with [1t-code](https://github.com/1Titan/1t-code)'`；settings 写入值 `1t-code`（`parse` 兼容旧 `1t-code`/`1tcode`/`onetcode`）。
 - `lib/kernel/plugins/plugin_registry.dart` — `defaultPluginRegistryBaseUrl=''`（不联系上游 CDN）；`defaultPluginRegistryIndexUrl` 返回空 Uri；`isLegacyOfficialGitHubSource` 保留 `github:baocode-dev/baocode/...` 仅用于旧 installed.json 迁移并加注释。
 - `lib/kernel/plugins/kernel_plugin_manager_io.dart` — `_pluginRegistryUrl.host` 为空时跳过注册表检查/更新请求。
 - `lib/kernel/plugins/plugin_source.dart` — `isOfficial` 改为 `1titan/1t-code`。

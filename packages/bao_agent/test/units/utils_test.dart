@@ -698,7 +698,7 @@ void main() {
     expect(disabled, contains('Do not add any attribution'));
 
     final enabled = attributionReminder(
-      commit: 'Co-Authored-By: 1t-code <noreply@baocode.dev>',
+      commit: 'Co-Authored-By: 1t-code <noreply@1t-code.dev>',
       pr: 'Generated with 1t-code',
     );
     expect(enabled, contains('Co-Authored-By: 1t-code'));

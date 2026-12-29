@@ -67,7 +67,7 @@
   `chat/chat_session.dart:65,74,1745-1746`、`reply_suggestions.dart:29,72`、`plugins/plugin_skill.dart`、`plugin_tools.dart`、
   `stash_skill.dart`、`usage_skill.dart`、`orchestrator_skill.dart`、`orchestrator_host.dart:2040`、`orchestrator_runtime.dart:2280,2292`、
   `orchestrator_tools.dart:117,898`、`usage_tools.dart:92,130`、`plugin_tools_io.dart`。
-- Git 提交署名：`kernel/commit_attribution.dart:21` — `Co-Authored-By: BaoCode <noreply@baocode.dev>`（归属标识）。
+- Git 提交署名：`kernel/commit_attribution.dart` — 已从旧 BaoCode 署名改为 `Co-Authored-By: 1t-code <noreply@1t-code.dev>`（枚举值 `onetcode`，归属标识）。
 - debugLabel/类名/logo 类：`chat_find.dart:63`、`chat_history_view.dart:248`、`BaoCodeLogo` 引用、`main.dart` 的 `BaoCodeApp` 类名。
 - 链接/图片描述内部字段与 `browser_inspect.dart` 的 `baocodeName` 字段名等。
 

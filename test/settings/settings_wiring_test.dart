@@ -317,7 +317,7 @@ void main() {
     // The main window's comes first.
     final dropdown = find.byType(SettingsDropdown).at(1);
     expect(tester.widget<SettingsDropdown>(dropdown).current, '1t-code');
-    expect(find.text(CommitAttribution.baoCodeCommit), findsOneWidget);
+    expect(find.text(CommitAttribution.commitTrailer), findsOneWidget);
 
     Future<void> choose(String label) async {
       await tester.tap(dropdown);

@@ -86,7 +86,7 @@ class GeneralSettingsPage extends StatelessWidget {
   static String attributionName(BuildContext context, CommitAttribution value) {
     final l10n = context.l10n;
     return switch (value) {
-      CommitAttribution.baocode => '1t-code',
+      CommitAttribution.onetcode => CommitAttribution.displayName,
       CommitAttribution.agent => l10n.generalSettingsAttributionAgent,
       CommitAttribution.none => l10n.generalSettingsAttributionNone,
     };
@@ -98,7 +98,7 @@ class GeneralSettingsPage extends StatelessWidget {
   ) {
     final l10n = context.l10n;
     return switch (value) {
-      CommitAttribution.baocode => CommitAttribution.baoCodeCommit,
+      CommitAttribution.onetcode => CommitAttribution.commitTrailer,
       CommitAttribution.agent => l10n.generalSettingsAttributionAgentDetail,
       CommitAttribution.none => l10n.generalSettingsAttributionNoneDetail,
     };
@@ -115,7 +115,7 @@ class GeneralSettingsPage extends StatelessWidget {
 
   void _select(CommitAttribution value) => _write(
     CommitAttribution.settingKey,
-    value == CommitAttribution.fallback ? null : value.name,
+    value == CommitAttribution.fallback ? null : value.settingValue,
   );
 
   void _selectMainWindow(MainWindow value) => _write(
@@ -398,7 +398,7 @@ class GeneralSettingsPage extends StatelessWidget {
                   below: [
                     SelectableText(
                       detail,
-                      style: current == CommitAttribution.baocode
+                      style: current == CommitAttribution.onetcode
                           ? SettingsText.path
                           : SettingsText.description,
                     ),

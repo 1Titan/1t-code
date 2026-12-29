@@ -8733,19 +8733,22 @@ void main() {
       return settings.isEmpty ? null : settings;
     }
 
-    test('is the setting\'s, BaoCode when unset or unknown', () {
-      expect(CommitAttribution.parse(null), CommitAttribution.baocode);
+    test('is the setting\'s, 1t-code when unset or unknown', () {
+      expect(CommitAttribution.parse(null), CommitAttribution.onetcode);
       expect(CommitAttribution.parse('none'), CommitAttribution.none);
       expect(CommitAttribution.parse('agent'), CommitAttribution.agent);
-      expect(CommitAttribution.parse('claude'), CommitAttribution.baocode);
-      expect(CommitAttribution.parse(1), CommitAttribution.baocode);
+      expect(CommitAttribution.parse('1t-code'), CommitAttribution.onetcode);
+      expect(CommitAttribution.parse('1tcode'), CommitAttribution.onetcode);
+      expect(CommitAttribution.parse('onetcode'), CommitAttribution.onetcode);
+      expect(CommitAttribution.parse('claude'), CommitAttribution.onetcode);
+      expect(CommitAttribution.parse(1), CommitAttribution.onetcode);
     });
 
     test('is passed as Claude Code\'s attribution setting, but for the '
         'agent\'s own', () {
       ClaudeLaunch launch(CommitAttribution attribution) =>
           ClaudeLaunch(cwd: '/p', attribution: attribution);
-      expect(flagSettings(launch(CommitAttribution.baocode)), {
+      expect(flagSettings(launch(CommitAttribution.onetcode)), {
         'attribution': {
           'commit': 'Co-Authored-By: 1t-code <noreply@1t-code.dev>',
           'pr': '🤖 Generated with [1t-code](https://github.com/1Titan/1t-code)',
