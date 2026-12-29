@@ -377,15 +377,15 @@ class _WindowHeaderState extends State<WindowHeader> {
                       ),
                     ),
                   ),
-                )
-              else if (_commandCenter(ide: ide, shown: !settings)
+                ),
+              if (_headerCenter(ide: ide, hasTitle: title != null)
                   case final center?)
                 Expanded(
                   child: Center(
                     child: KeyedSubtree(key: _center, child: center),
                   ),
                 )
-              else
+              else if (title == null)
                 const Spacer(),
               // Under the settings, whose barrier takes their clicks, the
               // window's buttons alone (#312), as macOS's settings cover the
@@ -404,10 +404,15 @@ class _WindowHeaderState extends State<WindowHeader> {
     );
   }
 
+  Widget? _headerCenter({required bool ide, required bool hasTitle}) {
+    if (widget.settingsShown) return null;
+    // The narrow header uses the conversation title in place of search.
+    return hasTitle ? null : _commandCenter(ide: ide);
+  }
+
   /// Over the IDE or chat, the centred command center: Go Back, Go Forward
   /// and the search box.
-  Widget? _commandCenter({required bool ide, required bool shown}) {
-    if (!shown) return null;
+  Widget? _commandCenter({required bool ide}) {
     final l10n = context.l10n;
     if (!ide) {
       final navigation = widget.chatNavigation;

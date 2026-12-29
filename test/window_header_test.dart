@@ -109,7 +109,12 @@ void main() {
     // An empty stretch of the header: a drag moves the window, a double click
     // maximizes.
     final center = tester.getRect(find.byType(IdeCommandCenter));
-    final empty = Offset(center.right + 40, AppMetrics.headerHeight / 2);
+    final pin = tester.getRect(find.byType(PinWindowButton));
+    // Between the centred command center and the pin.
+    final empty = Offset(
+      (center.right + pin.left) / 2,
+      AppMetrics.headerHeight / 2,
+    );
     final drag = await tester.startGesture(
       empty,
       kind: PointerDeviceKind.mouse,
