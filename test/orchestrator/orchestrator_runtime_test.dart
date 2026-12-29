@@ -133,12 +133,13 @@ void main() {
       expect(rt.isEnabled, isTrue);
       final reminder = rt.buildCoordinatorReminder()!;
       expect(reminder, contains('1t-code Orchestrator Mode active'));
-      expect(reminder, contains('no plan/confirm gate'));
+      expect(reminder, contains('orchestrator_plan'));
+      expect(reminder, contains('规划阶段'));
       expect(reminder, contains('session_new'));
       expect(reminder, contains('board_post'));
       expect(reminder, contains('board_read'));
       expect(reminder, contains('session_models'));
-      expect(reminder.length, lessThan(900));
+      expect(reminder.length, lessThan(1800));
 
       // Spawning is immediately valid with zero confirmation gate.
       expect(
@@ -858,7 +859,7 @@ void main() {
     final reminder = rt.buildCoordinatorReminder()!;
     expect(reminder, contains('END your turn'));
     expect(reminder, contains('do NOT poll `board_read`'));
-    expect(reminder.length, lessThan(900));
+    expect(reminder.length, lessThan(1800));
   });
 
   test('snapshot is memoized across repeated reads and structureRevision ignores non-structural live ticks', () async {
@@ -1087,7 +1088,7 @@ void main() {
     expect(rt.readBoard(reader: '指挥官', status: true), contains('| 1 | - | -'));
   });
 
-  test('tiered @all boundaries (live 8/9, active 8/9, explicit bypass guard), coordinator [done] close, and deterministic replay', () async {
+  test('tiered @all boundaries (live 8/9, active 8/9 without rejection), coordinator [done] close, and deterministic replay', () async {
     // --- Boundary 1: live == 8 (4 active + 4 done) wakes ALL 8 + persists broadcastTargets ---
     final store = OrchestratorBoardStore(
       storage: MemoryOrchestratorBoardStorage(),
@@ -1229,13 +1230,12 @@ void main() {
       from: '指挥官',
       text: '@all everyone stop',
     );
-    expect(rejected9.delivery.broadcastRejected, isTrue);
+    expect(rejected9.delivery.broadcastRejected, isFalse);
     expect(rejected9.delivery.broadcastNarrowed, isFalse);
-    expect(rejected9.delivery.woken, isEmpty);
-    expect(rejected9.delivery.skippedOverCap, hasLength(9));
-    expect(rejected9.delivery.broadcastNote, contains('@name'));
-    expect(rejected9.event.broadcastTargets, isEmpty);
-    expect(host9Active.memberWakes, isEmpty);
+    expect(rejected9.delivery.woken, hasLength(9));
+    expect(rejected9.delivery.skippedOverCap, isEmpty);
+    expect(rejected9.event.broadcastTargets, hasLength(9));
+    expect(host9Active.memberWakes, hasLength(9));
 
     // --- Boundary 4: active == 8 + 1 done (live == 9) narrows cleanly to the 8 active ---
     await rt9Active.postMessage(from: 'a9', text: '@指挥官 [done] finished 9');

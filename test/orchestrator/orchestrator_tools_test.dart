@@ -57,11 +57,12 @@ void main() {
     OrchestratorRuntimeRegistry.clear();
   });
 
-  test('exposes exact 3 slim MCP tools: board_post (ToolKind.message), board_read, orchestrator_control', () {
+  test('exposes the slim MCP tools: board_post, board_read, orchestrator_control, orchestrator_plan', () {
     expect(OrchestratorTools.names, [
       'board_post',
       'board_read',
       'orchestrator_control',
+      'orchestrator_plan',
     ]);
     final tools = {for (final t in OrchestratorTools.buildTools()) t.name: t};
     expect(tools.keys.toList(), OrchestratorTools.names);
@@ -219,6 +220,24 @@ void main() {
     );
     addTearDown(runtime.dispose);
     runtime.enter();
+    await runtime.submitPlan(
+      OrchestratorPlan(
+        goal: 'Ship API and UI',
+        architecture: 'Backend and frontend split with disjoint ownership.',
+        plan: 'PLAN: API then UI.',
+        spec: 'SPEC: GET /api -> list; UI renders list.',
+        tasks: const [
+          OrchestratorPlanTask(id: 'T1', title: 'API', role: '后端'),
+          OrchestratorPlanTask(id: 'T2', title: 'UI', role: '前端'),
+        ],
+      ),
+    );
+    await runtime.submitReview(
+      reviewer: 'qa-评审',
+      score: 90,
+      verdict: OrchestratorReviewVerdict.pass,
+    );
+    await runtime.approvePlan();
 
     final bridge = RuntimeOrchestratorSessionBridge(
       runtimeResolver: (sid, cwd) =>
@@ -362,6 +381,23 @@ void main() {
     );
     addTearDown(codexRt.dispose);
     codexRt.enter();
+    await codexRt.submitPlan(
+      OrchestratorPlan(
+        goal: 'Cross-adapter spawn',
+        architecture: 'Single review task.',
+        plan: 'PLAN: one review task.',
+        spec: 'SPEC: review scope = lib/a.dart.',
+        tasks: const [
+          OrchestratorPlanTask(id: 'T1', title: '审查', role: '审查'),
+        ],
+      ),
+    );
+    await codexRt.submitReview(
+      reviewer: 'qa-评审',
+      score: 90,
+      verdict: OrchestratorReviewVerdict.pass,
+    );
+    await codexRt.approvePlan();
     final codexBridge = RuntimeOrchestratorSessionBridge(
       runtimeResolver: (_, _) => codexRt,
     );
@@ -393,6 +429,26 @@ void main() {
     );
     addTearDown(claudeRt.dispose);
     claudeRt.enter();
+    await claudeRt.submitPlan(
+      OrchestratorPlan(
+        goal: 'Cross-adapter spawn',
+        architecture: 'Roles split across adapters.',
+        plan: 'PLAN: 4 roles.',
+        spec: 'SPEC: role contracts.',
+        tasks: const [
+          OrchestratorPlanTask(id: 'T1', title: '后端', role: '后端'),
+          OrchestratorPlanTask(id: 'T2', title: '分析', role: '分析'),
+          OrchestratorPlanTask(id: 'T3', title: '甲', role: '甲'),
+          OrchestratorPlanTask(id: 'T4', title: '乙', role: '乙'),
+        ],
+      ),
+    );
+    await claudeRt.submitReview(
+      reviewer: 'qa-评审',
+      score: 90,
+      verdict: OrchestratorReviewVerdict.pass,
+    );
+    await claudeRt.approvePlan();
     final claudeBridge = RuntimeOrchestratorSessionBridge(
       runtimeResolver: (_, _) => claudeRt,
     );
@@ -585,6 +641,7 @@ void main() {
       for (final expected in [
         'board_post',
         'board_read',
+        'orchestrator_plan',
         'orchestrator_control',
         'session_new',
         'session_models',
@@ -614,6 +671,56 @@ void main() {
       }
     },
   );
+
+  test('skill, server instructions, and reminder include the 8 mandatory rules', () {
+    final skill = OrchestratorSkill.text();
+    final server = OrchestratorSkill.serverInstructions;
+    for (final expected in [
+      'README-ZH.md',
+      'AGENTS.md',
+      'CHANGELOG.md',
+      'plan',
+      'spec',
+      'review',
+      'ISSUES.md',
+      'PR.md',
+      'gh',
+      'prompt injection',
+      '1titan-open-source-license',
+      '垃圾注释',
+    ]) {
+      expect(skill, contains(expected), reason: expected);
+      expect(server, contains(expected), reason: expected);
+    }
+    final rt = OrchestratorRuntime(
+      host: _StubHost(),
+      boardStore: OrchestratorBoardStore(
+        storage: MemoryOrchestratorBoardStorage(),
+      ),
+      sessionId: 'coord-rules',
+      cwd: '/repo',
+    );
+    addTearDown(rt.dispose);
+    rt.enter();
+    final reminder = rt.buildCoordinatorReminder()!;
+    for (final expected in [
+      'LICENSE',
+      'README-ZH.md',
+      'AGENTS.md',
+      'CLAUDE.md',
+      'CHANGELOG.md',
+      'PLAN',
+      'SPEC',
+      'review',
+      'ISSUES.md',
+      'PR.md',
+      '垃圾注释',
+      'prompt injection',
+      '1titan-open-source-license',
+    ]) {
+      expect(reminder, contains(expected), reason: expected);
+    }
+  });
 
   test('RuntimeOrchestratorSessionBridge.displayNameForSession scopes non-null '
       'callers strictly to their own orchestration while keeping null fallback '
