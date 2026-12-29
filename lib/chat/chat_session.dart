@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../kernel/agent_kernel.dart';
+import '../kernel/claude_code/claude_code_translator.dart'
+    show ClaudeTranslator;
 import '../kernel/kernel_event.dart';
 import '../kernel/kernel_registry.dart';
 import '../kernel/kernel_types.dart';
@@ -291,8 +293,113 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
 
   bool _replayNotifyDeferred = false;
 
-  void _apply(KernelEvent event) {
+  /// A `[system-reminder]` block injected with a turn, as kernels and their
+  /// transcripts keep it (possibly spanning lines).
+  static final _systemReminderBlock = RegExp(
+    r'<system-reminder>[\s\S]*?</system-reminder>',
+  );
+
+  /// An unterminated `[system-reminder]` block (e.g. a truncated transcript
+  /// entry): from its opening tag to the end.
+  static final _systemReminderTail = RegExp(r'<system-reminder>[\s\S]*$');
+
+  /// [item] as the chat shows it: without the internal `[system-reminder]`
+  /// notes sent with its turn (work mode reminders, orchestrator notes,
+  /// editor/place notes), and with an `<agent-message>` wrapper turned into
+  /// its sender card rather than the user's own bubble. Null when nothing
+  /// the user sent is left (the item was only an internal note).
+  static UserMessageItem? _visibleUserMessage(UserMessageItem item) {
+    var text = item.text;
+    final withoutNotes = text
+        .replaceAll(_systemReminderBlock, '')
+        .replaceAll(_systemReminderTail, '');
+    if (withoutNotes != text) {
+      text = withoutNotes.trim();
+    }
+    var fromAgent = item.fromAgent;
+    var fromSession = item.fromSession;
+    if (fromAgent == null && fromSession == null && text.isNotEmpty) {
+      if (ClaudeTranslator.agentMessage(text) case final parsed?) {
+        fromAgent = parsed.from;
+        fromSession = parsed.session;
+        text = parsed.text;
+      }
+    }
+    if (text.isEmpty && item.images.isEmpty) return null;
+    if (text == item.text &&
+        fromAgent == item.fromAgent &&
+        fromSession == item.fromSession) {
+      return item;
+    }
+    return UserMessageItem(
+      text: text,
+      queued: item.queued,
+      held: item.held,
+      images: item.images,
+      worked: item.worked,
+      usage: item.usage,
+      stopped: item.stopped,
+      sentAt: item.sentAt,
+      finishedAt: item.finishedAt,
+      fromAgent: fromAgent,
+      fromSession: fromSession,
+    );
+  }
+
+  /// [event] with internal notes stripped from user message items it carries,
+  /// and internal note-only items dropped (null): a note sent to the model
+  /// must never become a user message bubble in the chat, whether live, from
+  /// an echo, or read back from history.
+  static KernelEvent? _sanitizeUserEvent(KernelEvent event) => switch (event) {
+    ItemUpserted(:final seq, :final id, :final item, :final streaming)
+        when item is UserMessageItem =>
+      switch (_visibleUserMessage(item)) {
+        null => null,
+        final clean when identical(clean, item) => event,
+        final clean => ItemUpserted(seq, id, clean, streaming: streaming),
+      },
+    ItemCompleted(:final seq, :final id, :final item)
+        when item is UserMessageItem =>
+      switch (_visibleUserMessage(item)) {
+        null => null,
+        final clean when identical(clean, item) => event,
+        final clean => ItemCompleted(seq, id, item: clean),
+      },
+    HistoryPrepended(:final seq, :final items) => () {
+      var changed = false;
+      final cleaned = <(String, ChatItem)>[];
+      for (final (id, item) in items) {
+        if (item is UserMessageItem) {
+          final clean = _visibleUserMessage(item);
+          if (clean == null) {
+            changed = true;
+            continue;
+          }
+          if (!identical(clean, item)) changed = true;
+          cleaned.add((id, clean));
+          continue;
+        }
+        cleaned.add((id, item));
+      }
+      if (!changed) return event;
+      return cleaned.isEmpty ? null : HistoryPrepended(seq, cleaned);
+    }(),
+    _ => event,
+  };
+
+  /// [note] wrapped as a `[system-reminder]` when it is not one already: the
+  /// channel kernels send to the model as internal context, never shown as a
+  /// message the user sent.
+  static String _systemNote(String note) => note.trimLeft().startsWith(
+    '<system-reminder>',
+  )
+      ? note
+      : '<system-reminder>\n$note\n</system-reminder>';
+
+  void _apply(KernelEvent rawEvent) {
     if (_disposed) return;
+    final event = _sanitizeUserEvent(rawEvent);
+    if (event == null) return;
     _syncOrchestratorBinding();
     if (event case SessionRenamed(:final title, :final automatic)) {
       if (!automatic || _renamed == null || _renamed!.automatic) {
@@ -1921,14 +2028,20 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
       mentions: message.mentions,
       images: acceptsImages ? message.images : const [],
       now: now,
+      // Every note goes through the `<system-reminder>` channel: the
+      // editor/place/orchestrator notes reach the model but are never
+      // rendered as the user's own message bubble (see [_visibleUserMessage]).
       notes: [
-        ...notes,
-        ?_imageFilesNote(message.images),
-        ..._placeNotes(from),
-        if (editor != null) ..._editorNotes(editor()),
-        if (from != null) ..._suggestionNotes(),
-        ..._workModeNotes(),
-        ...trailingNotes,
+        for (final note in [
+          ...notes,
+          ?_imageFilesNote(message.images),
+          ..._placeNotes(from),
+          if (editor != null) ..._editorNotes(editor()),
+          if (from != null) ..._suggestionNotes(),
+          ..._workModeNotes(),
+          ...trailingNotes,
+        ])
+          _systemNote(note),
       ],
     );
     if (canQueue) {
